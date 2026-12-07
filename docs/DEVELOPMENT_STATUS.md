@@ -44,6 +44,7 @@ databases). Nothing has been deployed.
 | No payment actions (cannot set PAID or REFUNDED) | Completed and verified | Integration test |
 | Customers read-only list and detail | Completed and verified | Integration test (PATCH → 405) |
 | Settings (Owner only, read-only system status, no secrets) | Completed and verified | Page returns 200 for Owner, `/forbidden` for Staff |
+| One address: shop at `localhost:3000`, Admin Portal at `localhost:3000/admin` (Storefront forwards `/admin` to the separate admin app); one command `npm run dev` / `npm start` | Completed and verified | All 31 integration tests run through `<storefront>/admin`; browser check in dev mode; start/stop checked |
 | Windows local preview (`start-preview.bat`, `docs/LOCAL_PREVIEW.md`) | Implemented but not verified | Could not be run in the Linux development environment |
 | Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
 | Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |

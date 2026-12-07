@@ -13,6 +13,8 @@
     "db:generate": "npm run generate -w @flicker/db",
     "db:migrate": "npm run migrate:dev -w @flicker/db",
     "db:deploy": "npm run migrate:deploy -w @flicker/db",
+    "dev": "node scripts/run-both.mjs dev",
+    "start": "node scripts/run-both.mjs start",
     "dev:storefront": "npm run dev -w flicker-kitchen-storefront",
     "dev:admin": "npm run dev -w flicker-kitchen-admin",
     "build:storefront": "npm run build -w flicker-kitchen-storefront",

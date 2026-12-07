@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { prisma, type AdminRole } from '@flicker/db';
 import { hashPassword } from '../../src/lib/auth/password';
 
-export const ADMIN_URL = process.env.ADMIN_URL ?? 'http://127.0.0.1:3101/admin';
+export const ADMIN_URL = process.env.ADMIN_URL ?? 'http://127.0.0.1:3100/admin';
 export const STOREFRONT_URL = process.env.STOREFRONT_URL ?? 'http://127.0.0.1:3100';
 export const ORIGIN = new URL(ADMIN_URL).origin;
 export const PASSWORD = 'integration-test-password-123';

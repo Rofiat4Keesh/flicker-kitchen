@@ -45,9 +45,16 @@ docs/
    ADMIN_BOOTSTRAP_EMAIL=you@example.com ADMIN_BOOTSTRAP_PASSWORD='a long passphrase' \
    DATABASE_URL=postgresql://... npm run admin:bootstrap
    ```
-5. Start the apps:
-   - Storefront: `npm run dev:storefront` → http://localhost:3000
-   - Admin Portal: `npm run dev:admin` → http://localhost:3001/admin
+5. Start everything with **one command**:
+   ```bash
+   npm run dev
+   ```
+   - Shop (customers): **http://localhost:3000**
+   - Admin Portal (staff): **http://localhost:3000/admin**
+
+   The Admin Portal is still its own app (it runs internally on port 3001). The Storefront
+   forwards every `/admin` address to it, so you only ever use port 3000.
+   For production mode: `npm run build` then `npm start` (same addresses).
 
 ## Useful scripts (run from the repository root)
 | Script | What it does |
@@ -55,8 +62,10 @@ docs/
 | `npm run db:generate` | Regenerate the Prisma client from `packages/db/prisma/schema.prisma` |
 | `npm run db:migrate` | Create/apply a development migration (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply committed migrations (`prisma migrate deploy`) — use in staging/production |
-| `npm run dev:storefront` | Storefront dev server on port 3000 |
-| `npm run dev:admin` | Admin Portal dev server on port 3001 (`/admin`) |
+| `npm run dev` | **Shop at http://localhost:3000 and Admin Portal at http://localhost:3000/admin** (development) |
+| `npm start` | The same two addresses in production mode (run `npm run build` first) |
+| `npm run dev:storefront` | Storefront dev server on port 3000 only |
+| `npm run dev:admin` | Admin Portal dev server only (internal port 3001) |
 | `npm run build` | Generate Prisma client and build both apps |
 | `npm run typecheck` | TypeScript checks for every workspace |
 | `npm run admin:bootstrap` | Create the first Owner from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` |

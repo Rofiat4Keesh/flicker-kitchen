@@ -22,7 +22,7 @@ project's `.preview\` folder.
    password (12+ characters) for your Admin Portal login.
 5. Your browser opens:
    - Shop: http://localhost:3000
-   - Admin Portal: http://localhost:3001/admin
+   - Admin Portal: http://localhost:3000/admin
 6. To stop, go back to the black window and press **Enter**.
 
 The next time, double-click `start-preview.bat` again: it starts in under a minute.

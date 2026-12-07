@@ -6,8 +6,9 @@
 #      PostgreSQL in "C:\Program Files\PostgreSQL" is used. A private preview database is created
 #      in .preview\pgdata. It only listens on this PC (localhost) and holds test data only.
 #   3. Installs packages, applies migrations, asks once for an admin login, builds both apps.
-#   4. Starts the Storefront (http://localhost:3000) and Admin Portal (http://localhost:3001/admin)
-#      and opens them in your browser. Press Enter in this window to stop everything.
+#   4. Starts the website and opens it: shop at http://localhost:3000 and Admin Portal at
+#      http://localhost:3000/admin (the admin app runs internally on port 3001).
+#      Press Enter in this window to stop everything.
 #
 # Options:  -Rebuild   rebuild the apps (use after downloading a newer version of the code)
 param([switch]$Rebuild)
@@ -135,7 +136,7 @@ function Stop-All {
 }
 
 try {
-  foreach ($url in @('http://localhost:3000/', 'http://localhost:3001/admin/login')) {
+  foreach ($url in @('http://localhost:3000/', 'http://localhost:3001/admin/login', 'http://localhost:3000/admin/login')) {
     $ok = $false
     for ($i = 0; $i -lt 60 -and -not $ok; $i++) {
       try { Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2 | Out-Null; $ok = $true } catch { Start-Sleep -Milliseconds 500 }
@@ -143,11 +144,11 @@ try {
     if (-not $ok) { Fail "The site at $url did not start. Check the log files in $Work." }
   }
   Start-Process 'http://localhost:3000/'
-  Start-Process 'http://localhost:3001/admin'
+  Start-Process 'http://localhost:3000/admin'
   Write-Host ''
   Write-Host 'Flicker Kitchen preview is running:' -ForegroundColor Green
   Write-Host '  Shop:          http://localhost:3000'
-  Write-Host '  Admin Portal:  http://localhost:3001/admin'
+  Write-Host '  Admin Portal:  http://localhost:3000/admin'
   Write-Host ''
   Write-Host 'Tip: in the Admin Portal create a product, set it to Active and upload a photo,'
   Write-Host '     then refresh the shop to see it.'

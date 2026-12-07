@@ -37,7 +37,10 @@ DATABASE_URL=<staging database URL>
 UPLOAD_DIR=/app/uploads
 NEXT_PUBLIC_SITE_URL=https://staging.flickerkitchensyn.com
 PORT=3000
+# Internal address of Application B (Admin). Mark it "available at build time".
+ADMIN_INTERNAL_URL=http://<admin-application-internal-hostname>:3001
 ```
+Deploy the Admin application (B) first, so the Storefront can reach it.
 
 ## 4. Application B: Admin Portal
 Same repo and branch, with these differences:
@@ -46,7 +49,7 @@ Same repo and branch, with these differences:
 | Build command | `npm run build:admin` |
 | Start command | `npm run start:admin` |
 | Port | `3001` |
-| Domain | **Option 1 (simplest):** its own subdomain, e.g. `https://admin-staging.flickerkitchensyn.com`. The portal is then at `https://admin-staging.flickerkitchensyn.com/admin`. **Option 2 (same as production):** `https://staging.flickerkitchensyn.com/admin`, but only if Coolify/Traefik does **not strip** the `/admin` prefix. The app expects to receive `/admin/...` unchanged. |
+| Domain | **None needed.** The Storefront forwards `https://staging.flickerkitchensyn.com/admin` to this app over Coolify's internal network (see `ADMIN_INTERNAL_URL` below). |
 
 Environment variables:
 ```
@@ -81,7 +84,7 @@ when the review is finished, or keep them as a permanent staging environment.
 ## Troubleshooting
 | Symptom | Likely cause |
 | --- | --- |
-| Admin pages return 404 | The `/admin` prefix is being stripped by the proxy. Use Option 1 (subdomain). |
+| `/admin` shows an error page | The Admin application isn't running, or `ADMIN_INTERNAL_URL` is wrong or wasn't available at build time (rebuild the Storefront after fixing it). |
 | Can't stay signed in | Site not on HTTPS (cookies are Secure). |
 | Uploaded photos don't show in the shop | The two apps don't share the same `UPLOAD_DIR` folder (step 2). |
 | Storefront `/api/products` returns 503 | `DATABASE_URL` wrong, or `npm run db:deploy` not run yet. |

@@ -23,9 +23,11 @@ export DATABASE_URL="$TEST_DATABASE_URL"
 export UPLOAD_DIR="$(mktemp -d -t flicker-test-uploads-XXXXXX)"
 export NODE_ENV=production
 SF_PORT="${SF_PORT:-3100}"
-ADMIN_PORT="${ADMIN_PORT:-3101}"
+# The admin app's internal port is 3001: the Storefront forwards /admin/* to it (see
+# apps/storefront/next.config.ts), so all admin tests go through the single public address.
+ADMIN_PORT=3001
 export STOREFRONT_URL="http://127.0.0.1:${SF_PORT}"
-export ADMIN_URL="http://127.0.0.1:${ADMIN_PORT}/admin"
+export ADMIN_URL="${STOREFRONT_URL}/admin"
 
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
@@ -59,7 +61,7 @@ PIDS+=($!)
 (cd apps/admin && exec ../../node_modules/.bin/next start -p "$ADMIN_PORT") > /tmp/flicker-admin-test.log 2>&1 &
 PIDS+=($!)
 
-for url in "$STOREFRONT_URL/" "$ADMIN_URL/login"; do
+for url in "$STOREFRONT_URL/" "http://127.0.0.1:${ADMIN_PORT}/admin/login" "$ADMIN_URL/login"; do
   for _ in $(seq 1 60); do
     if curl -fs -o /dev/null "$url"; then break; fi
     sleep 0.5

@@ -18,10 +18,20 @@
 Each Next.js app is built and run as its **own service**. Both connect to the **same PostgreSQL
 database** through the shared Prisma client in `packages/db`.
 
-### Routing (reverse proxy / Coolify domains)
-On the public domain, route **`/admin` and `/admin/*` to the Admin service** and everything else to
-the Storefront service. The Admin app already serves every page, API and asset under `/admin`, so
-the proxy must **not** strip the prefix. Example (Traefik rule): `PathPrefix(`/admin`)` → admin.
+### Routing: one public address
+Customers use `https://<domain>/` and staff use `https://<domain>/admin`. Choose one option:
+
+**A. Simplest (built in).** Only the **Storefront** gets the public domain. The Storefront forwards
+`/admin` and `/admin/*` to the Admin service at `ADMIN_INTERNAL_URL` (default
+`http://127.0.0.1:3001`). In Coolify, set `ADMIN_INTERNAL_URL` on the Storefront to the Admin
+service's **internal** address, for example `http://<admin-service-name>:3001`. It must be set
+**at build time**, because Next.js fixes rewrites when it builds. The Admin service then needs no
+public domain.
+
+**B. Reverse proxy.** Route `/admin` and `/admin/*` to the Admin service directly and everything
+else to the Storefront. Do **not** strip the `/admin` prefix: the Admin app serves every page, API
+and asset under `/admin`. Example Traefik rule: `PathPrefix(`/admin`)` → admin. With B, the
+Storefront's forwarding is never reached.
 
 ### Image volume
 Uploaded product images are written by the Admin Portal to `UPLOAD_DIR` and read by the
@@ -46,6 +56,7 @@ volume in backups.
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. |
 
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
+| `ADMIN_INTERNAL_URL` | build time, option A | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
 
 ### Admin Portal service
 | Variable | Required | Notes |
