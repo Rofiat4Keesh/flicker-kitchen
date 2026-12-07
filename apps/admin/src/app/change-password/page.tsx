@@ -11,9 +11,9 @@ export default async function ChangePasswordPage() {
   if (!admin) redirect('/login');
   if (!admin.mustChangePassword) redirect('/account');
   return (
-    <main className="grid min-h-screen place-items-center bg-flicker-green px-4 py-10">
-      <div className="w-full max-w-md rounded-3xl bg-flicker-ivory p-7 shadow-soft sm:p-9">
-        <h1 className="text-2xl font-semibold text-flicker-green">Choose a new password</h1>
+    <main className="grid min-h-screen place-items-center bg-flicker-indigo px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl bg-flicker-cream p-7 shadow-soft sm:p-9">
+        <h1 className="text-2xl font-semibold text-flicker-indigo">Choose a new password</h1>
         <p className="mb-6 mt-1 text-sm text-stone-600">
           Hello {admin.name}. You signed in with a temporary password. Choose your own password (at least 12 characters) to continue. Nobody else will know it.
         </p>

@@ -57,7 +57,7 @@ databases). Nothing has been deployed.
 | Customer sign-in and accounts (`/account`) | Not implemented | Page says it is coming soon |
 | Shipping, returns and FAQ pages | Partially implemented | Pages exist with contact details; the policy text needs management approval (no business rules invented) |
 | Demo products (`npm run db:seed:demo`; SKU `DEMO-…`, supplier `DEMO FIXTURE`; refuses `NODE_ENV=production`) | Completed and verified | Ran twice on a fresh database (idempotent). The Windows preview runs it only when there are no products |
-| Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |
+| Brand identity applied to both apps: Deep Indigo #0F2D3A, Vibrant Orange #FF7A00, Warm Cream #FFF6ED, Soft Grey #E6E8EB, Sage #9CB39E; Manrope headings and Inter body (self-hosted woff2, SIL OFL, no font CDN); flame logo mark as inline SVG; slogan “Smarter Kitchen & Home Essentials for Everyday Living.” | Completed and verified (visual) | Both builds pass; screenshots of the home page, product page, admin login and dashboard; fonts confirmed loaded in the browser. Accessibility choice: orange buttons use Deep Indigo text (5.5:1 contrast) instead of white (2.9:1, fails WCAG AA); orange text on light backgrounds uses a darker shade #B35500 |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
 | Accessibility | Partially implemented | Labelled controls, field errors linked to inputs, live regions, skip link, `aria-current`, focus rings. No automated audit (axe or Lighthouse) or screen-reader test yet |
 

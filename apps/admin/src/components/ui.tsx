@@ -6,7 +6,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-flicker-green sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-flicker-indigo sm:text-3xl">{title}</h1>
         {description && <p className="mt-1 max-w-2xl text-sm text-stone-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -15,11 +15,11 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 const TONES: Record<string, string> = {
-  ACTIVE: 'bg-flicker-sage text-flicker-green',
+  ACTIVE: 'bg-flicker-grey text-flicker-indigo',
   DRAFT: 'bg-stone-200 text-stone-700',
   ARCHIVED: 'bg-stone-100 text-stone-500',
   PENDING: 'bg-amber-100 text-amber-800',
-  PAID: 'bg-flicker-sage text-flicker-green',
+  PAID: 'bg-flicker-grey text-flicker-indigo',
   PROCESSING: 'bg-sky-100 text-sky-800',
   SHIPPED: 'bg-indigo-100 text-indigo-800',
   DELIVERED: 'bg-emerald-100 text-emerald-800',
@@ -28,8 +28,8 @@ const TONES: Record<string, string> = {
   UNPAID: 'bg-stone-100 text-stone-600',
   SUCCESSFUL: 'bg-emerald-100 text-emerald-800',
   FAILED: 'bg-rose-100 text-rose-800',
-  SUPER_ADMIN: 'bg-flicker-gold/20 text-[#7a5520]',
-  ADMIN: 'bg-flicker-sage text-flicker-green',
+  SUPER_ADMIN: 'bg-flicker-orange/20 text-[#8A4300]',
+  ADMIN: 'bg-flicker-grey text-flicker-indigo',
   PRODUCT_MANAGER: 'bg-sky-100 text-sky-800',
   ORDER_MANAGER: 'bg-violet-100 text-violet-800',
   FINANCE_MANAGER: 'bg-emerald-100 text-emerald-800',
@@ -47,7 +47,7 @@ export function Badge({ value, label }: { value: string; label?: string }) {
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="rounded-2xl border border-dashed border-stone-300 bg-white/60 p-10 text-center">
-      <p className="font-semibold text-flicker-green">{title}</p>
+      <p className="font-semibold text-flicker-indigo">{title}</p>
       {children && <div className="mt-2 text-sm text-stone-600">{children}</div>}
     </div>
   );
@@ -89,11 +89,11 @@ export function StatCard({ label, value, href, tone = 'default' }: { label: stri
   const body = (
     <>
       <p className="text-xs font-semibold uppercase tracking-[.14em] text-stone-500">{label}</p>
-      <p className={`mt-2 text-3xl font-semibold ${tone === 'warn' ? 'text-flicker-terracotta' : 'text-flicker-green'}`}>{value}</p>
+      <p className={`mt-2 text-3xl font-semibold ${tone === 'warn' ? 'text-flicker-orange-deep' : 'text-flicker-indigo'}`}>{value}</p>
     </>
   );
   return href ? (
-    <Link href={href} className="fk-card block transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-green">
+    <Link href={href} className="fk-card block transition hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-indigo">
       {body}
     </Link>
   ) : (
@@ -103,6 +103,6 @@ export function StatCard({ label, value, href, tone = 'default' }: { label: stri
 
 export function Notice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warn' }) {
   return (
-    <div className={`rounded-xl px-4 py-3 text-sm ${tone === 'warn' ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-flicker-sage/60 text-flicker-green'}`}>{children}</div>
+    <div className={`rounded-xl px-4 py-3 text-sm ${tone === 'warn' ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200' : 'bg-flicker-grey/60 text-flicker-indigo'}`}>{children}</div>
   );
 }

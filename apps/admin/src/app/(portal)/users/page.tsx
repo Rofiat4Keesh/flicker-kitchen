@@ -31,7 +31,7 @@ export default async function UsersPage() {
           </TableWrap>
         </div>
         <section className="fk-card xl:col-span-2" aria-labelledby="new-user">
-          <h2 id="new-user" className="mb-4 text-lg font-semibold text-flicker-green">Add admin user</h2>
+          <h2 id="new-user" className="mb-4 text-lg font-semibold text-flicker-indigo">Add admin user</h2>
           <CreateUserForm roles={roleOptions(admin.role)} />
         </section>
       </div>

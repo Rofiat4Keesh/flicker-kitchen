@@ -12,9 +12,9 @@ export default function WishlistButton({ productId, productName, preview, classN
       aria-pressed={saved}
       aria-label={saved ? `Remove ${productName} from wishlist` : `Add ${productName} to wishlist`}
       title={preview ? 'Starter preview item' : saved ? 'Saved to wishlist' : 'Save to wishlist'}
-      className={`grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg text-flicker-green transition hover:bg-white disabled:opacity-50 ${className}`}
+      className={`grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg text-flicker-indigo transition hover:bg-white disabled:opacity-50 ${className}`}
     >
-      <span aria-hidden className={saved ? 'text-flicker-terracotta' : ''}>{saved ? '♥' : '♡'}</span>
+      <span aria-hidden className={saved ? 'text-flicker-orange-deep' : ''}>{saved ? '♥' : '♡'}</span>
     </button>
   );
 }

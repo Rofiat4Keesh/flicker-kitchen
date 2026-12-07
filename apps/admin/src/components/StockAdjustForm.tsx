@@ -34,7 +34,7 @@ export default function StockAdjustForm({ productId, productName }: { productId:
       <label htmlFor={`${id}-qty`} className="sr-only">Quantity</label>
       <input id={`${id}-qty`} className="fk-input w-24 py-1.5" type="number" min={0} max={1000000} step={1} required value={qty} onChange={(e) => setQty(e.target.value)} />
       <button type="submit" className="fk-btn-secondary py-1.5" disabled={busy || qty === ''}>{busy ? '…' : 'Apply'}</button>
-      <span aria-live="polite" className={`text-xs ${msg?.ok ? 'text-flicker-green' : 'text-[#9a4528]'}`}>{msg?.text}</span>
+      <span aria-live="polite" className={`text-xs ${msg?.ok ? 'text-flicker-indigo' : 'text-[#9a4528]'}`}>{msg?.text}</span>
     </form>
   );
 }

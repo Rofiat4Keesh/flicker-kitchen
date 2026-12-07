@@ -59,16 +59,16 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               <tr><td colSpan={3} className="text-right font-semibold">Total</td><td className="text-right font-semibold tabular-nums">{formatMoney(o.total, o.currency)}</td></tr>
             </tfoot>
           </TableWrap>
-          <section className="fk-card" aria-labelledby="ship"><h2 id="ship" className="mb-3 text-lg font-semibold text-flicker-green">Shipping address</h2><Address value={o.shippingAddress} /></section>
+          <section className="fk-card" aria-labelledby="ship"><h2 id="ship" className="mb-3 text-lg font-semibold text-flicker-indigo">Shipping address</h2><Address value={o.shippingAddress} /></section>
         </div>
         <div className="space-y-6">
           <section className="fk-card space-y-3" aria-labelledby="fulfil">
-            <h2 id="fulfil" className="text-lg font-semibold text-flicker-green">Fulfilment</h2>
+            <h2 id="fulfil" className="text-lg font-semibold text-flicker-indigo">Fulfilment</h2>
             {can(admin.role, 'orders:update') ? <OrderStatusForm orderId={o.id} allowed={allowed} /> : <p className="text-sm text-stone-600">You can view this order but not change it.</p>}
             <Notice tone="warn">Payment actions (mark paid, refund) are disabled until live payments are approved.</Notice>
           </section>
           <section className="fk-card space-y-2 text-sm" aria-labelledby="cust">
-            <h2 id="cust" className="text-lg font-semibold text-flicker-green">Customer</h2>
+            <h2 id="cust" className="text-lg font-semibold text-flicker-indigo">Customer</h2>
             {o.customer ? (
               <>
                 <p><Link className="fk-link" href={`/customers/${o.customer.id}`}>{[o.customer.firstName, o.customer.lastName].filter(Boolean).join(' ') || o.customer.email}</Link></p>
@@ -78,7 +78,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             ) : <p className="text-stone-600">Guest checkout</p>}
           </section>
           <section className="fk-card space-y-1 text-sm" aria-labelledby="pay">
-            <h2 id="pay" className="text-lg font-semibold text-flicker-green">Payment record</h2>
+            <h2 id="pay" className="text-lg font-semibold text-flicker-indigo">Payment record</h2>
             <p>Status: <Badge value={o.paymentStatus} /></p>
             <p className="text-stone-600">Reference: {o.paymentReference ?? '—'}</p>
             <p className="text-stone-600">Currency: {o.currency}{o.exchangeRateToNgn ? ` (rate to NGN ${o.exchangeRateToNgn.toString()})` : ''}</p>

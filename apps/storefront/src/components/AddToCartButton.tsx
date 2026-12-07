@@ -24,12 +24,12 @@ export default function AddToCartButton({ productId, productName, preview, quant
           window.setTimeout(() => setAdded(false), 2500);
         }}
         aria-label={`Add ${productName} to cart`}
-        className={`rounded-full bg-flicker-green font-semibold text-white transition hover:bg-[#123d32] focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-gold focus-visible:ring-offset-2 ${size}`}
+        className={`rounded-full bg-flicker-orange font-semibold text-flicker-indigo transition hover:bg-[#FF8F26] focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-indigo focus-visible:ring-offset-2 ${size}`}
       >
         {added ? 'Added ✓' : 'Add to cart'}
       </button>
       <span aria-live="polite" className="text-sm">
-        {added && <Link href="/cart" className="font-semibold text-flicker-green underline underline-offset-2">View cart</Link>}
+        {added && <Link href="/cart" className="font-semibold text-flicker-indigo underline underline-offset-2">View cart</Link>}
       </span>
     </div>
   );

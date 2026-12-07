@@ -26,7 +26,7 @@ export default async function SettingsPage() {
       <PageHeader title="Settings" description="Super Admin only. Read-only system status — configuration is changed by DevOps through server environment variables." />
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="fk-card" aria-labelledby="storage">
-          <h2 id="storage" className="text-lg font-semibold text-flicker-green">Image storage</h2>
+          <h2 id="storage" className="text-lg font-semibold text-flicker-indigo">Image storage</h2>
           <dl className="divide-y divide-stone-100">
             <Row label="Upload directory">{s.uploadDir || '—'}{!s.uploadDirConfigured && <span className="ml-2 text-xs text-[#9a4528]">(UPLOAD_DIR not set — development fallback)</span>}</Row>
             <Row label="Writable">{s.uploadWritable ? 'Yes' : <span className="text-[#9a4528]">No — {s.uploadError}</span>}</Row>
@@ -34,7 +34,7 @@ export default async function SettingsPage() {
           </dl>
         </section>
         <section className="fk-card" aria-labelledby="security">
-          <h2 id="security" className="text-lg font-semibold text-flicker-green">Security</h2>
+          <h2 id="security" className="text-lg font-semibold text-flicker-indigo">Security</h2>
           <dl className="divide-y divide-stone-100">
             <Row label="Session lifetime">{s.sessionTtlHours} hours</Row>
             <Row label="Secure cookies">{secure ? 'Yes (this visit uses HTTPS)' : <span className="text-[#9a4528]">No: this visit uses plain http://. Use HTTPS (a real domain) for production.</span>}</Row>
@@ -43,7 +43,7 @@ export default async function SettingsPage() {
           </dl>
         </section>
         <section className="fk-card" aria-labelledby="ops">
-          <h2 id="ops" className="text-lg font-semibold text-flicker-green">Operations</h2>
+          <h2 id="ops" className="text-lg font-semibold text-flicker-indigo">Operations</h2>
           <dl className="divide-y divide-stone-100">
             <Row label="Low-stock threshold">{s.lowStockThreshold} units</Row>
             <Row label="Environment">{s.nodeEnv}</Row>

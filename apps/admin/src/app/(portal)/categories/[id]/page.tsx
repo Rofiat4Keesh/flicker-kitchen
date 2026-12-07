@@ -23,7 +23,7 @@ export default async function EditCategoryPage({ params }: { params: Promise<{ i
       <div className="grid gap-6 xl:grid-cols-3">
         <section className="fk-card xl:col-span-2"><CategoryForm categoryId={c.id} initial={{ name: c.name, slug: c.slug, description: c.description ?? '', imageUrl: c.imageUrl ?? '', isActive: c.isActive }} /></section>
         <section className="fk-card space-y-3" aria-labelledby="danger">
-          <h2 id="danger" className="text-lg font-semibold text-flicker-green">Delete category</h2>
+          <h2 id="danger" className="text-lg font-semibold text-flicker-indigo">Delete category</h2>
           {c._count.products > 0 ? (
             <p className="text-sm text-stone-600">Move its {c._count.products} product(s) to another category before deleting, or untick Active to hide it.</p>
           ) : (

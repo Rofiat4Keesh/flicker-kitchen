@@ -16,20 +16,20 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const [{ products, source }, categories] = await Promise.all([getStoreProducts({ q, categorySlug, newOnly }), getActiveCategories()]);
   const activeCategory = categories.find((c) => c.slug === categorySlug);
   const title = newOnly ? 'New arrivals' : activeCategory ? activeCategory.name : q ? `Results for “${q}”` : 'Shop all';
-  const chip = (active: boolean) => `rounded-full px-4 py-2 text-sm font-medium transition ${active ? 'bg-flicker-green text-white' : 'bg-white text-flicker-green hover:bg-flicker-sage'}`;
+  const chip = (active: boolean) => `rounded-full px-4 py-2 text-sm font-medium transition ${active ? 'bg-flicker-indigo text-white' : 'bg-white text-flicker-indigo hover:bg-flicker-grey'}`;
   return <>
     <SiteHeader />
-    <main className="min-h-screen bg-flicker-ivory">
+    <main className="min-h-screen bg-flicker-cream">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-terracotta">The FLICKER collection</p>
-        <h1 className="mt-2 text-4xl font-semibold text-flicker-green">{title}</h1>
+        <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-orange-deep">The FLICKER collection</p>
+        <h1 className="mt-2 text-4xl font-semibold text-flicker-indigo">{title}</h1>
         <p className="mt-3 max-w-xl text-sm text-stone-600">Thoughtful kitchen and home essentials for a more beautiful everyday.</p>
 
         <form action="/shop" role="search" className="mt-8 flex max-w-xl gap-2">
           <label htmlFor="search" className="sr-only">Search products</label>
-          <input id="search" name="q" type="search" defaultValue={q ?? ''} autoFocus={sp.search === '1'} placeholder="Search kettles, cookware, storage…" className="w-full rounded-full border border-stone-300 bg-white px-5 py-3 text-sm focus:border-flicker-green focus:outline-none focus:ring-2 focus:ring-flicker-green/30" />
+          <input id="search" name="q" type="search" defaultValue={q ?? ''} autoFocus={sp.search === '1'} placeholder="Search kettles, cookware, storage…" className="w-full rounded-full border border-stone-300 bg-white px-5 py-3 text-sm focus:border-flicker-indigo focus:outline-none focus:ring-2 focus:ring-flicker-indigo/30" />
           {categorySlug && <input type="hidden" name="category" value={categorySlug} />}
-          <button type="submit" className="rounded-full bg-flicker-green px-6 py-3 text-sm font-semibold text-white hover:bg-[#123d32]">Search</button>
+          <button type="submit" className="rounded-full bg-flicker-indigo px-6 py-3 text-sm font-semibold text-white hover:bg-[#0A2230]">Search</button>
         </form>
 
         {categories.length > 0 && (
@@ -42,8 +42,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         {products.length === 0 ? (
           <div className="mt-10 rounded-2xl bg-white p-10 text-center shadow-soft">
-            <p className="font-semibold text-flicker-green">No products found.</p>
-            <p className="mt-2 text-sm text-stone-600">Try another search or <Link href="/shop" className="font-semibold text-flicker-green underline">view all products</Link>.</p>
+            <p className="font-semibold text-flicker-indigo">No products found.</p>
+            <p className="mt-2 text-sm text-stone-600">Try another search or <Link href="/shop" className="font-semibold text-flicker-indigo underline">view all products</Link>.</p>
           </div>
         ) : (
           <div className="mt-9 grid grid-cols-2 gap-4 md:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>

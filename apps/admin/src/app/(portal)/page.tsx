@@ -33,7 +33,7 @@ export default async function DashboardPage() {
       <div className="mt-8 grid gap-6 xl:grid-cols-5">
         <section className="xl:col-span-3" aria-labelledby="recent-orders">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="recent-orders" className="text-lg font-semibold text-flicker-green">Recent orders</h2>
+            <h2 id="recent-orders" className="text-lg font-semibold text-flicker-indigo">Recent orders</h2>
             <Link href="/orders" className="fk-link text-sm">All orders →</Link>
           </div>
           {d.recentOrders.length === 0 ? (
@@ -57,7 +57,7 @@ export default async function DashboardPage() {
         </section>
         <section className="xl:col-span-2" aria-labelledby="low-stock">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="low-stock" className="text-lg font-semibold text-flicker-green">Low stock</h2>
+            <h2 id="low-stock" className="text-lg font-semibold text-flicker-indigo">Low stock</h2>
             <Link href="/inventory?lowStock=1" className="fk-link text-sm">Inventory →</Link>
           </div>
           {d.lowStock.length === 0 ? (

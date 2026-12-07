@@ -21,12 +21,12 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
       <PageHeader title={[c.firstName, c.lastName].filter(Boolean).join(' ') || c.email} description={`Customer since ${formatDate(c.createdAt, false)}`} />
       <div className="grid gap-6 xl:grid-cols-3">
         <section className="fk-card space-y-2 text-sm" aria-labelledby="contact">
-          <h2 id="contact" className="text-lg font-semibold text-flicker-green">Contact</h2>
+          <h2 id="contact" className="text-lg font-semibold text-flicker-indigo">Contact</h2>
           <p>{c.email}</p>
           <p className="text-stone-600">{c.phone ?? 'No phone number'}</p>
         </section>
         <section className="xl:col-span-2" aria-labelledby="orders">
-          <h2 id="orders" className="mb-3 text-lg font-semibold text-flicker-green">Orders ({c.orders.length})</h2>
+          <h2 id="orders" className="mb-3 text-lg font-semibold text-flicker-indigo">Orders ({c.orders.length})</h2>
           {c.orders.length === 0 ? <EmptyState title="No orders yet" /> : (
             <TableWrap caption="Customer orders">
               <thead><tr><th scope="col">Order</th><th scope="col">Status</th><th scope="col">Payment</th><th scope="col" className="text-right">Total</th><th scope="col">Placed</th></tr></thead>

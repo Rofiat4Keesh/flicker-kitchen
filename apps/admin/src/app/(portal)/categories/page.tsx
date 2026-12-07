@@ -33,7 +33,7 @@ export default async function CategoriesPage() {
           )}
         </div>
         <section className="fk-card xl:col-span-2" aria-labelledby="new-cat">
-          <h2 id="new-cat" className="mb-4 text-lg font-semibold text-flicker-green">Add category</h2>
+          <h2 id="new-cat" className="mb-4 text-lg font-semibold text-flicker-indigo">Add category</h2>
           <CategoryForm />
         </section>
       </div>

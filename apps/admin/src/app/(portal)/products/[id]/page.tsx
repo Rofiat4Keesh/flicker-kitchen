@@ -61,7 +61,7 @@ export default async function EditProductPage({ params, searchParams }: { params
             maxMb={Math.round(getMaxUploadBytes() / 1024 / 1024)}
           />
           <section className="fk-card space-y-3" aria-labelledby="danger">
-            <h2 id="danger" className="text-lg font-semibold text-flicker-green">Delete product</h2>
+            <h2 id="danger" className="text-lg font-semibold text-flicker-indigo">Delete product</h2>
             {product._count.orderItems > 0 ? (
               <p className="text-sm text-stone-600">This product appears in {product._count.orderItems} order line(s), so it cannot be deleted. Set its status to Archived to hide it from the shop.</p>
             ) : (

@@ -50,7 +50,7 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
   return (
     <section className="fk-card space-y-4" aria-labelledby="img-heading">
       <div>
-        <h2 id="img-heading" className="text-lg font-semibold text-flicker-green">Images</h2>
+        <h2 id="img-heading" className="text-lg font-semibold text-flicker-indigo">Images</h2>
         <p className="text-sm text-stone-600">JPEG, PNG or WebP, up to {maxMb} MB each, {maxImages} images max. The first image is shown in the shop.</p>
       </div>
       {images.length === 0 ? (
@@ -62,7 +62,7 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
               <div className="relative aspect-square bg-stone-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={adminAssetUrl(img.url)} alt={img.alt ?? ''} className="h-full w-full object-cover" />
-                {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-flicker-green px-2 py-0.5 text-[11px] font-semibold text-white">Main image</span>}
+                {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-flicker-indigo px-2 py-0.5 text-[11px] font-semibold text-white">Main image</span>}
               </div>
               <div className="space-y-2 p-3">
                 <label className="fk-label text-xs" htmlFor={`alt-${img.id}`}>Alt text (describes the image)</label>
@@ -96,7 +96,7 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
         <form onSubmit={upload} className="flex flex-col gap-3 rounded-xl border border-dashed border-stone-300 p-4 sm:flex-row sm:items-end">
           <div className="flex-1">
             <label htmlFor="img-upload" className="fk-label">Add images</label>
-            <input id="img-upload" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-flicker-sage file:px-4 file:py-2 file:font-semibold file:text-flicker-green" />
+            <input id="img-upload" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-flicker-grey file:px-4 file:py-2 file:font-semibold file:text-flicker-indigo" />
           </div>
           <button type="submit" className="fk-btn-primary" disabled={busy}>{busy ? 'Working…' : 'Upload'}</button>
         </form>
