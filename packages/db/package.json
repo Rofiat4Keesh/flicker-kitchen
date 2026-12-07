@@ -11,7 +11,9 @@
     "./password": "./src/password.ts",
     "./markdown": "./src/markdown.ts",
     "./consent": "./src/consent.ts",
-    "./currency": "./src/currency.ts"
+    "./currency": "./src/currency.ts",
+    "./rates": "./src/rates.ts",
+    "./shipping": "./src/shipping.ts"
   },
   "engines": {
     "node": ">=20.9.0"

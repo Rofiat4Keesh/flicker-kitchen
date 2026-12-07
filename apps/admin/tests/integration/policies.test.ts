@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import { call, loginAs, prisma, STOREFRONT_URL, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
-const REQUIRED = ['terms', 'privacy', 'cookies', 'billing', 'shipping', 'returns', 'cancellation', 'complaints', 'faq'];
+const REQUIRED = ['terms', 'privacy', 'cookies', 'billing', 'shipping', 'order-processing', 'returns', 'cancellation', 'warranty', 'complaints', 'acceptable-use', 'faq'];
 let admin: string;
 
 async function sf(path: string, opts: { json?: unknown; cookie?: string; origin?: string | null } = {}) {
@@ -27,7 +27,7 @@ before(async () => {
 after(() => prisma.$disconnect());
 
 describe('policies: drafts, approval and publishing', () => {
-  test('the 9 required policies exist as unpublished drafts; the shop shows a "being prepared" notice', async () => {
+  test('the 12 required policies exist as unpublished drafts; the shop shows a "being prepared" notice', async () => {
     const list = await call('/api/policies', { cookie: admin });
     assert.equal(list.status, 200);
     const slugs = list.body.data.map((p: { slug: string }) => p.slug);
@@ -39,11 +39,38 @@ describe('policies: drafts, approval and publishing', () => {
     const page = await sf('/policies/terms');
     assert.equal(page.status, 200);
     assert.match(page.body, /being prepared/);
-    assert.doesNotMatch(page.body, /These terms apply when you use/); // draft text never reaches the shop
+    for (const s of REQUIRED) {
+      const p = await prisma.policy.findUniqueOrThrow({ where: { slug: s }, include: { revisions: true } });
+      assert.equal(p.publishedRevisionId, null, `${s} must not be published`);
+      assert.ok(p.revisions.every((r) => r.status === 'DRAFT'), `${s} is draft only`);
+      assert.match(p.revisions[0].body, /\[TO CONFIRM/, `${s} keeps undecided rules for approval`);
+    }
+    assert.doesNotMatch(page.body, /These terms apply when you browse/); // draft text never reaches the shop
     assert.equal((await sf('/policies/does-not-exist')).status, 404);
     const old = await sf('/shipping');
     assert.ok([301, 307, 308].includes(old.status));
     assert.match(old.headers.get('location') ?? '', /\/policies\/shipping$/);
+  });
+
+  test('initial drafts: untouched system drafts are refreshed, staff-edited drafts never change', async () => {
+    const { ensurePolicyDefaults } = await import('../../src/server/policies');
+    const { POLICY_DRAFTS } = await import('../../src/server/policy-drafts');
+    const faq = await prisma.policy.findUniqueOrThrow({ where: { slug: 'faq' }, include: { revisions: true } });
+    const terms = await prisma.policy.findUniqueOrThrow({ where: { slug: 'terms' }, include: { revisions: true } });
+    // Simulate an older system text on faq, and a staff edit on terms.
+    await prisma.policyRevision.update({ where: { id: faq.revisions[0].id }, data: { body: 'Old system text [TO CONFIRM: x]' } });
+    const staffBody = `${terms.revisions[0].body}\n\nStaff note.`;
+    await prisma.policyRevision.update({ where: { id: terms.revisions[0].id }, data: { body: staffBody, updatedByName: 'Staff Member' } });
+    const r = await ensurePolicyDefaults();
+    assert.equal(r.policiesCreated, 0);
+    assert.ok(r.policiesRefreshed >= 1);
+    const faqAfter = await prisma.policyRevision.findUniqueOrThrow({ where: { id: faq.revisions[0].id } });
+    assert.equal(faqAfter.body, POLICY_DRAFTS.find((d) => d.slug === 'faq')!.body);
+    assert.equal(faqAfter.status, 'DRAFT');
+    const termsAfter = await prisma.policyRevision.findUniqueOrThrow({ where: { id: terms.revisions[0].id } });
+    assert.equal(termsAfter.body, staffBody, 'staff edits are preserved');
+    // restore terms for the other tests
+    await prisma.policyRevision.update({ where: { id: terms.revisions[0].id }, data: { body: terms.revisions[0].body, updatedByName: null } });
   });
 
   test('draft → approve (blocked while [TO CONFIRM] remains) → publish → new version → unpublish; history kept', async () => {

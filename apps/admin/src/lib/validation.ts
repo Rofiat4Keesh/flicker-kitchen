@@ -1,5 +1,6 @@
 /** Input validation for every Admin API (zod). Shared by route handlers and tests. */
 import { z } from 'zod';
+import { NIGERIAN_STATES } from '@flicker/db/shipping';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './auth/password';
 
 const emptyToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -34,6 +35,19 @@ const money = z
 
 const optionalMoney = z.preprocess(emptyToNull, money.nullable().optional());
 
+/** Optional positive measurement (weight in kg or a dimension in cm); "" clears it. */
+const measure = (label: string, max: number, decimals: number) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? null : v.trim().replace(/,/g, '.')) : v),
+    z
+      .union([z.string(), z.number()])
+      .transform((v) => String(v))
+      .pipe(z.string().regex(new RegExp(`^\\d{1,7}(\\.\\d{1,${decimals}})?$`), `Enter the ${label} as a number, e.g. 1.5.`))
+      .refine((v) => Number(v) > 0 && Number(v) <= max, `The ${label} must be more than 0 and at most ${max}.`)
+      .nullable()
+      .optional(),
+  );
+
 export const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
 export const passwordSchema = z
   .string()
@@ -59,8 +73,17 @@ export const productInput = z
     supplierName: optionalText(200),
     supplierSku: optionalText(100),
     categoryId: z.preprocess(emptyToNull, id.nullable().optional()),
+    // Shipping: omitted = unchanged; "" or null = cleared.
+    weightKg: measure('weight', 1000, 3),
+    lengthCm: measure('length', 1000, 1),
+    widthCm: measure('width', 1000, 1),
+    heightCm: measure('height', 1000, 1),
   })
   .superRefine((v, ctx) => {
+    const dims = [v.lengthCm, v.widthCm, v.heightCm];
+    if (dims.some((d) => d != null) && dims.some((d) => d == null)) {
+      for (const [k, d] of [['lengthCm', v.lengthCm], ['widthCm', v.widthCm], ['heightCm', v.heightCm]] as const) if (d == null) ctx.addIssue({ code: 'custom', path: [k], message: 'Enter all three dimensions, or none.' });
+    }
     if (v.compareAtAmount != null && Number(v.compareAtAmount) <= Number(v.priceAmount)) {
       ctx.addIssue({ code: 'custom', path: ['compareAtAmount'], message: 'Compare-at price must be higher than the price.' });
     }
@@ -181,10 +204,11 @@ export const cookieSettingsInput = z.object({
 // --- Currency -----------------------------------------------------------------------------------
 
 export const exchangeRateInput = z.object({
+  currency: z.enum(['USD', 'GBP', 'EUR'], 'Choose a currency.').default('USD'),
   rate: z
     .union([z.string(), z.number()])
     .transform((v) => String(v).trim().replace(/,/g, ''))
-    .pipe(z.string().regex(/^\d{1,7}(\.\d{1,6})?$/, 'Enter the number of naira for 1 US dollar, e.g. 1530.25.'))
+    .pipe(z.string().regex(/^\d{1,7}(\.\d{1,6})?$/, 'Enter the number of naira for 1 unit of the currency, e.g. 1530.25.'))
     .refine((v) => Number(v) > 0, 'The rate must be greater than zero.'),
   source: z.string().trim().min(3, 'Say where the rate comes from (e.g. the bank or official source).').max(200),
   observedAt: z
@@ -195,6 +219,39 @@ export const exchangeRateInput = z.object({
   note: optionalText(500),
 });
 
-export const currencySettingInput = z.object({ usdDisplayEnabled: z.boolean() });
+const foreign = z.enum(['USD', 'GBP', 'EUR']);
+export const currencySettingInput = z
+  .object({
+    /** Older clients: turns US dollar display on or off. */
+    usdDisplayEnabled: z.boolean().optional(),
+    enabled: z.array(foreign).max(3).optional(),
+    useManual: z.object({ USD: z.boolean().optional(), GBP: z.boolean().optional(), EUR: z.boolean().optional() }).optional(),
+    autoEnabled: z.boolean().optional(),
+    autoMaxAgeHours: z.coerce.number().int().min(1, 'At least 1 hour.').max(168, 'At most 168 hours (7 days).').optional(),
+  })
+  .transform(({ usdDisplayEnabled, enabled, useManual, ...rest }) => ({
+    ...rest,
+    enabled: enabled ? [...new Set(enabled)] : undefined,
+    useManual: useManual ? (Object.fromEntries(Object.entries(useManual).filter(([, v]) => typeof v === 'boolean')) as Partial<Record<'USD' | 'GBP' | 'EUR', boolean>>) : undefined,
+    usdDisplayEnabled,
+  }));
 
 export const reviewModerationInput = z.object({ status: z.enum(['APPROVED', 'REJECTED']), note: optionalText(500) });
+
+// --- Shipping zones -------------------------------------------------------------------------------
+
+export const shippingZoneInput = z
+  .object({
+    name: z.string().trim().min(2, 'Required').max(80),
+    description: optionalText(500),
+    states: z.array(z.enum(NIGERIAN_STATES, 'Unknown state.')).min(1, 'Choose at least one state.').max(37),
+    estimate: optionalText(120),
+    baseFee: optionalMoney,
+    perKgFee: optionalMoney,
+    includedKg: z.preprocess((v) => (v === '' || v == null ? '0' : v), z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().regex(/^\d{1,6}(\.\d{1,3})?$/, 'Enter a weight in kg, e.g. 2 or 0.5.'))),
+    volumetricDivisor: z.coerce.number().int('Whole numbers only.').min(1000, 'Use a divisor between 1000 and 10000 (5000 is common for couriers).').max(10000, 'Use a divisor between 1000 and 10000.').default(5000),
+    isActive: z.boolean().default(true),
+    sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
+  })
+  .transform((v) => ({ ...v, states: [...new Set(v.states)] }));
+export type ShippingZoneInput = z.infer<typeof shippingZoneInput>;

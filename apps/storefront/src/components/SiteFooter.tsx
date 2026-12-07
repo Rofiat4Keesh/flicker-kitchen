@@ -9,8 +9,11 @@ const POLICY_LINKS: [string, string][] = [
   ['/policies/billing', 'Billing and payment'],
   ['/policies/shipping', 'Shipping and delivery'],
   ['/policies/returns', 'Returns and refunds'],
+  ['/policies/order-processing', 'Order processing'],
   ['/policies/cancellation', 'Order cancellation'],
+  ['/policies/warranty', 'Warranty and product care'],
   ['/policies/complaints', 'Complaints and disputes'],
+  ['/policies/acceptable-use', 'Acceptable use'],
 ];
 
 const link = 'hover:text-white focus:outline-none focus-visible:underline';
@@ -20,7 +23,7 @@ export default function SiteFooter() {
     <footer className="bg-[#0A2230] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
         <div><Logo tone="light" /><p className="mt-5 max-w-xs text-sm leading-6 text-white/65">Smarter kitchen &amp; home essentials for everyday living.</p></div>
-        <div><h3 className="font-semibold">Explore</h3><ul className="mt-4 space-y-3 text-sm text-white/65"><li><Link href="/shop" className={link}>Shop all</Link></li><li><Link href="/#categories" className={link}>Categories</Link></li><li><Link href="/shop?new=1" className={link}>New arrivals</Link></li><li><Link href="/#offers" className={link}>Offers</Link></li></ul></div>
+        <div><h3 className="font-semibold">Explore</h3><ul className="mt-4 space-y-3 text-sm text-white/65"><li><Link href="/shop" className={link}>Shop all</Link></li><li><Link href="/#categories" className={link}>Categories</Link></li><li><Link href="/shop?new=1" className={link}>New arrivals</Link></li><li><Link href="/shop?deals=1" className={link}>Deals</Link></li><li><Link href="/policies" className={link}>All policies</Link></li></ul></div>
         <div><h3 className="font-semibold">Customer care</h3><ul className="mt-4 space-y-3 text-sm text-white/65"><li><Link href="/contact" className={link}>Contact us</Link></li><li><Link href="/track" className={link}>Track your order</Link></li><li><Link href="/account" className={link}>My account</Link></li><li><Link href="/policies/faq" className={link}>FAQs</Link></li><li><CookieSettingsButton className={`${link} text-left`} /></li></ul></div>
         <div><h3 className="font-semibold">Policies</h3><ul className="mt-4 space-y-3 text-sm text-white/65">{POLICY_LINKS.map(([href, label]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}</ul></div>
         <div><h3 className="font-semibold">Get in touch</h3><p className="mt-4 text-sm leading-7 text-white/65"><a href="mailto:contact@flickerkitchensyn.com" className={link}>contact@flickerkitchensyn.com</a><br/><a href="tel:+2349071291351" className={link}>+234 907 129 1351</a><br/>Kubwa, Abuja, Nigeria</p></div>

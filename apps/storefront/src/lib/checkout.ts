@@ -1,7 +1,8 @@
 /**
  * Places an order from the Storefront. Live payment processing is NOT enabled, so orders are
- * created as PENDING / UNPAID and are never shown as paid. Delivery cost is not invented: it is 0
- * on the order and confirmed by the Flicker team before payment.
+ * created as PENDING / UNPAID and are never shown as paid. The delivery fee comes from the
+ * destination zone's staff-entered rates and the products' weight/dimensions (hybrid shipping).
+ * When it cannot be calculated it is 0 on the order and confirmed by the Flicker team before payment.
  *
  * Everything happens in one database transaction:
  *  - prices come from the database (never from the browser),
@@ -9,7 +10,9 @@
  *  - a StockMovement row is written per product and an OrderEvent records the placement,
  *  - the idempotency key makes retries / double clicks return the same order.
  */
+import { ratesSnapshot } from '@flicker/db/rates';
 import { currencyConfig } from './currency';
+import { shippingForCart } from './shipping';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@flicker/db';
 import type { z } from 'zod';
@@ -32,8 +35,9 @@ export function newOrderNumber(now = new Date()) {
 export const DELIVERY_NOTE = 'Delivery fee to be confirmed by our team before payment.';
 
 export async function placeOrder(input: CheckoutInput, customer: SessionCustomer | null) {
-  // Snapshot of the staff-entered exchange rate in effect now; later rate changes never alter this order.
-  const { rateRow } = await currencyConfig();
+  // Snapshot of the exchange rates in force now; later rate changes never alter this order.
+  const { rates } = await currencyConfig();
+  const usd = rates.USD;
   // Retry of the same checkout: return the existing order (no duplicate order, no double stock deduction).
   const previous = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, orderNumber: true, contactEmail: true } });
   if (previous) {
@@ -89,6 +93,10 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
       }
       if (short.length) throw new HttpError(409, `Sorry, there is not enough stock for: ${short.join(', ')}. Please reduce the quantity or remove the item.`);
 
+      // Delivery fee: recalculated here from the database, never taken from the browser.
+      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), input.address.state, tx);
+      const shippingAmount = shipping.status === 'QUOTED' ? new Prisma.Decimal(shipping.fee) : new Prisma.Decimal(0);
+
       let created;
       for (let attempt = 0; ; attempt++) {
         try {
@@ -100,20 +108,24 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
               paymentStatus: 'UNPAID',
               currency,
               subtotal,
-              shippingAmount: 0,
+              shippingAmount,
               discountAmount: 0,
-              total: subtotal,
-              exchangeRateToNgn: currency === 'NGN' ? new Prisma.Decimal(1) : rateRow ? new Prisma.Decimal(String(rateRow.rate)) : null,
-              usdRateAtOrder: rateRow ? new Prisma.Decimal(String(rateRow.rate)) : null,
-              exchangeRateSource: rateRow?.source ?? null,
-              exchangeRateObservedAt: rateRow?.observedAt ?? null,
+              total: subtotal.add(shippingAmount),
+              exchangeRateToNgn: currency === 'NGN' ? new Prisma.Decimal(1) : rates[currency] ? new Prisma.Decimal(rates[currency]!.ngnPer.toFixed(6)) : null,
+              usdRateAtOrder: usd ? new Prisma.Decimal(usd.ngnPer.toFixed(6)) : null,
+              exchangeRateSource: usd ? `${usd.source}${usd.kind === 'AUTOMATIC' ? ' (automatic)' : ''}` : null,
+              exchangeRateObservedAt: usd ? new Date(usd.observedAt) : null,
+              exchangeRatesAtOrder: ratesSnapshot(rates),
               displayCurrency: input.displayCurrency ?? null,
               shippingAddress: { ...input.address },
               contactEmail: input.email,
               contactPhone: input.phone,
               contactName,
               customerNote: input.note ?? null,
-              shippingMethod: 'TO_BE_CONFIRMED',
+              shippingMethod: shipping.status === 'QUOTED' ? 'ZONE_RATE' : 'TO_BE_CONFIRMED',
+              shippingZoneName: shipping.zoneName,
+              shippingEstimate: shipping.estimate,
+              shippingChargeableKg: shipping.status === 'QUOTED' ? new Prisma.Decimal(shipping.chargeableKg.toFixed(3)) : null,
               stockDeducted: true,
               idempotencyKey: input.idempotencyKey,
               guestTokenHash: sha256(guestToken),
@@ -134,7 +146,7 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
         await tx.stockMovement.create({ data: { productId: it.productId, change: -it.quantity, quantityAfter: after.stockQuantity, reason: 'ORDER_PLACED', orderId: created.id } });
       }
       await tx.orderEvent.create({
-        data: { orderId: created.id, type: 'ORDER_PLACED', message: `Order placed on the website. Payment: not yet requested. ${DELIVERY_NOTE}`, actor: 'CUSTOMER', actorId: customerId, actorName: contactName },
+        data: { orderId: created.id, type: 'ORDER_PLACED', message: `Order placed on the website. Payment: not yet requested. ${shipping.status === 'QUOTED' ? `Delivery fee ₦${shipping.fee.toLocaleString('en-NG')} (${shipping.zoneName}${shipping.estimate ? `, estimated ${shipping.estimate}` : ''}).` : DELIVERY_NOTE}`, actor: 'CUSTOMER', actorId: customerId, actorName: contactName },
       });
 
       if (customer && input.saveAddress) {

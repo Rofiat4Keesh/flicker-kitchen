@@ -17,11 +17,8 @@ export const changePasswordInput = z.object({ currentPassword: z.string().min(1,
 export const resetPasswordInput = z.object({ token: z.string().min(20).max(200), password });
 
 /** Delivery is currently within Nigeria only (no verified international shipping yet). */
-export const NIGERIAN_STATES = [
-  'Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu',
-  'Federal Capital Territory', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun',
-  'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara',
-] as const;
+export { NIGERIAN_STATES } from '@flicker/db/shipping';
+import { NIGERIAN_STATES } from '@flicker/db/shipping';
 
 export const addressInput = z.object({
   label: optional(40),
@@ -38,7 +35,7 @@ export const addressInput = z.object({
 
 export const checkoutInput = z.object({
   idempotencyKey: z.string().trim().min(16).max(80).regex(/^[A-Za-z0-9-]+$/),
-  displayCurrency: z.enum(['NGN', 'USD']).optional(),
+  displayCurrency: z.enum(['NGN', 'USD', 'GBP', 'EUR']).optional(),
   email,
   firstName: name,
   lastName: name,

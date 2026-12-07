@@ -67,7 +67,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </tbody>
             <tfoot className="border-t border-stone-200 text-sm">
               <tr><td colSpan={3} className="text-right text-stone-600">Subtotal</td><td className="text-right tabular-nums">{formatMoney(o.subtotal, o.currency)}</td></tr>
-              <tr><td colSpan={3} className="text-right text-stone-600">Shipping</td><td className="text-right tabular-nums">{o.shippingMethod === 'TO_BE_CONFIRMED' && Number(o.shippingAmount) === 0 ? 'To be confirmed with customer' : formatMoney(o.shippingAmount, o.currency)}</td></tr>
+              <tr><td colSpan={3} className="text-right text-stone-600">Shipping</td><td className="text-right tabular-nums">{o.shippingMethod === 'TO_BE_CONFIRMED' && Number(o.shippingAmount) === 0 ? 'To be confirmed with customer' : formatMoney(o.shippingAmount, o.currency)}{(o.shippingZoneName || o.shippingChargeableKg) && <div className="text-xs font-normal text-stone-500">{[o.shippingZoneName, o.shippingChargeableKg ? `${o.shippingChargeableKg.toString()} kg chargeable` : null, o.shippingEstimate ? `estimate ${o.shippingEstimate}` : null].filter(Boolean).join(' · ')}</div>}</td></tr>
               <tr><td colSpan={3} className="text-right text-stone-600">Discount</td><td className="text-right tabular-nums">−{formatMoney(o.discountAmount, o.currency)}</td></tr>
               <tr><td colSpan={3} className="text-right font-semibold">Total</td><td className="text-right font-semibold tabular-nums">{formatMoney(o.total, o.currency)}</td></tr>
             </tfoot>
@@ -121,6 +121,9 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <p className="text-stone-600">Currency: {o.currency}{o.exchangeRateToNgn ? ` (rate to NGN ${o.exchangeRateToNgn.toString()})` : ''}</p>
             {o.usdRateAtOrder && <p className="text-stone-600">USD rate at order: ₦{o.usdRateAtOrder.toString()} per $1{o.exchangeRateSource ? ` (${o.exchangeRateSource}` : ''}{o.exchangeRateObservedAt ? `, ${formatDate(o.exchangeRateObservedAt, false)})` : o.exchangeRateSource ? ')' : ''}</p>}
             {o.displayCurrency && <p className="text-stone-600">Customer viewed prices in: {o.displayCurrency}</p>}
+            {o.exchangeRatesAtOrder && typeof o.exchangeRatesAtOrder === 'object' && (
+              <p className="text-stone-600">Rates at order: {Object.entries(o.exchangeRatesAtOrder as Record<string, { ngnPer: number; kind: string }>).map(([c, r]) => `1 ${c} = ₦${r.ngnPer} (${r.kind === 'AUTOMATIC' ? 'automatic' : 'manual'})`).join('; ')}</p>
+            )}
           </section>
         </div>
       </div>

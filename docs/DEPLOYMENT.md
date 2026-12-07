@@ -39,6 +39,16 @@ Storefront from the same path. Both containers must mount **the same persistent 
 same `UPLOAD_DIR`. Files are never overwritten (each upload gets a new random name). Include this
 volume in backups.
 
+**Fallback (no shared volume).** If an image is not found on the Storefront's own disk, the
+Storefront fetches it server-side from the Admin service at
+`ADMIN_INTERNAL_URL/admin/uploads/...` and serves it (response header
+`X-Flicker-Upload-Source: admin`). Only validated upload paths are requested and only real images
+are passed on. For this to work, `ADMIN_INTERNAL_URL` must also be set on the Storefront **at run
+time** (not only at build time), and the Admin service must keep its `UPLOAD_DIR` on a persistent
+volume, or images are lost when the Admin container is replaced. A shared volume is still
+recommended (faster, and images survive if the Admin service is down). **Settings → Shop
+visibility check** in the Admin Portal shows whether images load in the shop.
+
 ## Temporary admin passwords (security)
 - Never put admin passwords in the repository, in chat, or in tickets. Set them only as secret
   environment variables in Coolify.
@@ -65,7 +75,8 @@ volume in backups.
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. Nothing in the code reads them yet. |
 | MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
-| `ADMIN_INTERNAL_URL` | build time, option A | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
+| `FX_AUTO_SOURCE_URL` | no | Automatic exchange-rate provider (ExchangeRate-API format, base NGN). Default `https://open.er-api.com/v6/latest/NGN`. Only contacted when staff switch on automatic rates in `/admin/currency` (off by default; needs approval). Set the same value on both services |
+| `ADMIN_INTERNAL_URL` | build time (option A) and run time (image fallback) | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
 
 ### Admin Portal service
 | Variable | Required | Notes |
@@ -81,6 +92,7 @@ volume in backups.
 | `ADMIN_SUPERADMIN_EMAIL` / `ADMIN_SUPERADMIN_PASSWORD` / `ADMIN_SUPERADMIN_NAME` | first deploy | Creates the initial **Super Admin** at start-up if that email does not exist yet. Never overwrites an existing account. The password is temporary: it must be changed at first sign-in. Remove the password variable afterwards |
 | `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | first deploy | Same, for the initial **Admin** |
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
+| `FX_AUTO_SOURCE_URL` | no | Same as the Storefront |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
@@ -120,7 +132,24 @@ Further admin users are created at `/admin/users`.
   ```
 - `20261207010000_admin_auth` is **additive only**: it creates the `AdminRole` enum and the
   `AdminUser` and `AdminSession` tables. No existing table is altered.
+- `20261209000000_shipping_multicurrency` is **additive only**: adds GBP and EUR to the currency
+  enum, optional weight/dimension columns on Product, shipping and rate snapshot columns on Order,
+  a `kind` column on ExchangeRate (existing rows become MANUAL) and the `ShippingZone` table.
 - Back up the database before applying migrations in production.
+
+## After deploying this version
+- In `/admin/shipping`, **Add Nigeria's geopolitical zones** creates six inactive zones (states
+  grouped, no fees, no estimate). Enter the agreed base fee, included kg, fee per extra kg and
+  approved estimate for each, then make it active. Add product weights (and dimensions for bulky
+  items). Until then checkout keeps showing "delivery fee to be confirmed".
+- In `/admin/currency` (Finance Manager or above): record manual USD/GBP/EUR rates from the approved
+  source, tick the currencies to offer and save. Automatic rates stay off unless management approves
+  the provider; then tick **Update rates automatically** and press **Update now**. A manual rate
+  always takes priority unless staff choose the automatic rate for that currency.
+- Check **Settings → Shop visibility check**: it lists Active products without images and image
+  files missing from `UPLOAD_DIR` (a sign the two services do not share the volume).
+- On start the Admin Portal creates the 3 new draft policies and refreshes untouched system drafts;
+  nothing is published.
 
 ## Health checks
 - Storefront: `GET /` should return 200. `GET /api/products` returns 200 with data when the

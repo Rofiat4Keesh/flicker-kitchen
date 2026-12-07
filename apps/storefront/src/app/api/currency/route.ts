@@ -5,6 +5,8 @@ import { currencyConfig } from '@/lib/currency';
 export const dynamic = 'force-dynamic';
 
 export const GET = route(async () => {
-  const { usdEnabled, rate } = await currencyConfig();
-  return NextResponse.json({ data: { usdEnabled, rate } }, { headers: { 'Cache-Control': 'no-store' } });
+  const { currencies, rates, usdEnabled, rate } = await currencyConfig();
+  // Only rates for currencies the shop offers are sent to the browser.
+  const offered = Object.fromEntries(currencies.map((c) => [c, rates[c]]));
+  return NextResponse.json({ data: { currencies, rates: offered, usdEnabled, rate: usdEnabled ? rate : null } }, { headers: { 'Cache-Control': 'no-store' } });
 });

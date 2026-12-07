@@ -11,6 +11,7 @@
     "start": "node ../../scripts/migrate-on-start.mjs && next start -p 3001",
     "typecheck": "tsc --noEmit",
     "bootstrap-owner": "tsx scripts/bootstrap-owner.ts",
+    "policies:export": "tsx scripts/export-policies.ts",
     "test:unit": "node --import tsx --test \"tests/unit/**/*.test.ts\"",
     "test:integration": "node --import tsx --test --test-concurrency=1 \"tests/integration/**/*.test.ts\""
   },

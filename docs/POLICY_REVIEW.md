@@ -3,6 +3,12 @@
 _Status: drafts only. Nothing below is published in the shop. Each policy must be completed, approved and
 published by authorised staff in the Admin Portal (`/admin/policies`)._
 
+## Legal review pack
+`docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md` holds all 12 draft texts, the facts they rely on,
+the questions for the reviewing lawyer and a checklist of every open decision. It is generated from
+the code (`npm run policies:export -w flicker-kitchen-admin`) and a unit test fails if it is out of
+date. Send it to the lawyer; enter the agreed wording in `/admin/policies`, then approve and publish.
+
 ## How the workflow protects customers
 - Every policy starts as a **draft**. Drafts are visible only in the Admin Portal; the shop shows a
   "being prepared" notice until a version is published.
@@ -14,77 +20,128 @@ published by authorised staff in the Admin Portal (`/admin/policies`)._
 - Policy text is stored as plain text with a small formatting syntax and rendered without HTML, so
   no script or markup can be injected into the shop.
 
-## Drafting approach
-- The texts are **original** and written for how FLICKER works today: orders are placed online,
-  our team confirms availability, the delivery fee and payment with the customer, nothing is charged
-  online, and delivery is within Nigeria only.
+## Drafting approach (draft set 2, December 2026)
+- **12 policies:** Terms and Conditions, Privacy, Cookie, Billing and Payment, Shipping and Delivery,
+  Order Processing, Returns and Refunds, Order Cancellation, Warranty and Product Care, Customer
+  Complaints and Dispute Resolution, Acceptable Use, and FAQ. Texts live in
+  `apps/admin/src/server/policy-drafts.ts`.
+- **References, not copies.** The structure follows what Nigerian shoppers know from large local
+  marketplaces such as Jumia and Jiji: return rules by situation (damaged/wrong vs change of mind),
+  a separate warranty and product-care policy, order statuses and tracking, account and review rules,
+  and "stay safe" advice (never pay into a personal account, staff never ask for passwords or PINs).
+  **No text was copied.** Every sentence is written for FLICKER, and no marketplace-specific promise
+  (fixed return windows, fixed refund days, free-delivery thresholds) was adopted.
+- The texts describe how FLICKER works **now**: zone- and weight-based delivery fees shown at checkout
+  when a rate exists (otherwise confirmed before payment, with free cancellation); delivery estimates
+  only where staff have approved one for the zone, stated as not guaranteed; NGN prices with
+  approximate USD/GBP/EUR display (manual rates take priority over automatic ones); no online payment,
+  orders saved as *Pending payment*; delivery within Nigeria only.
 - **Not invented:** delivery prices or times, refund timelines, warranty promises, payment methods,
   bank details, retention periods, liability limits or legal obligations. Each is a `[TO CONFIRM]` item.
 - **Legal references** are limited to the Nigeria Data Protection Act 2023 (and the Nigeria Data
   Protection Commission) and the Federal Competition and Consumer Protection Act 2018 (and the
   FCCPC), stated in general terms. **A qualified Nigerian lawyer should review all texts before
-  publication**, in particular the Terms (liability, jurisdiction), the Privacy Policy (lawful bases,
-  rights, international transfers, retention) and the complaints escalation routes. This review is
-  a management action; it has not been done.
+  publication**, in particular the Terms (liability, jurisdiction, minimum age), the Privacy Policy
+  (lawful bases, rights, international transfers, retention, breach notification) and the complaints
+  escalation routes. This review is a management action; it has not been done.
+- **Updating existing installations.** On start, the Admin Portal creates missing policies and
+  refreshes a policy to the latest draft text **only** while it is the untouched system draft
+  (single version 1, still a draft, never edited by staff, never published). Anything staff have
+  edited, approved or published is never changed.
 
 ## Conservative assumptions used in the drafts (please confirm or change)
 | Assumption | Where |
 | --- | --- |
-| An order is an offer; the contract is formed when FLICKER confirms acceptance and payment is arranged | Terms |
+| An order is an offer; the contract is formed when FLICKER confirms acceptance and payment is arranged | Terms, Order Processing |
+| FLICKER is the seller and single point of contact, even when a supplier sends the parcel | Terms, Order Processing |
 | A paid order that FLICKER declines or cancels is refunded | Terms, Cancellation |
 | Customers may cancel free of charge before paying, and before dispatch after paying (if it can still be stopped) | Cancellation |
-| Customers may cancel free of charge if they do not accept the delivery fee quoted | Shipping |
-| Damaged, defective or incorrect items are remedied (repair, replacement or refund) after review | Returns |
-| Personal data is not sold; it is shared only with suppliers, delivery partners and service providers as needed | Privacy |
+| Customers may cancel free of charge if they do not accept a delivery fee confirmed by staff | Shipping, Billing, Cancellation |
+| Chargeable weight = greater of actual and volumetric weight; fee = zone base fee + per-kg charge above the included weight | Shipping |
+| Delivery estimates start once the order is confirmed and paid, and are not guarantees | Shipping, FAQ |
+| Products are never substituted without the customer's agreement | Order Processing |
+| Orders can usually be changed before shipping; changes may alter the delivery fee | Order Processing |
+| Damaged, faulty or wrong items are remedied (repair, replacement or refund) after review; FLICKER pays return cost and refunds the delivery fee for those items | Returns |
+| FLICKER does not currently offer its own warranty; manufacturer warranties are passed on | Warranty |
+| Reviews are moderated, limited to customers who received the product, and not removed just for being negative | Acceptable Use |
+| Personal data is not sold; it is shared only with suppliers, delivery partners and service providers as needed; no personal data is sent to the exchange-rate provider | Privacy |
 | Consent choices are remembered for 180 days (configurable in `/admin/cookies`, 30–395 days) | Cookie settings |
-| No analytics or marketing cookies are used; the cart, sign-in and consent cookies are strictly necessary; the wishlist on the device is functional | Cookie Policy |
+| `fk_currency` is a session cookie, kept up to 12 months only with functional consent | Cookie Policy |
+| No analytics or marketing cookies are used | Cookie Policy |
 
 ## Decisions required (`[TO CONFIRM]` items in the drafts)
 Every policy also needs the **full registered business address and RC number** (in the contact block).
 
 ### Terms and Conditions (`/policies/terms`)
 - company registration (RC) number and registered office address.
+- minimum age for placing orders.
+- rule for showing earlier ("was") prices, for example the lowest price in the previous 30 days.
 - any further limitation of liability, after legal review.
 - courts with jurisdiction, after legal review.
 
 ### Privacy Policy (`/policies/privacy`)
-- registered address; name or contact of the person responsible for data protection.
-- update this section when an online payment provider is approved.
-- list of supplier and delivery partner categories; whether any data is transferred outside Nigeria and the safeguards used.
-- retention periods for order records, closed accounts and support messages.
+- registered address; Data Protection Officer or contact, if appointed.
+- update when an online payment provider is approved.
+- minimum age (consistent with the Terms).
+- whether marketing messages will be sent, and through which channels.
+- categories of suppliers and delivery partners; transfers outside Nigeria and safeguards.
+- retention periods for order and tax records, closed accounts, support messages and reviews.
+- target time to respond to data-protection requests.
+- data breach notification procedure, after legal review.
 
 ### Cookie Policy (`/policies/cookies`)
-- update the lists above before enabling any analytics or marketing tool, including the provider name and how long each cookie lasts.
+- update the lists, with provider names and durations, before enabling any analytics or marketing tool.
 
 ### Billing and Payment Policy (`/policies/billing`)
 - whether prices include VAT, and how VAT is shown.
-- currencies accepted for payment.
-- accepted payment methods (for example bank transfer, payment on delivery, card payment link) and the business bank account details customers should expect. FLICKER will never ask you to pay into a personal account.
+- currencies accepted for payment, if any other than naira.
+- payment provider, when online payment starts (requires management approval; MPGS stays disabled).
+- accepted payment methods and the company bank account details customers should expect.
 - how long an unpaid order is held before it is cancelled.
-- refund method (normally back to the original payment method) and expected processing time.
+- refund method and processing time.
 
 ### Shipping and Delivery Policy (`/policies/shipping`)
-- any states or areas within Nigeria that cannot be served.
-- typical processing and delivery time ranges by area, once agreed with delivery partners.
+- states or areas that cannot be served; whether pickup points will be offered.
+- zones, fees and included weight per zone (entered in `/admin/shipping`); free-delivery promotions.
+- approved processing time and delivery estimate per zone, agreed with delivery partners.
+- number of delivery attempts; whether the parcel may be left with a neighbour or security.
+- what counts as "significantly late".
 - whether a redelivery fee applies.
 
+### Order Processing Policy (`/policies/order-processing`)
+- whether confirmations will be sent by email or SMS (no messaging provider is set up yet).
+- target time to contact customers after an order is placed.
+
 ### Returns and Refunds Policy (`/policies/returns`)
-- time limit for reporting damaged, defective or incorrect items.
-- whether change-of-mind returns are accepted. If yes: the return window, the condition required (for example unused and in original packaging) and who pays return delivery.
-- any exclusions, for example items that have been used with food for hygiene reasons, unless faulty.
-- refund processing time and whether delivery fees are refunded.
+- days after delivery to report damaged, faulty or wrong items.
+- whether change-of-mind returns are accepted; if yes the window, condition and who pays return delivery.
+- exclusions (for example items used with food, opened consumables, personalised or final-sale items).
+- inspection period.
+- refund processing time; whether delivery fees are refunded for change-of-mind returns.
 
 ### Order Cancellation Policy (`/policies/cancellation`)
-- whether any cancellation charge applies after payment, for example where a supplier has already processed the order.
+- whether any cancellation charge applies where a supplier has already processed the order.
+- whether unpaid orders are cancelled automatically after a set time.
 - refund processing time.
+
+### Warranty and Product Care Policy (`/policies/warranty`)
+- whether FLICKER will offer its own warranty on any products, and for how long.
+- who pays transport for warranty repairs, and expected turnaround.
+- exclusions to state (misuse, dropping, wrong voltage, unauthorised repairs, normal wear).
 
 ### Customer Complaints and Dispute Resolution (`/policies/complaints`)
 - target time to acknowledge a complaint.
 - target time to resolve or update the customer.
-- name or role of the person who handles escalated complaints.
-- legal review of escalation routes and any alternative dispute resolution.
+- role of the person who handles escalated complaints.
+- legal review of escalation routes and any mediation or alternative dispute resolution.
+
+### Acceptable Use Policy (`/policies/acceptable-use`)
+- whether trade or bulk orders are accepted, and the contact for them.
+- rules on incentivised reviews.
 
 ### Frequently Asked Questions (`/policies/faq`)
+- no item of its own; it repeats only the contact block. Answers link to the policies above and must
+  be checked again once those decisions are made.
 
 ## Cookie consent: how it works
 - First visit: banner with **Accept all**, **Reject non-essential** and **Manage preferences**, and a

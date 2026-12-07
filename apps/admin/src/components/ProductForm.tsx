@@ -6,14 +6,16 @@ import { Checkbox, FormMessage, SelectField, TextArea, TextField } from './form'
 
 export type ProductFormValues = {
   name: string; slug: string; shortDescription: string; description: string; sku: string;
-  priceAmount: string; priceCurrency: 'NGN' | 'USD'; compareAtAmount: string;
+  priceAmount: string; priceCurrency: import('@flicker/db/currency').CurrencyCode; compareAtAmount: string;
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; isFeatured: boolean; isNewArrival: boolean;
   stockQuantity: string; supplierName: string; supplierSku: string; categoryId: string;
+  weightKg: string; lengthCm: string; widthCm: string; heightCm: string;
 };
 
 export const emptyProduct: ProductFormValues = {
   name: '', slug: '', shortDescription: '', description: '', sku: '', priceAmount: '', priceCurrency: 'NGN', compareAtAmount: '',
   status: 'DRAFT', isFeatured: false, isNewArrival: false, stockQuantity: '0', supplierName: '', supplierSku: '', categoryId: '',
+  weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
 };
 
 export default function ProductForm({ productId, initial, categories }: { productId?: string; initial: ProductFormValues; categories: { id: string; name: string; isActive: boolean }[] }) {
@@ -102,14 +104,25 @@ export default function ProductForm({ productId, initial, categories }: { produc
         <h2 id="pf-visibility" className="text-lg font-semibold text-flicker-indigo">Visibility</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField label="Status" hint="Only Active products appear in the shop." {...text('status')}>
-            <option value="DRAFT">Draft</option>
-            <option value="ACTIVE">Active</option>
-            <option value="ARCHIVED">Archived</option>
+            <option value="DRAFT">Draft (hidden from the shop)</option>
+            <option value="ACTIVE">Active (published in the shop)</option>
+            <option value="ARCHIVED">Archived (hidden)</option>
           </SelectField>
         </div>
         <div className="flex flex-wrap gap-6">
           <Checkbox label="Featured" hint="Highlight on the home page" checked={v.isFeatured} onChange={(e) => set('isFeatured', e.target.checked)} />
           <Checkbox label="New arrival" hint="Show the New tag" checked={v.isNewArrival} onChange={(e) => set('isNewArrival', e.target.checked)} />
+        </div>
+      </section>
+
+      <section className="fk-card space-y-4" aria-labelledby="pf-shipping">
+        <h2 id="pf-shipping" className="text-lg font-semibold text-flicker-indigo">Shipping</h2>
+        <p className="text-sm text-stone-600">Packed weight and size, used with the delivery zones to calculate the delivery fee. Without a weight, the fee is confirmed with the customer by hand.</p>
+        <div className="grid gap-4 sm:grid-cols-4">
+          <TextField label="Weight (kg)" inputMode="decimal" placeholder="e.g. 1.2" {...text('weightKg')} />
+          <TextField label="Length (cm)" inputMode="decimal" {...text('lengthCm')} />
+          <TextField label="Width (cm)" inputMode="decimal" {...text('widthCm')} />
+          <TextField label="Height (cm)" inputMode="decimal" {...text('heightCm')} />
         </div>
       </section>
 

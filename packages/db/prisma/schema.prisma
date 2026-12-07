@@ -10,6 +10,8 @@ datasource db {
 enum Currency {
   NGN
   USD
+  GBP
+  EUR
 }
 
 enum ProductStatus {
@@ -64,6 +66,11 @@ model Product {
   stockQuantity    Int             @default(0)
   supplierName     String?
   supplierSku      String?
+  /// Shipping: actual weight and packed dimensions, used by the hybrid shipping calculation.
+  weightKg         Decimal?        @db.Decimal(10, 3)
+  lengthCm         Decimal?        @db.Decimal(10, 1)
+  widthCm          Decimal?        @db.Decimal(10, 1)
+  heightCm         Decimal?        @db.Decimal(10, 1)
   images           ProductImage[]
   categoryId       String?
   category         Category?       @relation(fields: [categoryId], references: [id])
@@ -180,6 +187,8 @@ model Order {
   exchangeRateSource     String?
   exchangeRateObservedAt DateTime?
   displayCurrency        Currency?
+  /// Effective NGN rates per currency when the order was placed, e.g. {"USD":{"rate":1500,"kind":"MANUAL",...}} (information only).
+  exchangeRatesAtOrder   Json?
   shippingAddress        Json
   paymentReference       String?         @unique
   // Checkout details (snapshot at the time of the order).
@@ -188,6 +197,10 @@ model Order {
   contactName            String?
   customerNote           String?
   shippingMethod         String?
+  /// Shipping quote snapshot: zone, approved delivery estimate and chargeable weight at the time of the order.
+  shippingZoneName       String?
+  shippingEstimate       String?
+  shippingChargeableKg   Decimal?        @db.Decimal(10, 3)
   carrier                String?
   trackingNumber         String?
   // Guarantees stock is deducted once and restored at most once.
@@ -426,6 +439,8 @@ model ExchangeRate {
   quoteCurrency Currency
   /// Units of quoteCurrency per 1 baseCurrency, e.g. NGN per 1 USD.
   rate          Decimal  @db.Decimal(18, 6)
+  /// MANUAL (entered by staff, takes priority) or AUTOMATIC (fetched from the configured provider).
+  kind          String   @default("MANUAL")
   source        String
   observedAt    DateTime
   note          String?
@@ -476,4 +491,26 @@ model Review {
   @@unique([productId, customerId])
   @@index([productId, status])
   @@index([status, createdAt])
+}
+
+/// Delivery zone (Nigerian states). Fees and delivery estimates are entered by staff; nothing is assumed.
+/// Fee = baseFee + perKgFee x max(0, chargeable weight - includedKg), where the chargeable weight of
+/// each item is the greater of its actual weight and its volumetric weight (L x W x H / volumetricDivisor).
+model ShippingZone {
+  id                String   @id @default(cuid())
+  name              String   @unique
+  description       String?
+  /// Nigerian states covered by this zone (exact names as used at checkout).
+  states            String[]
+  /// Approved delivery estimate shown to customers, e.g. "2-4 working days". Never generated.
+  estimate          String?
+  baseFee           Decimal? @db.Decimal(12, 2)
+  perKgFee          Decimal? @db.Decimal(12, 2)
+  includedKg        Decimal  @default(0) @db.Decimal(10, 3)
+  volumetricDivisor Int      @default(5000)
+  isActive          Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  updatedByName     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 }

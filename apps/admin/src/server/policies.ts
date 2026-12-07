@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { policyCreateInput, policyDraftInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
 import { notFound, ServiceError } from './errors';
-import { DEFAULT_COOKIE_SETTINGS, POLICY_DRAFTS, TO_CONFIRM_MARKER } from './policy-drafts';
+import { DEFAULT_COOKIE_SETTINGS, POLICY_DRAFTS, POLICY_DRAFT_SET, SYSTEM_DRAFT_AUTHOR, TO_CONFIRM_MARKER } from './policy-drafts';
 
 /**
  * Policy workflow: DRAFT (editable) -> APPROVED (locked) -> published (the policy points at it).
@@ -16,17 +16,43 @@ const revisionSummary = {
   createdByName: true, updatedByName: true, approvedByName: true, approvedAt: true, firstPublishedAt: true, createdAt: true, updatedAt: true,
 } satisfies Prisma.PolicyRevisionSelect;
 
-/** Creates the initial draft policies and cookie settings if they do not exist yet. Never changes existing rows. */
+/**
+ * Creates the initial draft policies and cookie settings if they do not exist yet. A policy whose only
+ * revision is the untouched system draft (version 1, still DRAFT, never edited by staff, never
+ * published) is refreshed to the current draft text. Anything edited, approved or published by staff
+ * is never changed.
+ */
 export async function ensurePolicyDefaults() {
   let created = 0;
+  let refreshed = 0;
+  const changeNote = `Initial draft for review (draft set ${POLICY_DRAFT_SET}). Contains [TO CONFIRM] items.`;
   for (const d of POLICY_DRAFTS) {
-    const existing = await prisma.policy.findUnique({ where: { slug: d.slug }, select: { id: true } });
-    if (existing) continue;
+    const existing = await prisma.policy.findUnique({
+      where: { slug: d.slug },
+      select: { id: true, publishedRevisionId: true, revisions: { select: { id: true, version: true, status: true, createdByName: true, updatedByName: true, body: true, title: true } } },
+    });
+    if (existing) {
+      const only = existing.revisions.length === 1 ? existing.revisions[0] : null;
+      const untouched = only && !existing.publishedRevisionId && only.version === 1 && only.status === 'DRAFT'
+        && only.createdByName === SYSTEM_DRAFT_AUTHOR && !only.updatedByName;
+      if (untouched && (only.body !== d.body || only.title !== d.title)) {
+        // updateMany with the same conditions so a concurrent staff edit is never overwritten.
+        const r = await prisma.policyRevision.updateMany({
+          where: { id: only.id, status: 'DRAFT', createdByName: SYSTEM_DRAFT_AUTHOR, updatedByName: null },
+          data: { body: d.body, title: d.title, changeNote },
+        });
+        if (r.count) {
+          await prisma.policy.update({ where: { id: existing.id }, data: { title: d.title, sortOrder: d.sortOrder } });
+          refreshed++;
+        }
+      }
+      continue;
+    }
     try {
       await prisma.policy.create({
         data: {
           slug: d.slug, title: d.title, sortOrder: d.sortOrder,
-          revisions: { create: { version: 1, title: d.title, body: d.body, status: 'DRAFT', createdByName: 'System (initial draft)', changeNote: 'Initial draft for review. Contains [TO CONFIRM] items.' } },
+          revisions: { create: { version: 1, title: d.title, body: d.body, status: 'DRAFT', createdByName: SYSTEM_DRAFT_AUTHOR, changeNote } },
         },
       });
       created++;
@@ -42,7 +68,7 @@ export async function ensurePolicyDefaults() {
       if (!(err instanceof Error && 'code' in err && (err as { code?: string }).code === 'P2002')) throw err;
     }
   }
-  return { policiesCreated: created };
+  return { policiesCreated: created, policiesRefreshed: refreshed };
 }
 
 export async function listPolicies() {

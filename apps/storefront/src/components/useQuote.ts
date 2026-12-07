@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { QuoteLine } from '@/lib/cart';
 
-export type Quote = { lines: QuoteLine[]; subtotals: Partial<Record<'NGN' | 'USD', number>>; removed: string[]; itemCount: number };
+export type Quote = { lines: QuoteLine[]; subtotals: Partial<Record<import('@flicker/db/currency').CurrencyCode, number>>; removed: string[]; itemCount: number };
 
 /** Asks the server for current prices/availability of the given product ids. */
 export function useQuote(items: { productId: string; quantity: number }[], enabled: boolean) {

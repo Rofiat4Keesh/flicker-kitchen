@@ -21,12 +21,19 @@ fi
 
 export DATABASE_URL="$TEST_DATABASE_URL"
 export UPLOAD_DIR="$(mktemp -d -t flicker-test-uploads-XXXXXX)"
+# The Storefront gets its OWN empty upload folder, like two Coolify services without a shared volume:
+# every image it serves must come through its fallback to the Admin service.
+export SF_UPLOAD_DIR="$(mktemp -d -t flicker-test-sf-uploads-XXXXXX)"
 export NODE_ENV=production
 SF_PORT="${SF_PORT:-3100}"
 # The admin app's internal port is 3001: the Storefront forwards /admin/* to it (see
 # apps/storefront/next.config.ts), so all admin tests go through the single public address.
 ADMIN_PORT=3001
 export STOREFRONT_URL="http://127.0.0.1:${SF_PORT}"
+# Automatic exchange rates are fetched from a local mock provider started by the tests (never the
+# real provider), so tests are repeatable and make no external requests.
+export FX_MOCK_PORT="${FX_MOCK_PORT:-3199}"
+export FX_AUTO_SOURCE_URL="http://127.0.0.1:${FX_MOCK_PORT}/fx"
 export ADMIN_URL="${STOREFRONT_URL}/admin"
 
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
@@ -44,7 +51,7 @@ cleanup() {
     pkill -TERM -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
   done
-  rm -rf "$UPLOAD_DIR"
+  rm -rf "$UPLOAD_DIR" "$SF_UPLOAD_DIR"
 }
 trap cleanup EXIT
 
@@ -56,7 +63,7 @@ for port in "$SF_PORT" "$ADMIN_PORT"; do
 done
 
 echo "==> Starting servers (storefront :$SF_PORT, admin :$ADMIN_PORT)"
-(cd apps/storefront && exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &
+(cd apps/storefront && UPLOAD_DIR="$SF_UPLOAD_DIR" exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &
 PIDS+=($!)
 (cd apps/admin && exec ../../node_modules/.bin/next start -p "$ADMIN_PORT") > /tmp/flicker-admin-test.log 2>&1 &
 PIDS+=($!)

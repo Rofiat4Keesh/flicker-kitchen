@@ -15,7 +15,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
   const showSales = can(admin.role, 'orders:view');
   const [d, a] = await Promise.all([getDashboard(), showSales ? getAnalytics(days) : null]);
-  const sum = (rows: { currency: 'NGN' | 'USD'; total: number }[]) => (rows.length ? rows.map((r) => formatMoney(r.total, r.currency)).join(' + ') : formatMoney(0, 'NGN'));
+  const sum = (rows: { currency: import('@flicker/db/currency').CurrencyCode; total: number }[]) => (rows.length ? rows.map((r) => formatMoney(r.total, r.currency)).join(' + ') : formatMoney(0, 'NGN'));
   const placedCount = a ? a.placed.reduce((n, r) => n + r.count, 0) : 0;
   const avg = a && a.placed.length === 1 && a.placed[0].count ? formatMoney(a.placed[0].total / a.placed[0].count, a.placed[0].currency) : '—';
   return (

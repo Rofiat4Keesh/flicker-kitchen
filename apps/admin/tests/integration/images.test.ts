@@ -52,6 +52,14 @@ describe('product image upload, reorder and delete', () => {
     assert.equal(sf.status, 200);
     assert.equal(sf.headers.get('content-type'), 'image/png');
     assert.deepEqual(Buffer.from(await sf.arrayBuffer()), PNG_BYTES);
+    if (process.env.SF_UPLOAD_DIR && process.env.SF_UPLOAD_DIR !== UPLOAD_DIR) {
+      // Separate volumes: the storefront fetched the image from the Admin service.
+      assert.equal(sf.headers.get('x-flicker-upload-source'), 'admin');
+      assert.equal(sf.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+      const opt = await storefront(`/_next/image?url=${encodeURIComponent(img1.url)}&w=256&q=75`);
+      assert.equal(opt.status, 200, 'the image optimizer works through the fallback');
+    }
+    assert.equal((await storefront('/uploads/products/x/00000000-0000-0000-0000-000000000000.png')).status, 404);
     const ad = await call(img1.url);
     assert.equal(ad.status, 200);
     assert.equal((await storefront('/uploads/../package.json')).status, 404);

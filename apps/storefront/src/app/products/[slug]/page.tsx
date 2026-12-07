@@ -6,7 +6,9 @@ import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
 import WishlistButton from '@/components/WishlistButton';
 import type { Metadata } from 'next';
-import { getProductBySlug } from '@/lib/products';
+import { getProductBySlug, getStoreProducts } from '@/lib/products';
+import DeliveryCheck from '@/components/DeliveryCheck';
+import ProductRail from '@/components/ProductRail';
 import { absoluteUrl, jsonLd } from '@/lib/site';
 import { productReviews } from '@/lib/reviews';
 import ProductReviews from '@/components/ProductReviews';
@@ -31,7 +33,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const slug = (await params).slug;
   const p = await getProductBySlug(slug);
   if (!p) notFound();
-  const reviews = await productReviews(p.id);
+  const [reviews, related] = await Promise.all([
+    productReviews(p.id),
+    p.categorySlug ? getStoreProducts({ categorySlug: p.categorySlug, limit: 4, excludeIds: [p.id] }) : getStoreProducts({ limit: 4, excludeIds: [p.id] }),
+  ]);
   // Structured data from real catalogue fields only (no ratings or reviews are invented).
   const productLd = {
     '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: p.description ?? undefined,
@@ -42,7 +47,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(productLd)} />
     <SiteHeader />
-    <main className="bg-flicker-cream">
+    <main id="main" className="bg-flicker-cream">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <nav aria-label="Breadcrumb" className="mb-6 text-sm text-stone-500">
           <Link href="/shop" className="hover:text-flicker-indigo">Shop</Link>
@@ -62,17 +67,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <p className={`mt-2 text-sm font-medium ${p.inStock ? 'text-flicker-indigo' : 'text-[#9a4528]'}`}>{p.inStock ? '● In stock' : '● Out of stock'}</p>
             {p.description && <p className="mt-5 text-base leading-7 text-stone-700">{p.description}</p>}
             <div className="mt-7"><ProductBuyBox productId={p.id} productName={p.name} inStock={p.inStock} /></div>
+            <div className="mt-6"><DeliveryCheck productId={p.id} /></div>
             {p.longDescription && p.longDescription !== p.description && (
               <section className="mt-10 border-t border-stone-200 pt-6">
                 <h2 className="font-semibold text-flicker-indigo">Details</h2>
                 <p className="mt-3 whitespace-pre-line text-sm leading-7 text-stone-700">{p.longDescription}</p>
               </section>
             )}
-            {p.sku && <p className="mt-6 text-xs text-stone-500">SKU: {p.sku}</p>}
+            {(p.sku || p.weightKg || p.dimensionsCm) && (
+              <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-stone-600 sm:grid-cols-3">
+                {p.sku && <div><dt className="font-semibold text-stone-700">SKU</dt><dd>{p.sku}</dd></div>}
+                {p.weightKg && <div><dt className="font-semibold text-stone-700">Weight</dt><dd>{p.weightKg} kg</dd></div>}
+                {p.dimensionsCm && <div><dt className="font-semibold text-stone-700">Size (L × W × H)</dt><dd>{p.dimensionsCm.join(' × ')} cm</dd></div>}
+              </dl>
+            )}
           </div>
         </div>
         <ProductReviews productId={p.id} {...reviews} />
       </div>
+      <ProductRail id="related" eyebrow="You may also like" title={p.categorySlug ? `More from ${p.category}` : 'More to discover'} href={p.categorySlug ? `/shop?category=${p.categorySlug}` : '/shop'} products={related.products} tone="accent" />
     </main>
     <SiteFooter />
   </>;
