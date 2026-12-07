@@ -1,7 +1,10 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
-import { products } from '@/lib/products';
+import { getStoreProducts } from '@/lib/products';
+
+// Rendered per request so changes made in the Admin Portal appear immediately.
+export const dynamic = 'force-dynamic';
 
 const categories = [
   { name: 'Cookware & Bakeware', sub: 'Cook, bake and create', image: 'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=85' },
@@ -10,7 +13,8 @@ const categories = [
   { name: 'Storage & Organisation', sub: 'A place for everything', image: 'https://images.unsplash.com/photo-1603199506016-b9a594b593c0?auto=format&fit=crop&w=900&q=85' },
 ];
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { products } = await getStoreProducts({ limit: 4 });
   return <main>
     <div className="bg-flicker-green px-4 py-2 text-center text-[10px] font-medium tracking-[.18em] text-white sm:text-xs">WELCOME TO FLICKER · ELEVATE YOUR KITCHEN & HOME</div>
     <header className="sticky top-0 z-30 border-b border-stone-200/80 bg-flicker-ivory/95 backdrop-blur">

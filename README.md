@@ -1,21 +1,21 @@
 # FLICKER KITCHEN SYNERGY LTD — E-commerce platform
 
 Next.js App Router · React · TypeScript · Tailwind CSS · PostgreSQL · Prisma, organised as an
-npm workspaces monorepo so the customer Storefront and the (upcoming) Admin Portal are built
-and deployed independently while sharing one database, schema and Prisma client.
+npm workspaces monorepo so the customer Storefront and the Admin Portal are built and deployed
+independently while sharing one database, schema and Prisma client.
 
 ```
 apps/
   storefront/     Customer-facing Next.js app (served at /)
+  admin/          Independent Admin Portal Next.js app (served at /admin, basePath)
 packages/
-  db/             Shared Prisma schema, migrations and Prisma client (@flicker/db)
+  db/             Shared Prisma schema, migrations, Prisma client and image storage (@flicker/db)
+scripts/
+  test-integration.sh    End-to-end tests against real servers + a disposable PostgreSQL
 docs/
   DEPLOYMENT.md          How DevOps builds and runs each app (Coolify)
   DEVELOPMENT_STATUS.md  What is implemented / verified / outstanding
 ```
-
-The independent Admin Portal (`apps/admin`, served under `/admin`) is delivered in the
-follow-up Phase 1 pull request that is stacked on this one.
 
 ## Requirements
 - Node.js **20.9 or newer** (see `engines` in `package.json`)
@@ -30,13 +30,22 @@ follow-up Phase 1 pull request that is stacked on this one.
 2. Configure environment variables (never commit real values — `.env*` files are git-ignored):
    - `packages/db/.env` → `DATABASE_URL` (used by the Prisma CLI). Copy `packages/db/.env.example`.
    - `apps/storefront/.env.local` → copy `apps/storefront/.env.example`.
+   - `apps/admin/.env.local` → copy `apps/admin/.env.example`.
+   - Set **the same absolute `UPLOAD_DIR`** for both apps so uploaded product images show in the shop.
 3. Create the database tables:
    ```bash
    npm run db:deploy      # apply committed migrations (production-safe)
    # or, while changing the schema during development:
    npm run db:migrate
    ```
-4. Start the Storefront: `npm run dev:storefront` → http://localhost:3000
+4. Create the first Owner account (credentials come from environment variables, never from code):
+   ```bash
+   ADMIN_BOOTSTRAP_EMAIL=you@example.com ADMIN_BOOTSTRAP_PASSWORD='a long passphrase' \
+   DATABASE_URL=postgresql://... npm run admin:bootstrap
+   ```
+5. Start the apps:
+   - Storefront: `npm run dev:storefront` → http://localhost:3000
+   - Admin Portal: `npm run dev:admin` → http://localhost:3001/admin
 
 ## Useful scripts (run from the repository root)
 | Script | What it does |
@@ -45,13 +54,27 @@ follow-up Phase 1 pull request that is stacked on this one.
 | `npm run db:migrate` | Create/apply a development migration (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply committed migrations (`prisma migrate deploy`) — use in staging/production |
 | `npm run dev:storefront` | Storefront dev server on port 3000 |
-| `npm run build` | Generate Prisma client and build the Storefront |
+| `npm run dev:admin` | Admin Portal dev server on port 3001 (`/admin`) |
+| `npm run build` | Generate Prisma client and build both apps |
 | `npm run typecheck` | TypeScript checks for every workspace |
+| `npm run admin:bootstrap` | Create the first Owner from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` |
+| `npm run test:unit` | Unit tests (Node's built-in test runner; Node 22+) |
+| `npm run test:integration` | Builds and starts both apps against `TEST_DATABASE_URL` (a fresh, disposable database whose name contains `test`) and runs the HTTP tests |
+
+## Admin Portal at a glance
+- Email + password sign-in (scrypt hashing, server-side sessions in `AdminSession`, httpOnly
+  `Secure` `SameSite=Lax` cookie scoped to `/admin`, 12 h expiry, login rate limiting).
+- Roles enforced on the server for every API route and page:
+  **Owner** — everything, including admin users and settings; **Staff** — dashboard, products,
+  categories, inventory, orders and customers (read-only), but not admin users or settings.
+- Dashboard, products (all fields, images), categories, inventory, orders (fulfilment statuses
+  only — no payment actions), customers (read-only), admin users, settings (read-only status).
 
 ## Important notes
-- The homepage and `/shop` still use the small illustrative catalogue in
-  `apps/storefront/src/lib/products.ts`. Replace it with approved products and real photography
-  before launch.
+- The homepage and `/shop` read **active products from the shared database**, so products
+  created or edited in the Admin Portal appear immediately. Only while the database has no active
+  products (or is unreachable) do they fall back to the clearly labelled starter preview in
+  `apps/storefront/src/lib/products.ts`.
 - `GET /api/products` reads active products from PostgreSQL and returns **customer-safe fields
   only** — supplier name, supplier SKU and exact stock quantity are never exposed publicly.
 - Add-to-cart is a visual prototype only. Persistent cart, customer accounts, checkout and payment

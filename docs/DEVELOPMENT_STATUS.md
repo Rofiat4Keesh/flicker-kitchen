@@ -1,27 +1,88 @@
 # Development status
 
-_Last updated: Phase 1 — Step 1 (monorepo foundation)._
+_Last updated: Phase 1, Step 2 (Admin Portal v1), stacked on Step 1 (monorepo foundation)._
 
-Status classifications follow `CLAUDE.md` §12.
+Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
+manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
+databases). Nothing has been deployed.
 
-| Area | Status | Notes |
+## Step 1: monorepo foundation
+
+| Area | Status | Evidence / notes |
 | --- | --- | --- |
-| npm workspaces monorepo (`apps/storefront`, `packages/db`) | Completed and verified | `npm install`, typecheck and `next build` run in CI-less cloud environment |
-| Storefront moved unchanged | Completed and verified | Same pages/components; `/`, `/shop` return 200 from `next start` |
-| Shared Prisma schema + client (`@flicker/db`) | Completed and verified | Storefront imports the client via `@flicker/db` |
-| Baseline migration `20261207000000_init` | Completed and verified | Applied with `prisma migrate deploy` to a disposable PostgreSQL 16 |
-| `/api/products` customer-safe fields only | Completed and verified | Manually verified a product with supplier data returns no `supplierName`/`supplierSku`/`stockQuantity` |
+| npm workspaces (`apps/storefront`, `apps/admin`, `packages/db`) | Completed and verified | `npm install`, `npm run typecheck`, `next build` for both apps |
+| Storefront moved without changing its look | Completed and verified | Same pages/components; `/` and `/shop` return 200 |
+| Shared Prisma schema + client (`@flicker/db`) | Completed and verified | Both apps import it |
+| Baseline migration `20261207000000_init` | Completed and verified | Applied with `prisma migrate deploy` to fresh databases |
+| `/api/products` returns customer-safe fields only | Completed and verified | Integration test asserts no `supplierName`, `supplierSku` or `stockQuantity` |
 | Lockfile, `engines` Node >= 20.9 | Completed and verified | `package-lock.json` committed |
-| Deployment documentation | Implemented but not verified | `docs/DEPLOYMENT.md`; not exercised on Coolify (no deployment approved) |
+| Deployment docs | Implemented but not verified | `docs/DEPLOYMENT.md`; not tried on Coolify (deployment not approved) |
 | Dockerfiles | Not implemented | Waiting on DevOps |
-| ESLint configuration | Not implemented | `next lint` script kept; adding `@eslint/eslintrc` is not approved |
-| Admin Portal (`/admin`) | Not implemented | Delivered in the stacked follow-up PR |
-| Storefront reads live catalogue on `/` and `/shop` | Not implemented | Pages still use the illustrative starter catalogue |
-| Cart, checkout, customer accounts | Not implemented | |
-| Live payments | Requires management approval | Disabled |
+| ESLint configuration | Not implemented | `@eslint/eslintrc` not approved |
 
-## Known issues / risks
-- `npm audit` reports advisories in transitive dependencies of `prisma@6` (deepmerge-ts, effect)
-  and in the PostCSS copy bundled by `next@15`. The only offered fixes are major upgrades
-  (`prisma@7`, `next@16`), which change the approved stack versions and **require approval**.
-- The root `db:seed` script was removed because `prisma/seed.ts` never existed.
+## Step 2: Admin Portal v1 (`/admin`)
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261207010000_admin_auth` (`AdminUser`, `AdminSession`, `AdminRole`) | Completed and verified | Applied on top of the baseline; no existing table changed |
+| Email + password sign-in, scrypt hashing (Node `crypto`) | Completed and verified | Unit tests (hash format, salt, wrong password, malformed hashes) and integration tests |
+| Server-side sessions, hashed token, httpOnly/Secure/SameSite=Lax cookie on `/admin`, expiry, logout | Completed and verified | Integration tests check cookie attributes, the SHA-256 token hash in the DB, expiry and logout |
+| Login rate limiting | Completed and verified | 5 failures per IP and account, 20 per IP, 25 per email, over 15 min; returns 429 + Retry-After. In-memory, one process |
+| CSRF protection (same-origin check on every state-changing request) | Completed and verified | Integration tests: foreign or missing Origin → 403 |
+| Owner bootstrap CLI (`npm run admin:bootstrap`, env vars only) | Completed and verified | Manual run: rejects missing or short credentials, creates the Owner once, does nothing on re-run |
+| Role permissions OWNER / STAFF enforced server-side (API + pages) | Completed and verified | Unit test of the permission matrix. Integration: Staff gets 403 on the admin-user APIs and is redirected to `/forbidden` on the users/settings pages |
+| Admin user management (Owner only): create, edit, role, deactivate, reset password; self-protection; last-Owner guard | Completed and verified | Integration tests (sessions revoked on role change, reset and deactivation) |
+| Own password change (`/account`) | Implemented but not verified | Built and type-checked. No automated test yet; not exercised in the browser |
+| Dashboard (orders by status, product counts, low stock, recent orders, customers) | Completed and verified | Integration test checks real counts and recent orders; browser check |
+| Products CRUD (all fields, status, flags, category, admin-only supplier fields) | Completed and verified | Integration lifecycle test (draft → active → visible in shop → archived → deleted); browser check |
+| Deleting ordered products blocked (archive instead) | Completed and verified | Integration test |
+| Categories CRUD (delete blocked while products are assigned) | Completed and verified | Integration test |
+| Product images: upload (JPEG/PNG/WebP detected from file bytes), reorder, alt text, delete | Completed and verified | Unit and integration tests: never overwrites, rejects SVG/fake files, blocks path traversal, deletes the file |
+| Images served to the storefront from `UPLOAD_DIR` | Completed and verified | Integration test (byte-identical response). Browser check: the storefront `/shop` card loads the uploaded image through `next/image` |
+| Inventory list, low-stock filter, add/remove/set stock (never below 0) | Completed and verified | Integration test; browser check |
+| Orders list with filters (status, payment, date, search), detail, fulfilment status updates | Completed and verified | Integration tests: PAID → PROCESSING → SHIPPED → DELIVERED, no skipping or going back, cancel only unpaid PENDING orders |
+| No payment actions (cannot set PAID or REFUNDED) | Completed and verified | Integration test |
+| Customers read-only list and detail | Completed and verified | Integration test (PATCH → 405) |
+| Settings (Owner only, read-only system status, no secrets) | Completed and verified | Page returns 200 for Owner, `/forbidden` for Staff |
+| Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
+| Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |
+| Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
+| Accessibility | Partially implemented | Labelled controls, field errors linked to inputs, live regions, skip link, `aria-current`, focus rings. No automated audit (axe or Lighthouse) or screen-reader test yet |
+
+## Testing commands and results (this environment)
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` (db, storefront, admin) | passed |
+| `npm run build:storefront`, `npm run build:admin` | passed |
+| `npm run test:unit` | 21 tests, 21 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 31 tests, 31 passed |
+| Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
+
+### Defects found and fixed during QA
+1. A wrong password on the login page reloaded the page instead of showing the error. The
+   client treated the login API's 401 as an expired session. Fixed in
+   `apps/admin/src/components/api-client.ts`.
+2. The integration script could hit a stale server already on its port. It now refuses to start
+   when the ports are busy, and stops its servers on exit.
+
+## Outstanding / known limitations
+- **Audit log and stock-movement history**: stock changes and admin actions are not recorded
+  with a reason or actor. This needs new tables → **requires management approval**.
+- **Login rate limiter is in-memory** (per process, resets on restart). A database- or
+  Redis-backed limiter would need approval (a new table or service).
+- **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
+- **Stock is not changed by order status changes** (no reservation or restock rules approved yet).
+- **No checkout yet**, so real orders/customers only exist as test fixtures.
+- **Category images** are entered as a URL; there is no category image upload yet.
+- **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
+  only fixes are major upgrades (`prisma@7`, `next@16`) → **requires approval**.
+- Unit tests use the glob form of `node --test`, which needs **Node 22+** (the apps themselves run on Node >= 20.9).
+- **Not deployed**; Dockerfiles, Coolify services, the `/admin` proxy rule and the upload volume are waiting on DevOps.
+
+## Requires management approval
+- Live payments (Paystack) and any action that marks orders paid or refunded.
+- Supplier integrations or automatic supplier ordering.
+- Production deployment and production credentials.
+- Major dependency upgrades to clear `npm audit` advisories.
+- New tables for an audit log or stock movements.

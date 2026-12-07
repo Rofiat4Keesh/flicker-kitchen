@@ -5,7 +5,7 @@ import AddToCartButton from './AddToCartButton';
 export default function ProductCard({ product }: { product: StoreProduct }) {
   return <article className="group overflow-hidden rounded-2xl bg-white shadow-soft">
     <div className="relative aspect-[4/4.4] overflow-hidden bg-[#eeeae1]">
-      <Image src={product.image} alt={product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" />
+      {product.image ? <Image src={product.image} alt={product.imageAlt ?? product.name} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-500 group-hover:scale-105" /> : <div className="grid h-full w-full place-items-center text-3xl font-black tracking-[-.07em] text-flicker-green/25" aria-hidden>FLICKER</div>}
       {product.tag && <span className="absolute left-3 top-3 rounded-full bg-flicker-ivory px-3 py-1 text-[11px] font-semibold text-flicker-green">{product.tag}</span>}
       <button aria-label={`Add ${product.name} to wishlist`} className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-lg text-flicker-green">♡</button>
     </div>
