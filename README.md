@@ -15,6 +15,7 @@ scripts/
 docs/
   DEPLOYMENT.md          How DevOps builds and runs each app (Coolify)
   DEVELOPMENT_STATUS.md  What is implemented / verified / outstanding
+  STAGING_PREVIEW.md     How DevOps sets up a private test copy on Coolify for review
 ```
 
 ## Requirements
