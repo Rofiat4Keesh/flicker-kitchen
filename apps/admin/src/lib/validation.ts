@@ -196,3 +196,5 @@ export const exchangeRateInput = z.object({
 });
 
 export const currencySettingInput = z.object({ usdDisplayEnabled: z.boolean() });
+
+export const reviewModerationInput = z.object({ status: z.enum(['APPROVED', 'REJECTED']), note: optionalText(500) });

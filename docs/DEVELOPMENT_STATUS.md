@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Step 5 (NGN/USD currency), on top of Steps 1–4._
+_Last updated: Step 6 (reviews and SEO), on top of Steps 1–5._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -109,6 +109,18 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Display preference cookie `fk_currency`: session-only, kept 12 months only with functional consent; listed in the Cookie Policy draft | Implemented but not verified | Built; persistence with consent not covered by an automated test |
 | Products priced in USD | Implemented but not verified | Supported by the schema and conversion helper; no USD-priced product exercised in tests |
 
+## Step 6: product reviews and SEO
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208040000_reviews` (`Review`, `ReviewStatus`) | Completed and verified | Applied on fresh databases |
+| Verified-purchase reviews: only a signed-in customer with a **delivered** order containing the product can review it; one review per product; 1–5 stars, optional title, text; rate limited | Completed and verified | Integration test (signed out 401, not purchased 403, pending order 403, delivered 201, duplicate 409, validation 400) |
+| Reviews published only after staff approval; shown with first name and last initial, never the email | Completed and verified | Integration test |
+| `/admin/reviews` moderation (Super Admin, Admin, Product Manager, Support Staff; new `reviews:moderate`): waiting / published / rejected, publish or reject, audited | Completed and verified | Integration test (Finance Manager 403) |
+| **Reviews cannot happen in practice yet**: orders cannot reach Delivered because payment confirmation is not enabled (see “Requires management approval”) | Blocked | Test uses a clearly marked fixture to set Delivered |
+| `robots.txt` (blocks admin, API, account, checkout, cart, order, wishlist, track) and database-driven `sitemap.xml` (active products and published policies only) | Completed and verified | Integration test (drafts and unpublished policies never listed) |
+| Canonical URLs per page, product Open Graph data, JSON-LD `Product` (real fields; `aggregateRating` only from approved reviews) and `Organization` (contact details already on the site) | Completed and verified | Integration tests parse the JSON-LD |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -116,7 +128,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 26 tests, 26 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 6 migrations; both apps built and started with `next start`) | 59 tests, 59 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 61 tests, 61 passed |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
 | Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
 | Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
@@ -154,6 +166,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - **Not deployed**; Dockerfiles, Coolify services, the `/admin` proxy rule and the upload volume are waiting on DevOps.
 
 ## Requires management approval
+- **How payments are confirmed.** Orders stay Pending because no one can mark them paid: either approve Paystack (sandbox first) or approve a manual “payment received” step for staff (for example bank transfer confirmation, with Finance Manager role and audit). Until then orders cannot be processed, shipped or delivered in the Admin Portal, and customers cannot write reviews.
 - Live payments (Paystack) and any action that marks orders paid or refunded.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.

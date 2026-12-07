@@ -52,3 +52,10 @@ export const checkoutInput = z.object({
 
 export const trackInput = z.object({ orderNumber: z.string().trim().toUpperCase().min(6).max(40), email });
 export const wishlistInput = z.object({ productIds: z.array(z.string().trim().min(1).max(64)).max(200) });
+
+export const reviewInput = z.object({
+  productId: z.string().trim().min(1).max(64),
+  rating: z.coerce.number().int('Choose a whole number of stars.').min(1, 'Choose 1 to 5 stars.').max(5, 'Choose 1 to 5 stars.'),
+  title: z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), z.string().trim().max(120).optional()),
+  body: z.string().trim().min(10, 'Tell us a little more (at least 10 characters).').max(2000),
+});

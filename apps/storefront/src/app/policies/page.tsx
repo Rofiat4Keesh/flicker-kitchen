@@ -3,7 +3,7 @@ import PageShell from '@/components/PageShell';
 import { listPolicies } from '@/lib/policies';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Policies | FLICKER' };
+export const metadata = { title: 'Policies | FLICKER', alternates: { canonical: '/policies' } };
 
 export default async function PoliciesIndex() {
   const policies = await listPolicies();

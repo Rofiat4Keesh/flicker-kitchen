@@ -4,9 +4,11 @@ import ProductCard from '@/components/ProductCard';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
 import { getStoreProducts, slugify } from '@/lib/products';
+import { jsonLd, SITE_URL } from '@/lib/site';
 
 // Rendered per request so changes made in the Admin Portal appear immediately.
 export const dynamic = 'force-dynamic';
+export const metadata = { alternates: { canonical: '/' } };
 
 const categories = [
   { name: 'Cookware & Bakeware', sub: 'Cook, bake and create', image: 'https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=900&q=85' },
@@ -17,7 +19,13 @@ const categories = [
 
 export default async function HomePage() {
   const { products } = await getStoreProducts({ limit: 4 });
+  const orgLd = {
+    '@context': 'https://schema.org', '@type': 'Organization', name: 'FLICKER KITCHEN SYNERGY LTD.', url: SITE_URL,
+    email: 'contact@flickerkitchensyn.com', telephone: '+2349071291351',
+    address: { '@type': 'PostalAddress', addressLocality: 'Kubwa, Abuja', addressCountry: 'NG' },
+  };
   return <main>
+    <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(orgLd)} />
     <SiteHeader />
 
     <section id="home" className="relative isolate min-h-[560px] overflow-hidden bg-flicker-indigo sm:min-h-[640px]">

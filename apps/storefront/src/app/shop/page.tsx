@@ -6,7 +6,7 @@ import { getActiveCategories, getStoreProducts } from '@/lib/products';
 
 // Rendered per request so changes made in the Admin Portal appear immediately.
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Shop all | FLICKER' };
+export const metadata = { title: 'Shop all | FLICKER', alternates: { canonical: '/shop' } };
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;

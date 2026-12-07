@@ -5,20 +5,42 @@ import ProductGallery from '@/components/ProductGallery';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
 import WishlistButton from '@/components/WishlistButton';
+import type { Metadata } from 'next';
 import { getProductBySlug } from '@/lib/products';
+import { absoluteUrl, jsonLd } from '@/lib/site';
+import { productReviews } from '@/lib/reviews';
+import ProductReviews from '@/components/ProductReviews';
 import { CurrencyNote, Price } from '@/components/CurrencyProvider';
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const p = await getProductBySlug((await params).slug);
-  return { title: p ? `${p.name} | FLICKER` : 'Product not found | FLICKER', description: p?.description };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const slug = (await params).slug;
+  const p = await getProductBySlug(slug);
+  if (!p) return { title: 'Product not found | FLICKER', robots: { index: false } };
+  const image = p.images[0]?.url;
+  return {
+    title: `${p.name} | FLICKER`,
+    description: p.description,
+    alternates: { canonical: `/products/${slug}` },
+    openGraph: { type: 'website', title: p.name, description: p.description ?? undefined, url: `/products/${slug}`, images: image ? [{ url: absoluteUrl(image), alt: p.images[0].alt }] : undefined },
+  };
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
-  const p = await getProductBySlug((await params).slug);
+  const slug = (await params).slug;
+  const p = await getProductBySlug(slug);
   if (!p) notFound();
+  const reviews = await productReviews(p.id);
+  // Structured data from real catalogue fields only (no ratings or reviews are invented).
+  const productLd = {
+    '@context': 'https://schema.org', '@type': 'Product', name: p.name, sku: p.sku, description: p.description ?? undefined,
+    image: p.images.map((i) => absoluteUrl(i.url)), brand: { '@type': 'Brand', name: 'FLICKER' }, category: p.category,
+    offers: { '@type': 'Offer', url: absoluteUrl(`/products/${slug}`), priceCurrency: p.currency, price: p.price.toFixed(2), availability: p.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock', seller: { '@type': 'Organization', name: 'FLICKER KITCHEN SYNERGY LTD.' } },
+    ...(reviews.count > 0 && reviews.average !== null ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: reviews.average, reviewCount: reviews.count, bestRating: 5, worstRating: 1 } } : {}),
+  };
   return <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(productLd)} />
     <SiteHeader />
     <main className="bg-flicker-cream">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -49,6 +71,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             {p.sku && <p className="mt-6 text-xs text-stone-500">SKU: {p.sku}</p>}
           </div>
         </div>
+        <ProductReviews productId={p.id} {...reviews} />
       </div>
     </main>
     <SiteFooter />

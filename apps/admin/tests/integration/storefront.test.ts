@@ -84,3 +84,32 @@ describe('storefront: products, search and cart', () => {
     }
   });
 });
+
+describe('storefront: SEO', () => {
+  test('robots.txt, sitemap and product structured data use real data only', async () => {
+    const robots = await (await storefront('/robots.txt')).text();
+    assert.match(robots, /Disallow: \/admin/);
+    assert.match(robots, /Disallow: \/checkout/);
+    assert.match(robots, /Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
+    const sitemap = await (await storefront('/sitemap.xml')).text();
+    assert.match(sitemap, /<urlset/);
+    const active = await prisma.product.findFirst({ where: { status: 'ACTIVE' }, select: { slug: true, name: true, sku: true } });
+    if (active) {
+      assert.match(sitemap, new RegExp(`/products/${active.slug}<`));
+      const html = await (await storefront(`/products/${active.slug}`)).text();
+      const ld = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html);
+      assert.ok(ld, 'product JSON-LD present');
+      const data = JSON.parse(ld![1]);
+      assert.equal(data['@type'], 'Product');
+      assert.equal(data.name, active.name);
+      const approved = await prisma.review.count({ where: { product: { slug: active.slug }, status: 'APPROVED' } });
+      if (approved === 0) assert.equal(data.aggregateRating, undefined, 'no invented ratings');
+      else assert.equal(data.aggregateRating.reviewCount, approved, 'ratings only from approved reviews');
+      assert.match(html, new RegExp(`<link rel="canonical" href="[^"]*/products/${active.slug}"`));
+    }
+    const drafts = await prisma.product.findMany({ where: { status: { not: 'ACTIVE' } }, select: { slug: true }, take: 20 });
+    for (const d of drafts) assert.doesNotMatch(sitemap, new RegExp(`/products/${d.slug}<`), 'drafts are never in the sitemap');
+    const unpublished = await prisma.policy.findMany({ where: { publishedRevisionId: null }, select: { slug: true } });
+    for (const u of unpublished) assert.doesNotMatch(sitemap, new RegExp(`/policies/${u.slug}<`));
+  });
+});

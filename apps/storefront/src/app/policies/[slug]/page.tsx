@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const page = await getPolicyPage((await params).slug);
-  return { title: page ? `${page.title} | FLICKER` : 'Policy | FLICKER', robots: page?.published ? undefined : { index: false } };
+  return { title: page ? `${page.title} | FLICKER` : 'Policy | FLICKER', robots: page?.published ? undefined : { index: false }, alternates: page ? { canonical: `/policies/${page.slug}` } : undefined };
 }
 
 const fmt = (d: Date | null) => (d ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d) : null);
