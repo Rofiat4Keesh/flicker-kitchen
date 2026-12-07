@@ -3,6 +3,12 @@
 _Status: drafts only. Nothing below is published in the shop. Each policy must be completed, approved and
 published by authorised staff in the Admin Portal (`/admin/policies`)._
 
+## Legal review pack
+`docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md` holds all 12 draft texts, the facts they rely on,
+the questions for the reviewing lawyer and a checklist of every open decision. It is generated from
+the code (`npm run policies:export -w flicker-kitchen-admin`) and a unit test fails if it is out of
+date. Send it to the lawyer; enter the agreed wording in `/admin/policies`, then approve and publish.
+
 ## How the workflow protects customers
 - Every policy starts as a **draft**. Drafts are visible only in the Admin Portal; the shop shows a
   "being prepared" notice until a version is published.

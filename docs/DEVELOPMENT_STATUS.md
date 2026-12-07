@@ -156,14 +156,26 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | 12 policies rewritten (set 2) with Order Processing, Warranty and Product Care, and Acceptable Use added; undecided rules marked `[TO CONFIRM]` (cannot be approved); untouched system drafts refreshed on start, staff-edited ones never changed | Completed and verified (as drafts) | Unit + integration tests; demo DB: 3 created, 8 refreshed, 1 staff-edited draft kept. Decisions listed in `docs/POLICY_REVIEW.md` |
 | Customer journey: register, wishlist, basket, checkout with delivery fee, Pending payment confirmation, tracking, account history | Completed and verified | Playwright mobile walkthrough, no page errors |
 
+## Step 10: finishing PR #4 (image fallback, zone template, legal review pack)
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Storefront serves uploaded images even without a shared volume (server-side fallback to the Admin service, validated paths, image bytes checked, no chaining) | Completed and verified | Integration suite now runs the Storefront with its own empty `UPLOAD_DIR`; image and optimizer requests pass through the fallback |
+| Shipping quick start: six geopolitical zones created inactive with no fees or estimates | Completed and verified | Unit test (all 37 states once); integration test (permissions, idempotent, inactive zones unused) |
+| Shipping fees, estimates and carriers | Blocked: needs business figures | Not invented; staff enter them in `/admin/shipping` |
+| Legal review pack generated from the drafts, with lawyer questions and decision checklist | Completed and verified | `docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md`; unit test checks it is current |
+| Policy decisions, legal review, publication | Requires management approval | 58 checklist items |
+| Exchange rates in production | Blocked: needs production Admin access and the approved rate source | Steps in `docs/DEPLOYMENT.md` |
+| Production deployment and live verification | Blocked | No Coolify access from this environment; see final report |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 35 tests, 35 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider) | 74 tests, 74 passed |
+| `npm run test:unit` | 37 tests, 37 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 75 tests, 75 passed |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

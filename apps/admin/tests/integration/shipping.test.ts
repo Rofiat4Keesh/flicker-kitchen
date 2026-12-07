@@ -128,6 +128,27 @@ describe('shipping: hybrid zone + weight delivery fees', () => {
     assert.equal((await sf('/api/shipping/quote', { state: 'Kwara', items: [{ productId: light.id, quantity: 1 }] })).body.data.reason, 'NO_ZONE');
   });
 
+  test('zone template: six inactive zones without fees, idempotent, customers unaffected', async () => {
+    const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call('/api/shipping/zones/template', { cookie: pm, json: {} })).status, 403);
+    const r = await call('/api/shipping/zones/template', { cookie: admin, json: {} });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.deepEqual(r.body.data.created, ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West']);
+    const zones = await prisma.shippingZone.findMany({ where: { name: { in: r.body.data.created } } });
+    zoneIds.push(...zones.map((z) => z.id));
+    assert.equal(zones.length, 6);
+    for (const z of zones) {
+      assert.equal(z.isActive, false);
+      assert.equal(z.baseFee, null);
+      assert.equal(z.perKgFee, null);
+      assert.equal(z.estimate, null);
+    }
+    assert.equal(zones.reduce((n, z) => n + z.states.length, 0), 37);
+    assert.deepEqual((await call('/api/shipping/zones/template', { cookie: admin, json: {} })).body.data.created, [], 'idempotent');
+    const p = (await call('/api/products', { cookie: admin, json: { name: `Tpl ${uid()}`, priceAmount: '1000', status: 'ACTIVE', stockQuantity: 1, weightKg: '1' } })).body.data;
+    assert.equal((await sf('/api/shipping/quote', { state: 'Oyo', items: [{ productId: p.id, quantity: 1 }] })).body.data.reason, 'NO_ZONE', 'inactive template zones are not used');
+  });
+
   test('admin products: publish toggle shows/hides a product in the shop', async () => {
     const p = (await call('/api/products', { cookie: admin, json: { name: `Toggle Pot ${uid()}`, priceAmount: '9000', stockQuantity: 2 } })).body.data;
     assert.equal(p.status, 'DRAFT');

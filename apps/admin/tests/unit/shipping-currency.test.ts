@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { quoteShipping, unitChargeableKg, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
+import { GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
 import { convertAmount, parseCurrencySetting, formatCurrency } from '@flicker/db/currency';
 import { parseProviderResponse } from '@flicker/db/rates';
 import { POLICY_DRAFTS, TO_CONFIRM_MARKER } from '../../src/server/policy-drafts';
@@ -84,4 +84,19 @@ test('shipping:manage permission', () => {
   assert.equal(can('ADMIN', 'shipping:manage'), true);
   assert.equal(can('PRODUCT_MANAGER', 'shipping:manage'), false);
   assert.equal(can('SUPPORT_STAFF', 'shipping:manage'), false);
+});
+
+test('geopolitical zone template covers every state exactly once and has no fees', () => {
+  const all = GEOPOLITICAL_ZONES.flatMap((z) => z.states);
+  assert.equal(GEOPOLITICAL_ZONES.length, 6);
+  assert.equal(all.length, 37);
+  assert.deepEqual([...all].sort(), [...NIGERIAN_STATES].sort());
+  for (const z of GEOPOLITICAL_ZONES) assert.deepEqual(Object.keys(z).sort(), ['name', 'states']);
+});
+
+test('legal review pack in docs/legal-review matches the policy drafts', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const path = await import('node:path');
+  const out = execFileSync(process.execPath, ['--import', 'tsx', path.resolve(__dirname, '../../scripts/export-policies.ts'), '--check'], { encoding: 'utf8' });
+  assert.match(out, /up to date/);
 });

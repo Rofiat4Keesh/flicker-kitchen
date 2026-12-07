@@ -1,5 +1,5 @@
 import { prisma, Prisma } from '@flicker/db';
-import { NIGERIAN_STATES, quoteShipping } from '@flicker/db/shipping';
+import { GEOPOLITICAL_ZONES, NIGERIAN_STATES, quoteShipping } from '@flicker/db/shipping';
 import type { ShippingZoneInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
 import { notFound, ServiceError } from './errors';
@@ -87,4 +87,24 @@ export function exampleFee(zone: { baseFee: Prisma.Decimal | null; perKgFee: Pri
 /** Active products with no weight: their orders cannot be priced automatically. */
 export function productsMissingWeight(take = 20) {
   return prisma.product.findMany({ where: { status: 'ACTIVE', weightKg: null }, select: { id: true, name: true }, orderBy: { updatedAt: 'desc' }, take });
+}
+
+/**
+ * Creates Nigeria's six geopolitical zones as INACTIVE zones with no fees and no estimate, skipping
+ * any name that already exists. Staff then enter the agreed fees and estimate and switch each on.
+ */
+export async function createStandardZones(actor: AuditActor) {
+  const existing = new Set((await prisma.shippingZone.findMany({ select: { name: true } })).map((z) => z.name.toLowerCase()));
+  const created: string[] = [];
+  await prisma.$transaction(async (tx) => {
+    for (const [i, z] of GEOPOLITICAL_ZONES.entries()) {
+      if (existing.has(z.name.toLowerCase())) continue;
+      const zone = await tx.shippingZone.create({
+        data: { name: z.name, states: z.states, isActive: false, sortOrder: (i + 1) * 10, description: 'Created from the geopolitical zone template. Enter the agreed fees and delivery estimate, then make it active.', updatedByName: actor.name },
+      });
+      await recordAudit(tx, actor, { action: 'shipping.zoneCreate', entityType: 'ShippingZone', entityId: zone.id, summary: `Created shipping zone "${z.name}" from the template: ${z.states.length} state(s); no fees; inactive.` });
+      created.push(z.name);
+    }
+  });
+  return { created };
 }

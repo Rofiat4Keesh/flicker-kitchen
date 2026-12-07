@@ -21,6 +21,9 @@ fi
 
 export DATABASE_URL="$TEST_DATABASE_URL"
 export UPLOAD_DIR="$(mktemp -d -t flicker-test-uploads-XXXXXX)"
+# The Storefront gets its OWN empty upload folder, like two Coolify services without a shared volume:
+# every image it serves must come through its fallback to the Admin service.
+export SF_UPLOAD_DIR="$(mktemp -d -t flicker-test-sf-uploads-XXXXXX)"
 export NODE_ENV=production
 SF_PORT="${SF_PORT:-3100}"
 # The admin app's internal port is 3001: the Storefront forwards /admin/* to it (see
@@ -48,7 +51,7 @@ cleanup() {
     pkill -TERM -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
   done
-  rm -rf "$UPLOAD_DIR"
+  rm -rf "$UPLOAD_DIR" "$SF_UPLOAD_DIR"
 }
 trap cleanup EXIT
 
@@ -60,7 +63,7 @@ for port in "$SF_PORT" "$ADMIN_PORT"; do
 done
 
 echo "==> Starting servers (storefront :$SF_PORT, admin :$ADMIN_PORT)"
-(cd apps/storefront && exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &
+(cd apps/storefront && UPLOAD_DIR="$SF_UPLOAD_DIR" exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &
 PIDS+=($!)
 (cd apps/admin && exec ../../node_modules/.bin/next start -p "$ADMIN_PORT") > /tmp/flicker-admin-test.log 2>&1 &
 PIDS+=($!)

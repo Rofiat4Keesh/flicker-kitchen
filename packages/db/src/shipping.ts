@@ -16,6 +16,19 @@ export const NIGERIAN_STATES = [
   'Ondo', 'Osun', 'Oyo', 'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara',
 ] as const;
 
+/**
+ * Nigeria's six geopolitical zones, offered in the Admin Portal as a starting structure for
+ * delivery zones. Only the grouping of states is given: no fees or delivery estimates.
+ */
+export const GEOPOLITICAL_ZONES: { name: string; states: (typeof NIGERIAN_STATES)[number][] }[] = [
+  { name: 'North Central', states: ['Benue', 'Federal Capital Territory', 'Kogi', 'Kwara', 'Nasarawa', 'Niger', 'Plateau'] },
+  { name: 'North East', states: ['Adamawa', 'Bauchi', 'Borno', 'Gombe', 'Taraba', 'Yobe'] },
+  { name: 'North West', states: ['Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Sokoto', 'Zamfara'] },
+  { name: 'South East', states: ['Abia', 'Anambra', 'Ebonyi', 'Enugu', 'Imo'] },
+  { name: 'South South', states: ['Akwa Ibom', 'Bayelsa', 'Cross River', 'Delta', 'Edo', 'Rivers'] },
+  { name: 'South West', states: ['Ekiti', 'Lagos', 'Ogun', 'Ondo', 'Osun', 'Oyo'] },
+];
+
 export type ShipItem = { quantity: number; weightKg: number | null; lengthCm: number | null; widthCm: number | null; heightCm: number | null; name?: string };
 export type ZoneRates = { baseFee: number | null; perKgFee: number | null; includedKg: number; volumetricDivisor: number };
 export type ShippingReason = 'NO_ZONE' | 'NO_RATES' | 'MISSING_WEIGHT' | 'CURRENCY';
