@@ -128,6 +128,17 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Sales for 7 / 30 / 90 days: orders placed, value placed (unpaid included, cancelled excluded), average order, **paid revenue (confirmed payments only)**, top products, new customers, registered accounts, reviews waiting, orders by week. Per currency, never converted | Completed and verified | Integration test compares figures with database counts; browser check |
 | Sales figures hidden from roles without order access (Product Manager) | Completed and verified | Integration test |
 
+## Step 8: product publishing, image management, no placeholders, Pending payment
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Add product with details, price, currency, category, stock, status and **images at creation** (several files); Active publishes it to the shop immediately | Completed and verified | Playwright walkthrough; integration test (draft hidden → Active visible in /shop, category filter and product page → Archived hidden) |
+| Image management: upload several, **replace** (same record, position and alt kept, old file deleted), **make main**, reorder, alt text, delete | Completed and verified | Integration test for replace (auth, invalid file, missing image, file swap, audit entry); Playwright walkthrough |
+| "View in shop" link on Active products in the Admin Portal | Completed and verified | Playwright walkthrough |
+| Removed all placeholder content: starter sample products, Unsplash hero and category photos, stock photos in demo fixtures, Unsplash image host | Completed and verified | Integration test: with no active products, home and shop show "New products are coming soon" and no sample items; home categories come from the database |
+| Orders labelled **Pending payment / Unpaid** in shop, account, tracking and Admin Portal; no payment is simulated | Completed and verified | Playwright: guest order shows "Pending payment"; admin list shows "Pending payment · Unpaid" |
+| MPGS kept disabled (no code, no variables) until credentials are issued | Completed | `docs/DEPLOYMENT.md` |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -135,7 +146,8 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 26 tests, 26 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 62 tests, 62 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 66 tests, 66 passed |
+| Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
 | Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
 | Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
@@ -165,7 +177,6 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
 - **Delivery fees** are not calculated: no approved rates exist, so staff confirm them with the customer.
 - **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
-- **Product photos from external URLs** (the demo products use Unsplash) could not be loaded in the development sandbox; uploaded images were verified instead.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
   only fixes are major upgrades (`prisma@7`, `next@16`) → **requires approval**.
@@ -174,7 +185,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 
 ## Requires management approval
 - **How payments are confirmed.** Orders stay Pending because no one can mark them paid: either approve Paystack (sandbox first) or approve a manual “payment received” step for staff (for example bank transfer confirmation, with Finance Manager role and audit). Until then orders cannot be processed, shipped or delivered in the Admin Portal, and customers cannot write reviews.
-- Live payments (Paystack) and any action that marks orders paid or refunded.
+- Live payments (MPGS or Paystack, once credentials are issued) and any action that marks orders paid or refunded.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.

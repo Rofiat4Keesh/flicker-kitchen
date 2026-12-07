@@ -4,7 +4,7 @@ import type { OrderView as Order } from '@/lib/orders';
 import { formatPrice } from '@/lib/products';
 
 const STATUS: Record<string, { label: string; help: string }> = {
-  PENDING: { label: 'Order received', help: 'We have your order. Our team will contact you to confirm availability, the delivery fee and how to pay.' },
+  PENDING: { label: 'Pending payment', help: 'We have your order. It is unpaid and nothing has been charged. Our team will contact you to confirm availability, the delivery fee and how to pay.' },
   PAID: { label: 'Payment confirmed', help: 'Your payment has been verified. We are preparing your order.' },
   PROCESSING: { label: 'Being prepared', help: 'Your order is being prepared for dispatch.' },
   SHIPPED: { label: 'On its way', help: 'Your order has been handed to the delivery partner.' },

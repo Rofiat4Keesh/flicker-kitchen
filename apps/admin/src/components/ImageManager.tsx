@@ -7,7 +7,7 @@ import { FormMessage } from './form';
 
 type Img = { id: string; url: string; alt: string | null; position: number };
 
-/** Upload, reorder (move earlier/later), edit alt text and delete product images. The first image is the main shop image. */
+/** Upload several images, replace, reorder, choose the main image, edit alt text and delete product images. The first image is the main shop image. */
 export default function ImageManager({ productId, images, maxImages, maxMb }: { productId: string; images: Img[]; maxImages: number; maxMb: number }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -40,6 +40,20 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
     }, 'Images uploaded.');
   }
 
+  function replace(imageId: string, file: File | undefined) {
+    if (!file) return;
+    const form = new FormData();
+    form.append('file', file);
+    return run(() => api(`/products/${productId}/images/${imageId}`, { method: 'PUT', form }), 'Image replaced.');
+  }
+
+  function makeMain(index: number) {
+    const order = images.map((i) => i.id);
+    const [moved] = order.splice(index, 1);
+    order.unshift(moved);
+    return run(() => api(`/products/${productId}/images`, { method: 'PATCH', json: { imageIds: order } }), 'Main image updated.');
+  }
+
   function move(index: number, delta: number) {
     const order = images.map((i) => i.id);
     const [moved] = order.splice(index, 1);
@@ -50,7 +64,7 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
   return (
     <section className="fk-card space-y-4" aria-labelledby="img-heading">
       <div>
-        <h2 id="img-heading" className="text-lg font-semibold text-flicker-indigo">Images</h2>
+        <h2 id="img-heading" className="text-lg font-semibold text-flicker-indigo">Images ({images.length}/{maxImages})</h2>
         <p className="text-sm text-stone-600">JPEG, PNG or WebP, up to {maxMb} MB each, {maxImages} images max. The first image is shown in the shop.</p>
       </div>
       {images.length === 0 ? (
@@ -71,6 +85,11 @@ export default function ImageManager({ productId, images, maxImages, maxMb }: { 
                   <button type="button" className="fk-btn-secondary" disabled={busy} onClick={() => run(() => api(`/products/${productId}/images/${img.id}`, { method: 'PATCH', json: { alt: alts[img.id] ?? '' } }), 'Alt text saved.')}>Save</button>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {i > 0 && <button type="button" className="fk-btn-secondary" disabled={busy} onClick={() => makeMain(i)} aria-label={`Make image ${i + 1} the main image`}>Make main</button>}
+                  <label className={`fk-btn-secondary cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}>
+                    Replace
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Replace image ${i + 1}`} disabled={busy} onChange={(e) => { replace(img.id, e.target.files?.[0]); e.target.value = ''; }} />
+                  </label>
                   <button type="button" className="fk-btn-secondary" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move image ${i + 1} earlier`}>← Earlier</button>
                   <button type="button" className="fk-btn-secondary" disabled={busy || i === images.length - 1} onClick={() => move(i, 1)} aria-label={`Move image ${i + 1} later`}>Later →</button>
                   <button

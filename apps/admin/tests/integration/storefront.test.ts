@@ -85,6 +85,50 @@ describe('storefront: products, search and cart', () => {
   });
 });
 
+describe('storefront: publishing from the Admin Portal', () => {
+  test('a draft is hidden; setting it Active publishes it to the shop; archiving removes it', async () => {
+    const name = `Publish Me Bowl ${uid()}`;
+    const fields = { name, priceAmount: '4200', priceCurrency: 'NGN', stockQuantity: 7, categoryId: (await prisma.category.findFirstOrThrow({ where: { slug: categorySlug } })).id };
+    const created = await call('/api/products', { cookie, json: { ...fields, status: 'DRAFT' } });
+    assert.equal(created.status, 201);
+    const { id, slug } = created.body.data;
+    assert.ok(!(await (await storefront('/shop')).text()).includes(name));
+    assert.equal((await storefront(`/products/${slug}`)).status, 404);
+
+    assert.equal((await call(`/api/products/${id}`, { cookie, method: 'PATCH', json: { ...fields, status: 'ACTIVE' } })).status, 200);
+    assert.ok((await (await storefront('/shop')).text()).includes(name), 'visible in the shop');
+    assert.ok((await (await storefront(`/shop?category=${categorySlug}`)).text()).includes(name), 'listed under its category');
+    const page = await storefront(`/products/${slug}`);
+    assert.equal(page.status, 200);
+    assert.ok((await page.text()).includes(name));
+
+    assert.equal((await call(`/api/products/${id}`, { cookie, method: 'PATCH', json: { ...fields, status: 'ARCHIVED' } })).status, 200);
+    assert.ok(!(await (await storefront('/shop')).text()).includes(name));
+  });
+
+  test('with no active products the shop shows a real empty state, never sample items', async () => {
+    const activeIds = (await prisma.product.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })).map((p) => p.id);
+    await prisma.product.updateMany({ where: { id: { in: activeIds } }, data: { status: 'DRAFT' } });
+    try {
+      const shop = await (await storefront('/shop')).text();
+      assert.match(shop, /New products are coming soon/);
+      assert.doesNotMatch(shop, /Starter|Preview item|unsplash/i);
+      const home = await (await storefront('/')).text();
+      assert.match(home, /New products are coming soon/);
+      assert.doesNotMatch(home, /unsplash|Shop by category/i);
+    } finally {
+      await prisma.product.updateMany({ where: { id: { in: activeIds } }, data: { status: 'ACTIVE' } });
+    }
+  });
+
+  test('the home page shows real active categories from the database', async () => {
+    const home = await (await storefront('/')).text();
+    assert.match(home, /Shop by category/);
+    assert.ok(home.includes(`/shop?category=${categorySlug}`));
+    assert.doesNotMatch(home, /unsplash/i);
+  });
+});
+
 describe('storefront: SEO', () => {
   test('robots.txt, sitemap and product structured data use real data only', async () => {
     const robots = await (await storefront('/robots.txt')).text();

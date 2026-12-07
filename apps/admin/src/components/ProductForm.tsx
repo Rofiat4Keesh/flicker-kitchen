@@ -22,6 +22,7 @@ export default function ProductForm({ productId, initial, categories }: { produc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fe, setFe] = useState<Record<string, string[]>>({});
   const set = <K extends keyof ProductFormValues>(k: K, value: ProductFormValues[K]) => setV((prev) => ({ ...prev, [k]: value }));
   const text = (k: keyof ProductFormValues) => ({ value: v[k] as string, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => set(k, e.target.value as never), error: fe[k] });
@@ -41,7 +42,20 @@ export default function ProductForm({ productId, initial, categories }: { produc
     }
     setFe({});
     if (!productId) {
-      router.push(`/products/${res.data.id}?created=1`);
+      const newId = res.data.id;
+      if (files.length > 0) {
+        setBusy(true);
+        setSuccess('Product created. Uploading images…');
+        const form = new FormData();
+        for (const f of files) form.append('files', f);
+        const up = await api(`/products/${newId}/images`, { method: 'POST', form });
+        setBusy(false);
+        if (!up.ok) {
+          router.push(`/products/${newId}?created=1&imageError=${encodeURIComponent(up.error)}`);
+          return;
+        }
+      }
+      router.push(`/products/${newId}?created=1`);
     } else {
       setSuccess('Product saved.');
       router.refresh();
@@ -107,6 +121,16 @@ export default function ProductForm({ productId, initial, categories }: { produc
           <TextField label="Supplier SKU" maxLength={100} {...text('supplierSku')} />
         </div>
       </section>
+
+      {!productId && (
+        <section className="fk-card space-y-3" aria-labelledby="pf-images">
+          <h2 id="pf-images" className="text-lg font-semibold text-flicker-indigo">Images</h2>
+          <p className="text-sm text-stone-600">Optional. JPEG, PNG or WebP. The first image is the main image in the shop. You can add, replace, reorder and delete images after creating the product.</p>
+          <label htmlFor="pf-files" className="block text-sm font-medium text-stone-800">Choose images</label>
+          <input id="pf-files" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-flicker-grey file:px-4 file:py-2 file:font-semibold file:text-flicker-indigo" />
+          {files.length > 0 && <p className="text-sm text-stone-600">{files.length} image{files.length === 1 ? '' : 's'} selected: {files.map((f) => f.name).join(', ')}</p>}
+        </section>
+      )}
 
       <FormMessage error={error} success={success} />
       <div className="flex gap-3">

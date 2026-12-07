@@ -13,10 +13,10 @@ import { getProduct, MAX_IMAGES_PER_PRODUCT } from '@/server/products';
 
 export const metadata = { title: 'Edit product' };
 
-export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string; imageError?: string }> }) {
   await requireAdmin('products:manage');
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, imageError } = await searchParams;
   const product = await getProduct(id).catch((e) => {
     if (e instanceof ServiceError && e.status === 404) notFound();
     throw e;
@@ -30,7 +30,14 @@ export default async function EditProductPage({ params, searchParams }: { params
         description={`Last updated ${formatDate(product.updatedAt)}`}
         actions={<Badge value={product.status} />}
       />
-      {created && <div className="mb-4"><Notice>Product created. You can now add images.</Notice></div>}
+      {created && <div className="mb-4"><Notice>Product created.{product.status === 'ACTIVE' ? ' It is published in the shop.' : ' It is not in the shop until its status is Active.'}</Notice></div>}
+      {imageError && <div className="mb-4"><Notice tone="warn">Some images could not be uploaded: {imageError.slice(0, 300)} Add them again below.</Notice></div>}
+      {product.status === 'ACTIVE' && (
+        <p className="mb-4 text-sm">
+          {/* A plain link: the shop is a separate app on the same site, outside the /admin base path. */}
+          <a href={`/products/${product.slug}`} target="_blank" rel="noopener noreferrer" className="fk-link">View in shop ↗</a>
+        </p>
+      )}
       <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
         <ProductForm
           productId={product.id}

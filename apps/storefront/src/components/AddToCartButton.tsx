@@ -3,17 +3,10 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useCart } from './CartProvider';
 
-export default function AddToCartButton({ productId, productName, preview, quantity = 1, large }: { productId: string; productName: string; preview?: boolean; quantity?: number; large?: boolean }) {
+export default function AddToCartButton({ productId, productName, quantity = 1, large }: { productId: string; productName: string; quantity?: number; large?: boolean }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
   const size = large ? 'px-7 py-3.5 text-base' : 'px-5 py-2.5 text-sm';
-  if (preview) {
-    return (
-      <button type="button" disabled title="Starter preview item. Add real products in the Admin Portal to sell them." className={`cursor-not-allowed rounded-full bg-stone-200 font-semibold text-stone-500 ${size}`}>
-        Preview item
-      </button>
-    );
-  }
   return (
     <div className="flex flex-wrap items-center gap-3">
       <button

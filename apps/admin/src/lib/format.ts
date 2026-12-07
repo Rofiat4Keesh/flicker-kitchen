@@ -14,7 +14,7 @@ export function formatDate(d: Date | string | null | undefined, withTime = true)
 
 export const STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Draft', ACTIVE: 'Active', ARCHIVED: 'Archived',
-  PENDING: 'Pending', PAID: 'Paid', PROCESSING: 'Processing', SHIPPED: 'Shipped', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUNDED: 'Refunded',
+  PENDING: 'Pending payment', PAID: 'Paid', PROCESSING: 'Processing', SHIPPED: 'Shipped', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUNDED: 'Refunded',
   UNPAID: 'Unpaid', SUCCESSFUL: 'Successful', FAILED: 'Failed',
   SUPER_ADMIN: 'Super Admin', ADMIN: 'Admin', PRODUCT_MANAGER: 'Product Manager', ORDER_MANAGER: 'Order Manager', FINANCE_MANAGER: 'Finance Manager', SUPPORT_STAFF: 'Support Staff',
 };

@@ -39,6 +39,15 @@ Storefront from the same path. Both containers must mount **the same persistent 
 same `UPLOAD_DIR`. Files are never overwritten (each upload gets a new random name). Include this
 volume in backups.
 
+## Temporary admin passwords (security)
+- Never put admin passwords in the repository, in chat, or in tickets. Set them only as secret
+  environment variables in Coolify.
+- Any temporary password that has been shared outside Coolify (for example in a chat) must be
+  treated as exposed: set a **new** value in Coolify before the first deploy.
+- At first sign-in the account must choose its own password (enforced). After both accounts have
+  signed in, **delete** `ADMIN_SUPERADMIN_PASSWORD` and `ADMIN_ADMIN_PASSWORD` from Coolify. Start-up
+  never overwrites an existing account and never logs passwords.
+
 ## Prerequisites
 - Node.js **>= 20.9** (Node 22 LTS recommended)
 - PostgreSQL 14+ reachable from the app containers
@@ -53,8 +62,8 @@ volume in backups.
 | `DATABASE_URL` | yes | PostgreSQL connection string (secret) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
-| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. |
-
+| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. Nothing in the code reads them yet. |
+| MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
 | `ADMIN_INTERNAL_URL` | build time, option A | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
 

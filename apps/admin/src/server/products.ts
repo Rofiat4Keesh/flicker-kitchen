@@ -137,3 +137,28 @@ export async function deleteProductImage(productId: string, imageId: string) {
   await prisma.productImage.delete({ where: { id: imageId } });
   await deleteUpload(image.url).catch((e) => console.error('[products] could not remove file', image.url, e));
 }
+
+/**
+ * Replaces the file of an existing image, keeping its position and alt text. The new file is saved
+ * under a new name (nothing is overwritten); the old file is removed only after the database is updated.
+ */
+export async function replaceProductImage(productId: string, imageId: string, bytes: Uint8Array) {
+  const image = await prisma.productImage.findFirst({ where: { id: imageId, productId } });
+  if (!image) throw notFound('Image');
+  let saved;
+  try {
+    saved = await saveImage(['products', productId], bytes);
+  } catch (e) {
+    if (e instanceof StorageError) throw new ServiceError(400, e.message);
+    throw e;
+  }
+  let updated;
+  try {
+    updated = await prisma.productImage.update({ where: { id: imageId }, data: { url: saved.url } });
+  } catch (e) {
+    await deleteUpload(saved.url).catch(() => undefined);
+    throw e;
+  }
+  await deleteUpload(image.url).catch((e) => console.error('[products] could not remove replaced file', image.url, e));
+  return updated;
+}

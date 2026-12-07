@@ -9,7 +9,7 @@ import { formatPrice } from '@/lib/products';
 export const metadata = { title: 'My account | FLICKER', robots: { index: false } };
 export const dynamic = 'force-dynamic';
 
-const LABEL: Record<string, string> = { PENDING: 'Received', PAID: 'Paid', PROCESSING: 'Being prepared', SHIPPED: 'On its way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUNDED: 'Refunded' };
+const LABEL: Record<string, string> = { PENDING: 'Pending payment', PAID: 'Paid', PROCESSING: 'Being prepared', SHIPPED: 'On its way', DELIVERED: 'Delivered', CANCELLED: 'Cancelled', REFUNDED: 'Refunded' };
 
 export default async function AccountPage() {
   const me = await getCustomer();

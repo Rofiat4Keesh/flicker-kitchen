@@ -40,7 +40,7 @@ export async function trackOrder(orderNumber: string, email: string) {
 export type PublicOrder = NonNullable<Awaited<ReturnType<typeof trackOrder>>>;
 
 export const ORDER_STATUS_TEXT: Record<string, { label: string; help: string }> = {
-  PENDING: { label: 'Order received', help: 'We have your order and will contact you to confirm the delivery fee and payment.' },
+  PENDING: { label: 'Pending payment', help: 'We have your order (unpaid, nothing charged) and will contact you to confirm the delivery fee and payment.' },
   PAID: { label: 'Payment confirmed', help: 'Your payment has been verified. We are preparing your order.' },
   PROCESSING: { label: 'Being prepared', help: 'Your order is being prepared for dispatch.' },
   SHIPPED: { label: 'On its way', help: 'Your order has been handed to the delivery partner.' },

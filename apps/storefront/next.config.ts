@@ -13,7 +13,6 @@ const nextConfig: NextConfig = {
   // The shared database package is TypeScript source inside the monorepo.
   transpilePackages: ['@flicker/db'],
   outputFileTracingRoot: path.join(__dirname, '../../'),
-  images: { remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com' }] },
   async rewrites() {
     return {
       beforeFiles: [

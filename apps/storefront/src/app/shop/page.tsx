@@ -40,15 +40,28 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
           </nav>
         )}
 
-        {products.length === 0 ? (
+        {source === 'unavailable' ? (
+          <div role="alert" className="mt-10 rounded-2xl bg-white p-10 text-center shadow-soft">
+            <p className="font-semibold text-flicker-indigo">The shop is temporarily unavailable.</p>
+            <p className="mt-2 text-sm text-stone-600">Please try again in a few minutes.</p>
+          </div>
+        ) : products.length === 0 ? (
           <div className="mt-10 rounded-2xl bg-white p-10 text-center shadow-soft">
-            <p className="font-semibold text-flicker-indigo">No products found.</p>
-            <p className="mt-2 text-sm text-stone-600">Try another search or <Link href="/shop" className="font-semibold text-flicker-indigo underline">view all products</Link>.</p>
+            {q || categorySlug || newOnly ? (
+              <>
+                <p className="font-semibold text-flicker-indigo">No products found.</p>
+                <p className="mt-2 text-sm text-stone-600">Try another search or <Link href="/shop" className="font-semibold text-flicker-indigo underline">view all products</Link>.</p>
+              </>
+            ) : (
+              <>
+                <p className="font-semibold text-flicker-indigo">New products are coming soon.</p>
+                <p className="mt-2 text-sm text-stone-600">Questions? Email <a href="mailto:contact@flickerkitchensyn.com" className="font-semibold text-flicker-indigo underline">contact@flickerkitchensyn.com</a>.</p>
+              </>
+            )}
           </div>
         ) : (
           <div className="mt-9 grid grid-cols-2 gap-4 md:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
         )}
-        {source === 'starter' && <p className="mt-8 text-xs text-stone-500">Starter catalogue preview. These sample items can’t be bought: add real products in the Admin Portal and set them to Active.</p>}
       </div>
     </main>
     <SiteFooter />
