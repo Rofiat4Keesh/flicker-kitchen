@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# End-to-end tests against REAL servers and a REAL, DISPOSABLE PostgreSQL database.
+#
+#   createdb flicker_test_1
+#   TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/flicker_test_1 npm run test:integration
+#
+# Use a fresh, empty database. The script never drops or resets anything: it applies the committed
+# migrations with `prisma migrate deploy` and the tests add clearly-marked fixture rows
+# (emails ending in @flicker.test, order numbers FK-IT-*).
+# Safety: the database name must contain "test" so fixtures can never be written to a real database.
+# Set SKIP_BUILD=1 to reuse existing .next builds.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+: "${TEST_DATABASE_URL:?Set TEST_DATABASE_URL to a disposable PostgreSQL database (its name must contain 'test').}"
+DB_NAME="$(node -e 'console.log(new URL(process.argv[1]).pathname.slice(1))' "$TEST_DATABASE_URL")"
+if [[ "$DB_NAME" != *test* ]]; then
+  echo "Refusing to run: database name '$DB_NAME' does not contain 'test'." >&2
+  exit 1
+fi
+
+export DATABASE_URL="$TEST_DATABASE_URL"
+export UPLOAD_DIR="$(mktemp -d -t flicker-test-uploads-XXXXXX)"
+export NODE_ENV=production
+SF_PORT="${SF_PORT:-3100}"
+# The admin app's internal port is 3001: the Storefront forwards /admin/* to it (see
+# apps/storefront/next.config.ts), so all admin tests go through the single public address.
+ADMIN_PORT=3001
+export STOREFRONT_URL="http://127.0.0.1:${SF_PORT}"
+export ADMIN_URL="${STOREFRONT_URL}/admin"
+
+echo "==> Applying all committed migrations to test database '$DB_NAME'"
+(cd packages/db && npx prisma migrate deploy)
+
+if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
+  echo "==> Building apps"
+  npm run build:storefront
+  npm run build:admin
+fi
+
+PIDS=()
+cleanup() {
+  for pid in "${PIDS[@]}"; do
+    pkill -TERM -P "$pid" 2>/dev/null || true
+    kill "$pid" 2>/dev/null || true
+  done
+  rm -rf "$UPLOAD_DIR"
+}
+trap cleanup EXIT
+
+for port in "$SF_PORT" "$ADMIN_PORT"; do
+  if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
+    echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
+    exit 1
+  fi
+done
+
+echo "==> Starting servers (storefront :$SF_PORT, admin :$ADMIN_PORT)"
+(cd apps/storefront && exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &
+PIDS+=($!)
+(cd apps/admin && exec ../../node_modules/.bin/next start -p "$ADMIN_PORT") > /tmp/flicker-admin-test.log 2>&1 &
+PIDS+=($!)
+
+for url in "$STOREFRONT_URL/" "http://127.0.0.1:${ADMIN_PORT}/admin/login" "$ADMIN_URL/login"; do
+  for _ in $(seq 1 60); do
+    if curl -fs -o /dev/null "$url"; then break; fi
+    sleep 0.5
+  done
+  curl -fs -o /dev/null "$url" || { echo "Server at $url did not start"; tail -50 /tmp/flicker-*-test.log; exit 1; }
+done
+
+echo "==> Running integration tests"
+cd apps/admin
+node --import tsx --test --test-concurrency=1 --test-reporter=spec "tests/integration/**/*.test.ts"

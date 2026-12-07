@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { call, loginAs, prisma, STOREFRONT_URL, storefront, uid } from './helpers';
+
+let cookie: string;
+let active: { id: string; slug: string; name: string };
+let draft: { id: string; slug: string };
+let categorySlug: string;
+const tag = uid();
+
+const quote = (items: unknown) =>
+  fetch(`${STOREFRONT_URL}/api/cart/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) });
+
+before(async () => {
+  ({ cookie } = await loginAs('STAFF'));
+  const cat = await call('/api/categories', { cookie, json: { name: `Teaware ${tag}` } });
+  categorySlug = cat.body.data.slug;
+  const a = await call('/api/products', {
+    cookie,
+    json: { name: `Cast Iron Teapot ${tag}`, priceAmount: '15000.50', status: 'ACTIVE', stockQuantity: 2, isNewArrival: true, categoryId: cat.body.data.id, supplierName: 'Hidden Supplier', shortDescription: 'Keeps tea hot.' },
+  });
+  active = a.body.data;
+  const d = await call('/api/products', { cookie, json: { name: `Draft Mug ${tag}`, priceAmount: '999', status: 'DRAFT', stockQuantity: 50 } });
+  draft = d.body.data;
+});
+after(() => prisma.$disconnect());
+
+describe('storefront: products, search and cart', () => {
+  test('product page shows active products only, without internal data', async () => {
+    const res = await storefront(`/products/${active.slug}`);
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.ok(html.includes(active.name));
+    assert.ok(html.includes('In stock'));
+    assert.ok(!html.includes('Hidden Supplier'));
+    assert.equal((await storefront(`/products/${draft.slug}`)).status, 404);
+    assert.equal((await storefront('/products/does-not-exist')).status, 404);
+  });
+
+  test('shop search, category filter and new arrivals', async () => {
+    assert.ok((await (await storefront(`/shop?q=${encodeURIComponent('Teapot ' + tag)}`)).text()).includes(active.name));
+    const miss = await (await storefront(`/shop?q=nothing-matches-${tag}`)).text();
+    assert.ok(miss.includes('No products found'));
+    assert.ok((await (await storefront(`/shop?category=${categorySlug}`)).text()).includes(active.name));
+    assert.ok((await (await storefront('/shop?new=1')).text()).includes(active.name));
+    assert.ok(!(await (await storefront(`/shop?q=${encodeURIComponent('Draft Mug ' + tag)}`)).text()).includes(`/products/${draft.slug}`), 'draft products are never listed');
+  });
+
+  test('cart is priced on the server; inactive/unknown items removed; stock checked without revealing it', async () => {
+    const res = await quote([{ productId: active.id, quantity: 3, priceAmount: '1' }, { productId: draft.id, quantity: 1 }, { productId: 'unknown', quantity: 1 }]);
+    assert.equal(res.status, 200);
+    const { data } = await res.json();
+    assert.equal(data.lines.length, 1);
+    const line = data.lines[0];
+    assert.equal(line.unitPrice, 15000.5, 'price from the database, not the browser');
+    assert.equal(line.lineTotal, 45001.5);
+    assert.equal(line.available, false, 'only 2 in stock');
+    assert.equal('stockQuantity' in line, false);
+    assert.deepEqual(data.removed.sort(), [draft.id, 'unknown'].sort());
+    assert.equal(data.subtotals.NGN, 45001.5);
+
+    const ok = await (await quote([{ productId: active.id, quantity: 1 }, { productId: active.id, quantity: 1 }])).json();
+    assert.equal(ok.data.lines[0].quantity, 2, 'duplicate lines merged');
+    assert.equal(ok.data.lines[0].available, true);
+
+    // Admin changes are reflected immediately.
+    await call(`/api/inventory/${active.id}`, { cookie, json: { mode: 'set', quantity: 0 } });
+    assert.equal((await (await quote([{ productId: active.id, quantity: 1 }])).json()).data.lines[0].available, false);
+    assert.ok((await (await storefront(`/products/${active.slug}`)).text()).includes('Out of stock'));
+  });
+
+  test('invalid carts are rejected', async () => {
+    assert.equal((await quote([{ productId: active.id, quantity: 0 }])).status, 400);
+    assert.equal((await quote([{ productId: active.id, quantity: 21 }])).status, 400);
+    assert.equal((await quote('nope')).status, 400);
+    const bad = await fetch(`${STOREFRONT_URL}/api/cart/quote`, { method: 'POST', body: 'not json' });
+    assert.equal(bad.status, 400);
+    assert.equal((await (await quote([])).json()).data.lines.length, 0);
+  });
+
+  test('every header and footer page loads', async () => {
+    for (const path of ['/', '/shop', '/shop?search=1', '/cart', '/wishlist', '/account', '/contact', '/shipping', '/returns', '/faq']) {
+      assert.equal((await storefront(path)).status, 200, path);
+    }
+  });
+});

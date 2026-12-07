@@ -13,10 +13,20 @@
     "db:generate": "npm run generate -w @flicker/db",
     "db:migrate": "npm run migrate:dev -w @flicker/db",
     "db:deploy": "npm run migrate:deploy -w @flicker/db",
+    "db:seed:demo": "npm run seed:demo -w @flicker/db",
+    "dev": "node scripts/run-both.mjs dev",
+    "start": "node scripts/run-both.mjs start",
     "dev:storefront": "npm run dev -w flicker-kitchen-storefront",
+    "dev:admin": "npm run dev -w flicker-kitchen-admin",
     "build:storefront": "npm run build -w flicker-kitchen-storefront",
+    "build:admin": "npm run build -w flicker-kitchen-admin",
     "start:storefront": "npm run start -w flicker-kitchen-storefront",
-    "build": "npm run db:generate && npm run build:storefront",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "start:admin": "npm run start -w flicker-kitchen-admin",
+    "build": "npm run db:generate && npm run build:storefront && npm run build:admin",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "admin:bootstrap": "npm run bootstrap-owner -w flicker-kitchen-admin",
+    "test:unit": "npm run test:unit -w flicker-kitchen-admin",
+    "test:integration": "bash scripts/test-integration.sh",
+    "test": "npm run test:unit && npm run test:integration"
   }
 }

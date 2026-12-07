@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #F8F5EE; color: #202923; }
+::selection { background: #D9E3DA; color: #0E4A3B; }
+
+@layer components {
+  .fk-input { @apply block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-flicker-green focus:outline-none focus:ring-2 focus:ring-flicker-green/30 disabled:bg-stone-100 aria-[invalid=true]:border-flicker-terracotta; }
+  .fk-label { @apply mb-1 block text-sm font-medium text-stone-800; }
+  .fk-btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-flicker-green disabled:cursor-not-allowed disabled:opacity-60; }
+  .fk-btn-primary { @apply fk-btn bg-flicker-green text-white hover:bg-[#123d32]; }
+  .fk-btn-secondary { @apply fk-btn border border-stone-300 bg-white text-flicker-green hover:bg-flicker-sage/50; }
+  .fk-btn-danger { @apply fk-btn border border-flicker-terracotta/40 bg-white text-[#9a4528] hover:bg-flicker-terracotta hover:text-white; }
+  .fk-card { @apply rounded-2xl bg-white p-5 shadow-soft; }
+  .fk-table { @apply min-w-full divide-y divide-stone-200 text-sm; }
+  .fk-table th { @apply px-3 py-2 text-left text-xs font-semibold uppercase tracking-wider text-stone-500; }
+  .fk-table td { @apply px-3 py-3 align-middle text-stone-800; }
+  .fk-link { @apply font-medium text-flicker-green underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-green rounded; }
+}

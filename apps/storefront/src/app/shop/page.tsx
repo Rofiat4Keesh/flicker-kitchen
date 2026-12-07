@@ -1,5 +1,56 @@
+import Link from 'next/link';
 import ProductCard from '@/components/ProductCard';
-import { products } from '@/lib/products';
-export default function ShopPage() {
-  return <main className="min-h-screen bg-flicker-ivory"><header className="border-b border-stone-200 px-5 py-5"><a href="/" className="text-2xl font-black tracking-[-.07em] text-flicker-green">FLICKER</a></header><div className="mx-auto max-w-7xl px-4 py-12 sm:px-6"><p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-terracotta">The FLICKER collection</p><h1 className="mt-2 text-4xl font-semibold text-flicker-green">Shop all</h1><p className="mt-3 max-w-xl text-sm text-stone-600">Thoughtful kitchen and home essentials for a more beautiful everyday.</p><div className="mt-9 grid grid-cols-2 gap-4 md:grid-cols-4">{products.map(product=><ProductCard key={product.id} product={product}/>)}</div><p className="mt-8 text-xs text-stone-500">Starter catalogue preview. Live product data will load from the connected PostgreSQL database.</p></div></main>;
+import SiteFooter from '@/components/SiteFooter';
+import SiteHeader from '@/components/SiteHeader';
+import { getActiveCategories, getStoreProducts } from '@/lib/products';
+
+// Rendered per request so changes made in the Admin Portal appear immediately.
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Shop all | FLICKER' };
+
+export default async function ShopPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const sp = await searchParams;
+  const q = sp.q?.trim().slice(0, 100) || undefined;
+  const categorySlug = sp.category && /^[a-z0-9-]{1,200}$/.test(sp.category) ? sp.category : undefined;
+  const newOnly = sp.new === '1';
+  const [{ products, source }, categories] = await Promise.all([getStoreProducts({ q, categorySlug, newOnly }), getActiveCategories()]);
+  const activeCategory = categories.find((c) => c.slug === categorySlug);
+  const title = newOnly ? 'New arrivals' : activeCategory ? activeCategory.name : q ? `Results for “${q}”` : 'Shop all';
+  const chip = (active: boolean) => `rounded-full px-4 py-2 text-sm font-medium transition ${active ? 'bg-flicker-green text-white' : 'bg-white text-flicker-green hover:bg-flicker-sage'}`;
+  return <>
+    <SiteHeader />
+    <main className="min-h-screen bg-flicker-ivory">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-terracotta">The FLICKER collection</p>
+        <h1 className="mt-2 text-4xl font-semibold text-flicker-green">{title}</h1>
+        <p className="mt-3 max-w-xl text-sm text-stone-600">Thoughtful kitchen and home essentials for a more beautiful everyday.</p>
+
+        <form action="/shop" role="search" className="mt-8 flex max-w-xl gap-2">
+          <label htmlFor="search" className="sr-only">Search products</label>
+          <input id="search" name="q" type="search" defaultValue={q ?? ''} autoFocus={sp.search === '1'} placeholder="Search kettles, cookware, storage…" className="w-full rounded-full border border-stone-300 bg-white px-5 py-3 text-sm focus:border-flicker-green focus:outline-none focus:ring-2 focus:ring-flicker-green/30" />
+          {categorySlug && <input type="hidden" name="category" value={categorySlug} />}
+          <button type="submit" className="rounded-full bg-flicker-green px-6 py-3 text-sm font-semibold text-white hover:bg-[#123d32]">Search</button>
+        </form>
+
+        {categories.length > 0 && (
+          <nav aria-label="Categories" className="mt-6 flex flex-wrap gap-2">
+            <Link href="/shop" className={chip(!categorySlug && !newOnly)}>All</Link>
+            <Link href="/shop?new=1" className={chip(newOnly)}>New arrivals</Link>
+            {categories.map((c) => <Link key={c.id} href={`/shop?category=${c.slug}`} className={chip(c.slug === categorySlug)} aria-current={c.slug === categorySlug ? 'page' : undefined}>{c.name}</Link>)}
+          </nav>
+        )}
+
+        {products.length === 0 ? (
+          <div className="mt-10 rounded-2xl bg-white p-10 text-center shadow-soft">
+            <p className="font-semibold text-flicker-green">No products found.</p>
+            <p className="mt-2 text-sm text-stone-600">Try another search or <Link href="/shop" className="font-semibold text-flicker-green underline">view all products</Link>.</p>
+          </div>
+        ) : (
+          <div className="mt-9 grid grid-cols-2 gap-4 md:grid-cols-4">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+        )}
+        {source === 'starter' && <p className="mt-8 text-xs text-stone-500">Starter catalogue preview. These sample items can’t be bought: add real products in the Admin Portal and set them to Active.</p>}
+      </div>
+    </main>
+    <SiteFooter />
+  </>;
 }

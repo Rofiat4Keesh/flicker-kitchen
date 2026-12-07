@@ -1,0 +1,78 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getMaxUploadBytes } from '@flicker/db/storage';
+import DeleteButton from '@/components/DeleteButton';
+import ImageManager from '@/components/ImageManager';
+import ProductForm from '@/components/ProductForm';
+import { Badge, Notice, PageHeader } from '@/components/ui';
+import { requireAdmin } from '@/lib/auth/current';
+import { formatDate } from '@/lib/format';
+import { listCategories } from '@/server/categories';
+import { ServiceError } from '@/server/errors';
+import { getProduct, MAX_IMAGES_PER_PRODUCT } from '@/server/products';
+
+export const metadata = { title: 'Edit product' };
+
+export default async function EditProductPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ created?: string }> }) {
+  await requireAdmin('products:manage');
+  const { id } = await params;
+  const { created } = await searchParams;
+  const product = await getProduct(id).catch((e) => {
+    if (e instanceof ServiceError && e.status === 404) notFound();
+    throw e;
+  });
+  const categories = await listCategories();
+  return (
+    <>
+      <p className="mb-2 text-sm"><Link href="/products" className="fk-link">← Products</Link></p>
+      <PageHeader
+        title={product.name}
+        description={`Last updated ${formatDate(product.updatedAt)}`}
+        actions={<Badge value={product.status} />}
+      />
+      {created && <div className="mb-4"><Notice>Product created. You can now add images.</Notice></div>}
+      <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
+        <ProductForm
+          productId={product.id}
+          categories={categories}
+          initial={{
+            name: product.name,
+            slug: product.slug,
+            shortDescription: product.shortDescription ?? '',
+            description: product.description ?? '',
+            sku: product.sku ?? '',
+            priceAmount: product.priceAmount.toString(),
+            priceCurrency: product.priceCurrency,
+            compareAtAmount: product.compareAtAmount?.toString() ?? '',
+            status: product.status,
+            isFeatured: product.isFeatured,
+            isNewArrival: product.isNewArrival,
+            stockQuantity: String(product.stockQuantity),
+            supplierName: product.supplierName ?? '',
+            supplierSku: product.supplierSku ?? '',
+            categoryId: product.categoryId ?? '',
+          }}
+        />
+        <div className="space-y-6">
+          <ImageManager
+            productId={product.id}
+            images={product.images.map(({ id, url, alt, position }) => ({ id, url, alt, position }))}
+            maxImages={MAX_IMAGES_PER_PRODUCT}
+            maxMb={Math.round(getMaxUploadBytes() / 1024 / 1024)}
+          />
+          <section className="fk-card space-y-3" aria-labelledby="danger">
+            <h2 id="danger" className="text-lg font-semibold text-flicker-green">Delete product</h2>
+            {product._count.orderItems > 0 ? (
+              <p className="text-sm text-stone-600">This product appears in {product._count.orderItems} order line(s), so it cannot be deleted. Set its status to Archived to hide it from the shop.</p>
+            ) : (
+              <>
+                <p className="text-sm text-stone-600">Permanently removes the product and its images. This cannot be undone.</p>
+                <DeleteButton path={`/products/${product.id}`} confirmText={`Delete “${product.name}” permanently?`} redirectTo="/products" label="Delete product" />
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
