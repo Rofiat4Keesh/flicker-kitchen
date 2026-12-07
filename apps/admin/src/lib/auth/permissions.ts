@@ -19,6 +19,7 @@ export const PERMISSIONS = [
   'policies:manage',
   'policies:publish',
   'audit:view',
+  'pricing:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -31,7 +32,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   ADMIN: PERMISSIONS.filter((p) => p !== 'settings:view'),
   PRODUCT_MANAGER: ['dashboard:view', 'products:manage', 'categories:manage', 'inventory:manage'],
   ORDER_MANAGER: ['dashboard:view', 'orders:view', 'orders:update', 'customers:view', 'inventory:manage'],
-  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view'],
+  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view', 'pricing:manage'],
   SUPPORT_STAFF: ['dashboard:view', 'orders:view', 'customers:view', 'customers:support'],
 };
 

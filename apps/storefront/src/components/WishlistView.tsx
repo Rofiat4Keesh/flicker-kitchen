@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { formatPrice } from '@/lib/products';
+import { Price } from './CurrencyProvider';
 import AddToCartButton from './AddToCartButton';
 import { useCart } from './CartProvider';
 import { useQuote } from './useQuote';
@@ -29,7 +29,7 @@ export default function WishlistView() {
           </Link>
           <div className="min-w-0 space-y-2">
             <Link href={`/products/${l.slug}`} className="font-semibold text-stone-900 hover:text-flicker-indigo">{l.name}</Link>
-            <p className="font-bold text-flicker-indigo">{formatPrice(l.unitPrice, l.currency)}</p>
+            <p className="font-bold text-flicker-indigo"><Price amount={l.unitPrice} currency={l.currency} /></p>
             <AddToCartButton productId={l.productId} productName={l.name} />
             <button type="button" onClick={() => toggleWish(l.productId)} className="text-sm text-stone-500 underline">Remove</button>
           </div>

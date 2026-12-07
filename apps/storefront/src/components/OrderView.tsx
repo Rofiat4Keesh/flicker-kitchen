@@ -64,6 +64,10 @@ export default function OrderView({ order }: { order: Order }) {
           <div className="flex justify-between"><dt>Delivery</dt><dd>{order.shippingMethod === 'TO_BE_CONFIRMED' && order.shippingAmount === 0 ? 'To be confirmed' : formatPrice(order.shippingAmount, order.currency)}</dd></div>
           <div className="flex justify-between border-t border-stone-100 pt-2 text-base font-bold text-flicker-indigo"><dt>Total</dt><dd data-testid="order-total">{formatPrice(order.total, order.currency)}</dd></div>
         </dl>
+        <p className="text-xs leading-5 text-stone-500" data-testid="order-currency">
+          Amounts are in {order.currency === 'NGN' ? 'Nigerian Naira (₦)' : 'US dollars'}, the currency of your order, as recorded when you placed it.
+          {order.rateAtOrder && order.displayCurrency && order.displayCurrency !== order.currency && <> For reference, the rate then was 1 USD = ₦{order.rateAtOrder.ngnPerUsd.toLocaleString('en-NG', { maximumFractionDigits: 2 })} ({order.rateAtOrder.source}, {new Date(order.rateAtOrder.observedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}).</>}
+        </p>
         <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Payment</p><p className="text-stone-600">{PAYMENT[order.paymentStatus] ?? order.paymentStatus}</p></div>
         <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Delivery to</p><p className="leading-6 text-stone-600">{a.fullName}<br />{a.phone}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ''}<br />{a.city}, {a.state}, {a.country ?? 'Nigeria'}</p></div>
         {order.customerNote && <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Your note</p><p className="text-stone-600">{order.customerNote}</p></div>}

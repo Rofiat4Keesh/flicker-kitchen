@@ -177,3 +177,22 @@ export const cookieSettingsInput = z.object({
   materialChange: z.boolean().default(false),
   changeNote: optionalText(500),
 });
+
+// --- Currency -----------------------------------------------------------------------------------
+
+export const exchangeRateInput = z.object({
+  rate: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).trim().replace(/,/g, ''))
+    .pipe(z.string().regex(/^\d{1,7}(\.\d{1,6})?$/, 'Enter the number of naira for 1 US dollar, e.g. 1530.25.'))
+    .refine((v) => Number(v) > 0, 'The rate must be greater than zero.'),
+  source: z.string().trim().min(3, 'Say where the rate comes from (e.g. the bank or official source).').max(200),
+  observedAt: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date picker (YYYY-MM-DD).')
+    .refine((d) => new Date(`${d}T00:00:00Z`).getTime() <= Date.now(), 'The date cannot be in the future.'),
+  note: optionalText(500),
+});
+
+export const currencySettingInput = z.object({ usdDisplayEnabled: z.boolean() });

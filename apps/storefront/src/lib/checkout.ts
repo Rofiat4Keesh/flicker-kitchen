@@ -9,6 +9,7 @@
  *  - a StockMovement row is written per product and an OrderEvent records the placement,
  *  - the idempotency key makes retries / double clicks return the same order.
  */
+import { currencyConfig } from './currency';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@flicker/db';
 import type { z } from 'zod';
@@ -31,6 +32,8 @@ export function newOrderNumber(now = new Date()) {
 export const DELIVERY_NOTE = 'Delivery fee to be confirmed by our team before payment.';
 
 export async function placeOrder(input: CheckoutInput, customer: SessionCustomer | null) {
+  // Snapshot of the staff-entered exchange rate in effect now; later rate changes never alter this order.
+  const { rateRow } = await currencyConfig();
   // Retry of the same checkout: return the existing order (no duplicate order, no double stock deduction).
   const previous = await prisma.order.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: { id: true, orderNumber: true, contactEmail: true } });
   if (previous) {
@@ -100,7 +103,11 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
               shippingAmount: 0,
               discountAmount: 0,
               total: subtotal,
-              exchangeRateToNgn: currency === 'NGN' ? new Prisma.Decimal(1) : null,
+              exchangeRateToNgn: currency === 'NGN' ? new Prisma.Decimal(1) : rateRow ? new Prisma.Decimal(String(rateRow.rate)) : null,
+              usdRateAtOrder: rateRow ? new Prisma.Decimal(String(rateRow.rate)) : null,
+              exchangeRateSource: rateRow?.source ?? null,
+              exchangeRateObservedAt: rateRow?.observedAt ?? null,
+              displayCurrency: input.displayCurrency ?? null,
               shippingAddress: { ...input.address },
               contactEmail: input.email,
               contactPhone: input.phone,

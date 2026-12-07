@@ -149,6 +149,7 @@ We ask again when your choice expires or when we make a significant change to ho
 Needed for the website to work and to keep it secure. They cannot be switched off. They include:
 - **fk_customer_session** – keeps you signed in to your account (30 days, or until you sign out).
 - **fk_consent** – remembers your cookie choices.
+- **fk_currency** – remembers the currency you chose to view prices in, for this visit. It is kept for up to 12 months only if you allow functional cookies.
 - **Shopping cart (local storage)** – remembers the products in your cart on this device.
 
 ### Functional

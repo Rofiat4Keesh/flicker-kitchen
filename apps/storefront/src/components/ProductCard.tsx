@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import type { StoreProduct } from '@/lib/products';
-import { formatPrice } from '@/lib/products';
+import { Price } from './CurrencyProvider';
 import AddToCartButton from './AddToCartButton';
 import WishlistButton from './WishlistButton';
 
@@ -18,7 +18,7 @@ export default function ProductCard({ product }: { product: StoreProduct }) {
     <div className="space-y-2 p-4">
       <p className="text-[11px] uppercase tracking-[.12em] text-stone-500">{product.category}</p>
       <h3 className="min-h-11 font-semibold text-stone-900"><Link href={href} className="hover:text-flicker-indigo hover:underline underline-offset-2">{product.name}</Link></h3>
-      <p className="font-bold text-flicker-indigo">{formatPrice(product.price, product.currency)}{product.compareAt && <span className="ml-2 text-xs font-normal text-stone-400 line-through">{formatPrice(product.compareAt, product.currency)}</span>}</p>
+      <p className="font-bold text-flicker-indigo"><Price amount={product.price} currency={product.currency} />{product.compareAt && <Price className="ml-2 text-xs font-normal text-stone-400 line-through" amount={product.compareAt} currency={product.currency} />}</p>
       <AddToCartButton productId={product.id} productName={product.name} preview={product.preview} />
     </div>
   </article>;

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api-client';
 import { formatPrice } from '@/lib/products';
+import { CurrencyNote, Price, useCurrency } from './CurrencyProvider';
 import AddressFields, { emptyAddress, type AddressValue } from './AddressFields';
 import { useCart } from './CartProvider';
 import { btnPrimary, Field, FormMessage } from './Field';
@@ -22,6 +23,7 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
   const [note, setNote] = useState('');
   const [accept, setAccept] = useState(false);
   const [fe, setFe] = useState<Record<string, string[]>>({});
+  const { display } = useCurrency();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // One key per checkout page view: retries and double clicks return the same order.
@@ -44,7 +46,7 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
       e.preventDefault(); setBusy(true); setError(null);
       const res = await api<{ orderNumber: string; guestToken: string | null }>('/api/checkout', {
         json: {
-          idempotencyKey, ...contact, note: note || undefined, saveAddress, acceptTerms: accept,
+          idempotencyKey, displayCurrency: display, ...contact, note: note || undefined, saveAddress, acceptTerms: accept,
           address: { ...addr, fullName: addr.fullName.trim() || `${contact.firstName} ${contact.lastName}`.trim(), line2: addr.line2 || undefined, postalCode: addr.postalCode || undefined, country: 'Nigeria' },
           items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         },
@@ -106,6 +108,8 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
           <div className="flex justify-between border-t border-stone-200 pt-2 text-base font-bold text-flicker-indigo"><dt>Total now</dt><dd>{formatPrice(subtotal, currency)} <span className="text-xs font-normal text-stone-500">+ delivery</span></dd></div>
         </dl>
         <p className="text-xs text-stone-500">Prices in {currency === 'NGN' ? 'Nigerian Naira (₦)' : 'US Dollars ($)'}. You will be asked to pay in the currency shown on your confirmation.</p>
+        {display !== currency && <p className="text-sm text-stone-600" data-testid="checkout-approx">Approximately <Price amount={subtotal} currency={currency} /> before delivery.</p>}
+        <CurrencyNote chargeCurrency={currency} />
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-flicker-indigo" checked={accept} onChange={(x) => setAccept(x.target.checked)} /><span>I have read the <Link href="/policies/terms" className="underline" target="_blank">Terms</Link>, <Link href="/policies/shipping" className="underline" target="_blank">Shipping</Link>, <Link href="/policies/returns" className="underline" target="_blank">Returns</Link> and <Link href="/policies/privacy" className="underline" target="_blank">Privacy</Link> policies.</span></label>
         {fe.acceptTerms && <p className="text-xs font-medium text-[#9a4528]">{fe.acceptTerms[0]}</p>}
         <FormMessage error={error} />

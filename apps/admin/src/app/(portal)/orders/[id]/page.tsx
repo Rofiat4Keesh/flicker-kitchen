@@ -119,6 +119,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <p>Status: <Badge value={o.paymentStatus} /></p>
             <p className="text-stone-600">Reference: {o.paymentReference ?? '—'}</p>
             <p className="text-stone-600">Currency: {o.currency}{o.exchangeRateToNgn ? ` (rate to NGN ${o.exchangeRateToNgn.toString()})` : ''}</p>
+            {o.usdRateAtOrder && <p className="text-stone-600">USD rate at order: ₦{o.usdRateAtOrder.toString()} per $1{o.exchangeRateSource ? ` (${o.exchangeRateSource}` : ''}{o.exchangeRateObservedAt ? `, ${formatDate(o.exchangeRateObservedAt, false)})` : o.exchangeRateSource ? ')' : ''}</p>}
+            {o.displayCurrency && <p className="text-stone-600">Customer viewed prices in: {o.displayCurrency}</p>}
           </section>
         </div>
       </div>

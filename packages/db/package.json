@@ -10,7 +10,8 @@
     "./storage": "./src/storage.ts",
     "./password": "./src/password.ts",
     "./markdown": "./src/markdown.ts",
-    "./consent": "./src/consent.ts"
+    "./consent": "./src/consent.ts",
+    "./currency": "./src/currency.ts"
   },
   "engines": {
     "node": ">=20.9.0"

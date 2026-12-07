@@ -38,6 +38,7 @@ export const addressInput = z.object({
 
 export const checkoutInput = z.object({
   idempotencyKey: z.string().trim().min(16).max(80).regex(/^[A-Za-z0-9-]+$/),
+  displayCurrency: z.enum(['NGN', 'USD']).optional(),
   email,
   firstName: name,
   lastName: name,

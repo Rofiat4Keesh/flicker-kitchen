@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { CurrencySwitcher } from './CurrencyProvider';
 import { useState } from 'react';
 import { useCart } from './CartProvider';
 
@@ -27,6 +28,7 @@ export default function HeaderActions() {
   return (
     <>
       <div className="flex items-center gap-4 text-flicker-indigo">
+        <CurrencySwitcher />
         <Link href="/shop?search=1" aria-label="Search products" className="text-xl hover:text-flicker-orange-deep">⌕</Link>
         <Link href="/wishlist" aria-label={`Wishlist${ready && wishlist.length ? `, ${wishlist.length} saved` : ''}`} className="relative hidden text-lg hover:text-flicker-orange-deep sm:block">
           ♡{ready && wishlist.length > 0 && <span className="absolute -right-2 -top-1 grid h-4 min-w-[1rem] place-items-center rounded-full bg-flicker-orange px-1 text-[10px] font-bold leading-none text-flicker-indigo">{wishlist.length}</span>}

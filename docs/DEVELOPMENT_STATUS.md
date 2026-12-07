@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Step 4 (policies, cookie consent and audit log), on top of Steps 1–3._
+_Last updated: Step 5 (NGN/USD currency), on top of Steps 1–4._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -97,6 +97,18 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Audit log (`/admin/audit`, Super Admin and Admin): policies, cookie settings, admin users, products and order status changes. No passwords or tokens recorded | Completed and verified | Integration tests |
 | Permissions: `policies:manage` and `policies:publish` (Super Admin, Admin), new `audit:view` (Super Admin, Admin); other roles get 403 / `/forbidden` | Completed and verified | Integration test per role |
 
+## Step 5: NGN / USD currency
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208030000_currency` (`ExchangeRate`, `StoreSetting`; nullable `usdRateAtOrder`, `exchangeRateSource`, `exchangeRateObservedAt`, `displayCurrency` on `Order`) | Completed and verified | Applied on fresh databases and at start-up on the demo database |
+| `/admin/currency` (Super Admin, Admin, Finance Manager; new `pricing:manage`): record NGN-per-USD rate with **source and date** (no rate built in or fetched), history, switch US dollar display on/off (refused without a rate); audited | Completed and verified | Integration tests (validation, future dates, permissions, CSRF, audit); browser walkthrough |
+| Shop: currency switcher appears only when USD display is on; catalogue, product, cart and wishlist prices shown in the chosen currency, converted amounts marked “≈” with the rate, source and date, and “You will be charged in ₦” | Completed and verified | Browser walkthrough (₦68,500 → ≈ $45.67 at a test rate of 1,500) |
+| Checkout and orders stay in the product currency (normally ₦); checkout adds the approximate converted total | Completed and verified | Integration test and browser walkthrough |
+| Each order snapshots the rate in effect (rate, source, date) and the currency the customer viewed; recording new rates never changes existing orders | Completed and verified | Integration test (order keeps 1,500 after a new 1,800 rate); order page states the rate at the time |
+| Display preference cookie `fk_currency`: session-only, kept 12 months only with functional consent; listed in the Cookie Policy draft | Implemented but not verified | Built; persistence with consent not covered by an automated test |
+| Products priced in USD | Implemented but not verified | Supported by the schema and conversion helper; no USD-priced product exercised in tests |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -104,7 +116,8 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 26 tests, 26 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 5 migrations; both apps built and started with `next start`) | 56 tests, 56 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 6 migrations; both apps built and started with `next start`) | 59 tests, 59 passed |
+| Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
 | Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
 | Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
 | Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
@@ -145,6 +158,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
+- Which exchange-rate source finance staff should use, and how often to update it.
 - Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
 - An email provider for order and account emails.
 - Delivery rates and carriers to show at checkout.
