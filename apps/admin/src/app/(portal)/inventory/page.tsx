@@ -19,8 +19,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <label htmlFor="q" className="fk-label">Search</label>
           <input id="q" name="q" defaultValue={sp.q ?? ''} placeholder="Name or SKU" className="fk-input" />
         </div>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lowStock" value="1" defaultChecked={sp.lowStock === '1'} className="h-4 w-4 accent-flicker-green" /> Low stock only</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="archived" value="1" defaultChecked={sp.archived === '1'} className="h-4 w-4 accent-flicker-green" /> Include archived</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="lowStock" value="1" defaultChecked={sp.lowStock === '1'} className="h-4 w-4 accent-flicker-indigo" /> Low stock only</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="archived" value="1" defaultChecked={sp.archived === '1'} className="h-4 w-4 accent-flicker-indigo" /> Include archived</label>
         <button type="submit" className="fk-btn-primary">Apply</button>
         <Link href="/inventory" className="fk-btn-secondary">Reset</Link>
       </form>
@@ -32,7 +32,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <tbody className="divide-y divide-stone-100">
             {r.items.map((p) => (
               <tr key={p.id}>
-                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}</td>
+                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}<Link className="text-xs text-flicker-indigo underline" href={`/inventory/${p.id}`}>Stock history</Link></td>
                 <td className="text-xs text-stone-600">{p.supplierName ?? '—'}{p.supplierSku && <div>{p.supplierSku}</div>}</td>
                 <td><Badge value={p.status} /></td>
                 <td className={`text-right text-base font-semibold tabular-nums ${p.stockQuantity <= r.threshold ? 'text-[#9a4528]' : 'text-stone-800'}`}>

@@ -12,7 +12,7 @@ const quote = (items: unknown) =>
   fetch(`${STOREFRONT_URL}/api/cart/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) });
 
 before(async () => {
-  ({ cookie } = await loginAs('STAFF'));
+  ({ cookie } = await loginAs('ADMIN'));
   const cat = await call('/api/categories', { cookie, json: { name: `Teaware ${tag}` } });
   categorySlug = cat.body.data.slug;
   const a = await call('/api/products', {
@@ -82,5 +82,78 @@ describe('storefront: products, search and cart', () => {
     for (const path of ['/', '/shop', '/shop?search=1', '/cart', '/wishlist', '/account', '/contact', '/shipping', '/returns', '/faq']) {
       assert.equal((await storefront(path)).status, 200, path);
     }
+  });
+});
+
+describe('storefront: publishing from the Admin Portal', () => {
+  test('a draft is hidden; setting it Active publishes it to the shop; archiving removes it', async () => {
+    const name = `Publish Me Bowl ${uid()}`;
+    const fields = { name, priceAmount: '4200', priceCurrency: 'NGN', stockQuantity: 7, categoryId: (await prisma.category.findFirstOrThrow({ where: { slug: categorySlug } })).id };
+    const created = await call('/api/products', { cookie, json: { ...fields, status: 'DRAFT' } });
+    assert.equal(created.status, 201);
+    const { id, slug } = created.body.data;
+    assert.ok(!(await (await storefront('/shop')).text()).includes(name));
+    assert.equal((await storefront(`/products/${slug}`)).status, 404);
+
+    assert.equal((await call(`/api/products/${id}`, { cookie, method: 'PATCH', json: { ...fields, status: 'ACTIVE' } })).status, 200);
+    assert.ok((await (await storefront('/shop')).text()).includes(name), 'visible in the shop');
+    assert.ok((await (await storefront(`/shop?category=${categorySlug}`)).text()).includes(name), 'listed under its category');
+    const page = await storefront(`/products/${slug}`);
+    assert.equal(page.status, 200);
+    assert.ok((await page.text()).includes(name));
+
+    assert.equal((await call(`/api/products/${id}`, { cookie, method: 'PATCH', json: { ...fields, status: 'ARCHIVED' } })).status, 200);
+    assert.ok(!(await (await storefront('/shop')).text()).includes(name));
+  });
+
+  test('with no active products the shop shows a real empty state, never sample items', async () => {
+    const activeIds = (await prisma.product.findMany({ where: { status: 'ACTIVE' }, select: { id: true } })).map((p) => p.id);
+    await prisma.product.updateMany({ where: { id: { in: activeIds } }, data: { status: 'DRAFT' } });
+    try {
+      const shop = await (await storefront('/shop')).text();
+      assert.match(shop, /New products are coming soon/);
+      assert.doesNotMatch(shop, /Starter|Preview item|unsplash/i);
+      const home = await (await storefront('/')).text();
+      assert.match(home, /New products are coming soon/);
+      assert.doesNotMatch(home, /unsplash|Shop by category/i);
+    } finally {
+      await prisma.product.updateMany({ where: { id: { in: activeIds } }, data: { status: 'ACTIVE' } });
+    }
+  });
+
+  test('the home page shows real active categories from the database', async () => {
+    const home = await (await storefront('/')).text();
+    assert.match(home, /Shop by category/);
+    assert.ok(home.includes(`/shop?category=${categorySlug}`));
+    assert.doesNotMatch(home, /unsplash/i);
+  });
+});
+
+describe('storefront: SEO', () => {
+  test('robots.txt, sitemap and product structured data use real data only', async () => {
+    const robots = await (await storefront('/robots.txt')).text();
+    assert.match(robots, /Disallow: \/admin/);
+    assert.match(robots, /Disallow: \/checkout/);
+    assert.match(robots, /Sitemap: https?:\/\/[^\s]+\/sitemap\.xml/);
+    const sitemap = await (await storefront('/sitemap.xml')).text();
+    assert.match(sitemap, /<urlset/);
+    const active = await prisma.product.findFirst({ where: { status: 'ACTIVE' }, select: { slug: true, name: true, sku: true } });
+    if (active) {
+      assert.match(sitemap, new RegExp(`/products/${active.slug}<`));
+      const html = await (await storefront(`/products/${active.slug}`)).text();
+      const ld = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html);
+      assert.ok(ld, 'product JSON-LD present');
+      const data = JSON.parse(ld![1]);
+      assert.equal(data['@type'], 'Product');
+      assert.equal(data.name, active.name);
+      const approved = await prisma.review.count({ where: { product: { slug: active.slug }, status: 'APPROVED' } });
+      if (approved === 0) assert.equal(data.aggregateRating, undefined, 'no invented ratings');
+      else assert.equal(data.aggregateRating.reviewCount, approved, 'ratings only from approved reviews');
+      assert.match(html, new RegExp(`<link rel="canonical" href="[^"]*/products/${active.slug}"`));
+    }
+    const drafts = await prisma.product.findMany({ where: { status: { not: 'ACTIVE' } }, select: { slug: true }, take: 20 });
+    for (const d of drafts) assert.doesNotMatch(sitemap, new RegExp(`/products/${d.slug}<`), 'drafts are never in the sitemap');
+    const unpublished = await prisma.policy.findMany({ where: { publishedRevisionId: null }, select: { slug: true } });
+    for (const u of unpublished) assert.doesNotMatch(sitemap, new RegExp(`/policies/${u.slug}<`));
   });
 });

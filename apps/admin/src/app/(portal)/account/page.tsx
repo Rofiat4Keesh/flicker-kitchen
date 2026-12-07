@@ -10,7 +10,7 @@ export default async function AccountPage() {
     <>
       <PageHeader title="My account" description={admin.email} actions={<Badge value={admin.role} />} />
       <section className="fk-card max-w-xl" aria-labelledby="pw">
-        <h2 id="pw" className="mb-4 text-lg font-semibold text-flicker-green">Change password</h2>
+        <h2 id="pw" className="mb-4 text-lg font-semibold text-flicker-indigo">Change password</h2>
         <ChangeOwnPasswordForm />
       </section>
     </>

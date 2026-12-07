@@ -49,27 +49,30 @@ model Category {
 }
 
 model Product {
-  id              String        @id @default(cuid())
-  name            String
-  slug            String        @unique
+  id               String          @id @default(cuid())
+  name             String
+  slug             String          @unique
   shortDescription String?
-  description     String?
-  sku             String?       @unique
-  priceAmount     Decimal       @db.Decimal(12, 2)
-  priceCurrency   Currency      @default(NGN)
-  compareAtAmount Decimal?      @db.Decimal(12, 2)
-  status          ProductStatus @default(DRAFT)
-  isFeatured      Boolean       @default(false)
-  isNewArrival    Boolean       @default(false)
-  stockQuantity   Int           @default(0)
-  supplierName    String?
-  supplierSku     String?
-  images          ProductImage[]
-  categoryId      String?
-  category        Category?     @relation(fields: [categoryId], references: [id])
-  orderItems      OrderItem[]
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  description      String?
+  sku              String?         @unique
+  priceAmount      Decimal         @db.Decimal(12, 2)
+  priceCurrency    Currency        @default(NGN)
+  compareAtAmount  Decimal?        @db.Decimal(12, 2)
+  status           ProductStatus   @default(DRAFT)
+  isFeatured       Boolean         @default(false)
+  isNewArrival     Boolean         @default(false)
+  stockQuantity    Int             @default(0)
+  supplierName     String?
+  supplierSku      String?
+  images           ProductImage[]
+  categoryId       String?
+  category         Category?       @relation(fields: [categoryId], references: [id])
+  orderItems       OrderItem[]
+  stockMovements   StockMovement[]
+  wishlistedBy     WishlistItem[]
+  reviews          Review[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
 
   @@index([status, isFeatured])
   @@index([categoryId])
@@ -85,34 +88,119 @@ model ProductImage {
 }
 
 model Customer {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  firstName String?
-  lastName  String?
-  phone     String?
-  orders    Order[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String                  @id @default(cuid())
+  email        String                  @unique
+  firstName    String?
+  lastName     String?
+  phone        String?
+  // Null for guest customers (created by guest checkout); set when the customer registers.
+  passwordHash String?
+  isActive     Boolean                 @default(true)
+  lastLoginAt  DateTime?
+  orders       Order[]
+  sessions     CustomerSession[]
+  addresses    CustomerAddress[]
+  wishlist     WishlistItem[]
+  resetTokens  CustomerPasswordReset[]
+  reviews      Review[]
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+}
+
+model CustomerSession {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+  @@index([expiresAt])
+}
+
+model CustomerPasswordReset {
+  id               String    @id @default(cuid())
+  tokenHash        String    @unique
+  customerId       String
+  customer         Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdByAdminId String?
+  expiresAt        DateTime
+  usedAt           DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([customerId])
+}
+
+model CustomerAddress {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String?
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  country    String   @default("Nigeria")
+  postalCode String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([customerId])
+}
+
+model WishlistItem {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, productId])
 }
 
 model Order {
-  id                String        @id @default(cuid())
-  orderNumber       String        @unique
-  customerId        String?
-  customer          Customer?     @relation(fields: [customerId], references: [id])
-  status            OrderStatus   @default(PENDING)
-  paymentStatus     PaymentStatus @default(UNPAID)
-  currency          Currency      @default(NGN)
-  subtotal          Decimal       @db.Decimal(12, 2)
-  shippingAmount    Decimal       @default(0) @db.Decimal(12, 2)
-  discountAmount    Decimal       @default(0) @db.Decimal(12, 2)
-  total             Decimal       @db.Decimal(12, 2)
-  exchangeRateToNgn Decimal?      @db.Decimal(18, 6)
-  shippingAddress   Json
-  paymentReference  String?       @unique
-  items             OrderItem[]
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id                     String          @id @default(cuid())
+  orderNumber            String          @unique
+  customerId             String?
+  customer               Customer?       @relation(fields: [customerId], references: [id])
+  status                 OrderStatus     @default(PENDING)
+  paymentStatus          PaymentStatus   @default(UNPAID)
+  currency               Currency        @default(NGN)
+  subtotal               Decimal         @db.Decimal(12, 2)
+  shippingAmount         Decimal         @default(0) @db.Decimal(12, 2)
+  discountAmount         Decimal         @default(0) @db.Decimal(12, 2)
+  total                  Decimal         @db.Decimal(12, 2)
+  exchangeRateToNgn      Decimal?        @db.Decimal(18, 6)
+  /// NGN per 1 USD recorded by staff and in effect when the order was placed (information only).
+  usdRateAtOrder         Decimal?        @db.Decimal(18, 6)
+  exchangeRateSource     String?
+  exchangeRateObservedAt DateTime?
+  displayCurrency        Currency?
+  shippingAddress        Json
+  paymentReference       String?         @unique
+  // Checkout details (snapshot at the time of the order).
+  contactEmail           String?
+  contactPhone           String?
+  contactName            String?
+  customerNote           String?
+  shippingMethod         String?
+  carrier                String?
+  trackingNumber         String?
+  // Guarantees stock is deducted once and restored at most once.
+  stockDeducted          Boolean         @default(false)
+  // One order per checkout attempt, even if the customer double-clicks or retries.
+  idempotencyKey         String?         @unique
+  // SHA-256 of the guest access token in the confirmation link.
+  guestTokenHash         String?
+  items                  OrderItem[]
+  events                 OrderEvent[]
+  stockMovements         StockMovement[]
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
 }
 
 model OrderItem {
@@ -132,21 +220,28 @@ model OrderItem {
 // ---------------------------------------------------------------------------
 
 enum AdminRole {
-  OWNER
-  STAFF
+  SUPER_ADMIN
+  ADMIN
+  PRODUCT_MANAGER
+  ORDER_MANAGER
+  FINANCE_MANAGER
+  SUPPORT_STAFF
 }
 
 model AdminUser {
-  id           String         @id @default(cuid())
-  email        String         @unique
-  name         String
-  passwordHash String
-  role         AdminRole      @default(STAFF)
-  isActive     Boolean        @default(true)
-  lastLoginAt  DateTime?
-  sessions     AdminSession[]
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
+  id                 String          @id @default(cuid())
+  email              String          @unique
+  name               String
+  passwordHash       String
+  role               AdminRole       @default(ADMIN)
+  isActive           Boolean         @default(true)
+  mustChangePassword Boolean         @default(false)
+  passwordChangedAt  DateTime?
+  lastLoginAt        DateTime?
+  sessions           AdminSession[]
+  auditEntries       AdminAuditLog[]
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 }
 
 model AdminSession {
@@ -161,4 +256,224 @@ model AdminSession {
 
   @@index([adminUserId])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Checkout, order history and stock movements (additive)
+// ---------------------------------------------------------------------------
+
+enum StockMovementReason {
+  ORDER_PLACED
+  ORDER_CANCELLED
+  ADMIN_INCREASE
+  ADMIN_DECREASE
+  ADMIN_SET
+}
+
+model StockMovement {
+  id            String              @id @default(cuid())
+  productId     String
+  product       Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  change        Int
+  quantityAfter Int
+  reason        StockMovementReason
+  note          String?
+  orderId       String?
+  order         Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  adminUserId   String?
+  createdAt     DateTime            @default(now())
+
+  @@index([productId, createdAt])
+  @@index([orderId])
+}
+
+enum OrderEventActor {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+}
+
+model OrderEvent {
+  id        String          @id @default(cuid())
+  orderId   String
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  // Internal notes are only visible in the Admin Portal.
+  internal  Boolean         @default(false)
+  actor     OrderEventActor
+  actorId   String?
+  actorName String?
+  createdAt DateTime        @default(now())
+
+  @@index([orderId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Policies (draft -> approved -> published), cookie consent and the admin audit log.
+// ---------------------------------------------------------------------------
+
+enum PolicyRevisionStatus {
+  DRAFT
+  APPROVED
+}
+
+/// A customer-facing policy page, e.g. /policies/terms. Only the published revision is shown in the shop.
+model Policy {
+  id                  String           @id @default(cuid())
+  slug                String           @unique
+  title               String
+  sortOrder           Int              @default(0)
+  publishedRevisionId String?          @unique
+  publishedRevision   PolicyRevision?  @relation("PublishedRevision", fields: [publishedRevisionId], references: [id], onDelete: SetNull)
+  publishedAt         DateTime?
+  revisions           PolicyRevision[] @relation("PolicyRevisions")
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+}
+
+/// Every saved version of a policy is kept. Only DRAFT revisions can be edited.
+model PolicyRevision {
+  id               String               @id @default(cuid())
+  policyId         String
+  policy           Policy               @relation("PolicyRevisions", fields: [policyId], references: [id], onDelete: Cascade)
+  publishedFor     Policy?              @relation("PublishedRevision")
+  version          Int
+  title            String
+  body             String               @db.Text
+  changeNote       String?
+  effectiveDate    DateTime?
+  status           PolicyRevisionStatus @default(DRAFT)
+  createdById      String?
+  createdByName    String
+  updatedByName    String?
+  approvedById     String?
+  approvedByName   String?
+  approvedAt       DateTime?
+  firstPublishedAt DateTime?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@unique([policyId, version])
+}
+
+/// Cookie banner and category texts. Each save is a new row; the highest version is current.
+/// consentVersion only increases when staff mark a change as material: visitors are then asked again.
+model CookieSettingsRevision {
+  id                  String   @id @default(cuid())
+  version             Int      @unique
+  consentVersion      Int
+  bannerText          String   @db.Text
+  necessaryText       String   @db.Text
+  functionalText      String   @db.Text
+  analyticsText       String   @db.Text
+  marketingText       String   @db.Text
+  consentDurationDays Int
+  changeNote          String?
+  createdByName       String
+  createdAt           DateTime @default(now())
+}
+
+enum ConsentAction {
+  ACCEPT_ALL
+  REJECT_NON_ESSENTIAL
+  CUSTOM
+  WITHDRAW
+}
+
+/// One row per consent decision. Stores no IP address, user agent or customer identity:
+/// only a random id kept in the visitor's own cookie, so a visitor's history can be shown without personal data.
+model CookieConsent {
+  id             String        @id @default(cuid())
+  consentId      String
+  action         ConsentAction
+  functional     Boolean
+  analytics      Boolean
+  marketing      Boolean
+  consentVersion Int
+  expiresAt      DateTime
+  createdAt      DateTime      @default(now())
+
+  @@index([consentId])
+  @@index([createdAt])
+}
+
+/// Record of administrative changes (who, what, when). Never stores passwords or tokens.
+model AdminAuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  adminName   String
+  action      String
+  entityType  String
+  entityId    String?
+  summary     String
+  createdAt   DateTime   @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+// ---------------------------------------------------------------------------
+// Currency: exchange rates are entered by authorised staff with their source and date (never hard-coded
+// or fetched automatically). Each entry is kept; the newest is current. Orders keep their own amounts
+// and a snapshot of the rate used, so later rate changes never alter historical orders.
+// ---------------------------------------------------------------------------
+
+model ExchangeRate {
+  id            String   @id @default(cuid())
+  baseCurrency  Currency
+  quoteCurrency Currency
+  /// Units of quoteCurrency per 1 baseCurrency, e.g. NGN per 1 USD.
+  rate          Decimal  @db.Decimal(18, 6)
+  source        String
+  observedAt    DateTime
+  note          String?
+  createdById   String?
+  createdByName String
+  createdAt     DateTime @default(now())
+
+  @@index([baseCurrency, quoteCurrency, createdAt])
+}
+
+/// Small key/value store settings managed in the Admin Portal (e.g. key "currency").
+model StoreSetting {
+  key           String   @id
+  value         Json
+  updatedByName String
+  updatedAt     DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Product reviews: only customers with a delivered order containing the product can review it
+// (verified purchase). Reviews are shown only after staff approve them.
+// ---------------------------------------------------------------------------
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Review {
+  id              String       @id @default(cuid())
+  productId       String
+  product         Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderId         String?
+  rating          Int
+  title           String?
+  body            String       @db.Text
+  displayName     String
+  status          ReviewStatus @default(PENDING)
+  moderationNote  String?
+  moderatedByName String?
+  moderatedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([productId, customerId])
+  @@index([productId, status])
+  @@index([status, createdAt])
 }

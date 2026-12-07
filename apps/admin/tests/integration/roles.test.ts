@@ -4,96 +4,170 @@ import { call, createAdmin, login, loginAs, prisma, uid } from './helpers';
 
 after(() => prisma.$disconnect());
 
+const NEW_PW = 'brand-new-password-2';
+
 describe('role enforcement (server-side)', () => {
-  test('STAFF can use products, categories, inventory, orders and customers', async () => {
-    const { cookie } = await loginAs('STAFF');
-    for (const path of ['/api/products', '/api/categories', '/api/inventory', '/api/orders', '/api/customers']) {
+  test('ADMIN can use products, categories, inventory, orders and customers', async () => {
+    const { cookie } = await loginAs('ADMIN');
+    for (const path of ['/api/products', '/api/categories', '/api/inventory', '/api/orders', '/api/customers', '/api/users']) {
       assert.equal((await call(path, { cookie })).status, 200, path);
     }
-    for (const page of ['/', '/products', '/products/new', '/categories', '/inventory', '/orders', '/customers', '/account']) {
+    for (const page of ['/', '/products', '/products/new', '/categories', '/inventory', '/orders', '/customers', '/account', '/users']) {
       assert.equal((await call(page, { cookie })).status, 200, page);
     }
   });
 
-  test('STAFF is denied admin-user management and settings (API 403, pages → /forbidden)', async () => {
-    const { cookie } = await loginAs('STAFF');
-    const other = await createAdmin('STAFF');
-    assert.equal((await call('/api/users', { cookie })).status, 403);
-    assert.equal((await call('/api/users', { cookie, json: { email: `x-${uid()}@flicker.test`, name: 'X', role: 'OWNER', password: 'long-enough-password' } })).status, 403);
-    assert.equal((await call(`/api/users/${other.id}`, { cookie, method: 'PATCH', json: { role: 'OWNER' } })).status, 403);
-    assert.equal((await call(`/api/users/${other.id}/password`, { cookie, json: { password: 'another-long-password' } })).status, 403);
-    for (const page of ['/users', `/users/${other.id}`, '/settings']) {
-      const res = await call(page, { cookie });
-      assert.equal(res.status, 307, page);
-      assert.match(res.headers.get('location') ?? '', /\/admin\/forbidden$/);
+  test('specialist roles are limited to their own area (API 403, pages -> /forbidden)', async () => {
+    const pm = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call('/api/products', { cookie: pm.cookie })).status, 200);
+    assert.equal((await call('/api/orders', { cookie: pm.cookie })).status, 403);
+    assert.equal((await call('/api/customers', { cookie: pm.cookie })).status, 403);
+    const om = await loginAs('ORDER_MANAGER');
+    assert.equal((await call('/api/orders', { cookie: om.cookie })).status, 200);
+    assert.equal((await call('/api/products', { cookie: om.cookie })).status, 403);
+    assert.equal((await call('/api/products', { cookie: om.cookie, json: { name: 'Nope', priceAmount: '1' } })).status, 403);
+    for (const role of ['FINANCE_MANAGER', 'SUPPORT_STAFF'] as const) {
+      const { cookie } = await loginAs(role);
+      assert.equal((await call('/api/orders', { cookie })).status, 200, role);
+      assert.equal((await call('/api/customers', { cookie })).status, 200, role);
+      assert.equal((await call('/api/products', { cookie })).status, 403, role);
+      assert.equal((await call('/api/users', { cookie })).status, 403, role);
+      const page = await call('/products', { cookie });
+      assert.equal(page.status, 307, role);
+      assert.match(page.headers.get('location') ?? '', /\/admin\/forbidden$/);
     }
-    const dash = await call('/', { cookie });
-    assert.doesNotMatch(dash.body, /href="\/admin\/users"/, 'staff navigation hides Admin users');
-    assert.equal((await prisma.adminUser.findUniqueOrThrow({ where: { id: other.id } })).role, 'STAFF', 'nothing changed');
   });
 
-  test('OWNER can create, edit, deactivate and reset admin users', async () => {
-    const { cookie } = await loginAs('OWNER');
+  test('ADMIN cannot see settings, and cannot create, edit or reset Super Admins or Admins', async () => {
+    const { cookie } = await loginAs('ADMIN');
+    const superAdmin = await createAdmin('SUPER_ADMIN');
+    const otherAdmin = await createAdmin('ADMIN');
+    const settings = await call('/settings', { cookie });
+    assert.equal(settings.status, 307);
+    for (const role of ['SUPER_ADMIN', 'ADMIN']) {
+      assert.equal((await call('/api/users', { cookie, json: { email: `x-${uid()}@flicker.test`, name: 'X', role, password: 'long-enough-password' } })).status, 403, role);
+    }
+    for (const target of [superAdmin, otherAdmin]) {
+      assert.equal((await call(`/api/users/${target.id}`, { cookie, method: 'PATCH', json: { isActive: false } })).status, 403);
+      assert.equal((await call(`/api/users/${target.id}/password`, { cookie, json: { password: 'another-long-password' } })).status, 403);
+    }
+    const staff = await createAdmin('SUPPORT_STAFF');
+    assert.equal((await call(`/api/users/${staff.id}`, { cookie, method: 'PATCH', json: { role: 'SUPER_ADMIN' } })).status, 403, 'cannot promote to Super Admin');
+    assert.equal((await call(`/api/users/${staff.id}`, { cookie, method: 'PATCH', json: { role: 'ORDER_MANAGER' } })).status, 200, 'can move between junior roles');
+    const created = await call('/api/users', { cookie, json: { email: `pm-${uid()}@flicker.test`, name: 'PM', role: 'PRODUCT_MANAGER', password: 'temporary-password-1' } });
+    assert.equal(created.status, 201);
+    assert.equal((await prisma.adminUser.findUniqueOrThrow({ where: { id: superAdmin.id } })).isActive, true, 'nothing changed');
+  });
+
+  test('SUPER_ADMIN creates users with temporary passwords that must be changed at first sign-in', async () => {
+    const { cookie } = await loginAs('SUPER_ADMIN');
     assert.equal((await call('/users', { cookie })).status, 200);
     assert.equal((await call('/settings', { cookie })).status, 200);
-    const email = `new-staff-${uid()}@flicker.test`;
-    const created = await call('/api/users', { cookie, json: { email, name: 'New Staff', role: 'STAFF', password: 'temporary-password-1' } });
+    const email = `new-admin-${uid()}@flicker.test`;
+    const created = await call('/api/users', { cookie, json: { email, name: 'New Admin', role: 'ADMIN', password: 'temporary-password-1' } });
     assert.equal(created.status, 201);
     assert.equal(created.body.data.passwordHash, undefined, 'password hash never returned');
-    assert.equal((await call('/api/users', { cookie, json: { email, name: 'Dup', role: 'STAFF', password: 'temporary-password-1' } })).status, 409);
-    const weak = await call('/api/users', { cookie, json: { email: `w-${uid()}@flicker.test`, name: 'W', role: 'STAFF', password: 'short' } });
+    assert.equal(created.body.data.mustChangePassword, true);
+    assert.equal((await call('/api/users', { cookie, json: { email, name: 'Dup', role: 'ADMIN', password: 'temporary-password-1' } })).status, 409);
+    const weak = await call('/api/users', { cookie, json: { email: `w-${uid()}@flicker.test`, name: 'W', role: 'ADMIN', password: 'short' } });
     assert.equal(weak.status, 400);
     assert.ok(weak.body.fieldErrors.password);
 
-    // The new user can sign in; promoting them signs them out so new permissions apply.
+    // Temporary password: signed in, but every page and API is blocked until it is changed.
     const s = await login(email, 'temporary-password-1');
     assert.equal(s.status, 200);
+    assert.equal(s.body.data.mustChangePassword, true);
+    assert.equal((await call('/api/products', { cookie: s.cookie })).status, 403);
+    const page = await call('/products', { cookie: s.cookie });
+    assert.equal(page.status, 307);
+    assert.match(page.headers.get('location') ?? '', /\/admin\/change-password$/);
+    assert.equal((await call('/change-password', { cookie: s.cookie })).status, 200);
+    assert.equal((await call('/api/account/password', { cookie: s.cookie, json: { currentPassword: 'temporary-password-1', newPassword: 'temporary-password-1' } })).status, 400, 'must differ');
+    assert.equal((await call('/api/account/password', { cookie: s.cookie, json: { currentPassword: 'temporary-password-1', newPassword: NEW_PW } })).status, 200);
+    assert.equal((await call('/api/products', { cookie: s.cookie })).status, 200, 'unlocked after the change');
+    assert.equal((await call('/change-password', { cookie: s.cookie })).status, 307, 'page no longer needed');
+
+    // Promoting signs them out so new permissions apply.
     const id = created.body.data.id;
-    const promoted = await call(`/api/users/${id}`, { cookie, method: 'PATCH', json: { role: 'OWNER' } });
-    assert.equal(promoted.status, 200);
+    assert.equal((await call(`/api/users/${id}`, { cookie, method: 'PATCH', json: { role: 'SUPER_ADMIN' } })).status, 200);
     assert.equal((await call('/api/products', { cookie: s.cookie })).status, 401);
 
-    // Password reset signs the user out everywhere.
-    const s2 = await login(email, 'temporary-password-1');
-    assert.equal((await call(`/api/users/${id}/password`, { cookie, json: { password: 'brand-new-password-2' } })).status, 200);
+    // Reset sets a new temporary password and signs out everywhere.
+    const s2 = await login(email, NEW_PW);
+    assert.equal((await call(`/api/users/${id}/password`, { cookie, json: { password: 'reset-temp-password-3' } })).status, 200);
     assert.equal((await call('/api/products', { cookie: s2.cookie })).status, 401);
-    assert.equal((await login(email, 'temporary-password-1')).status, 401);
-    assert.equal((await login(email, 'brand-new-password-2')).status, 200);
+    assert.equal((await login(email, NEW_PW)).status, 401);
+    const s3 = await login(email, 'reset-temp-password-3');
+    assert.equal(s3.body.data.mustChangePassword, true);
 
-    // Deactivate.
     assert.equal((await call(`/api/users/${id}`, { cookie, method: 'PATCH', json: { isActive: false } })).status, 200);
-    assert.equal((await login(email, 'brand-new-password-2')).status, 401);
+    assert.equal((await login(email, 'reset-temp-password-3')).status, 401);
   });
 
-  test('an Owner cannot demote or deactivate themselves, and the last active Owner is protected', async () => {
-    const { user, cookie } = await loginAs('OWNER');
-    const self1 = await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { isActive: false } });
-    assert.equal(self1.status, 400);
-    const self2 = await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { role: 'STAFF' } });
-    assert.equal(self2.status, 400);
-    assert.equal((await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { name: 'Renamed Owner' } })).status, 200);
-
+  test('nobody can change their own role or deactivate themselves', async () => {
+    const { user, cookie } = await loginAs('SUPER_ADMIN');
+    assert.equal((await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { isActive: false } })).status, 400);
+    assert.equal((await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { role: 'ADMIN' } })).status, 400);
+    assert.equal((await call(`/api/users/${user.id}`, { cookie, method: 'PATCH', json: { name: 'Renamed' } })).status, 200);
   });
 
-  test('the last active Owner can never be demoted or deactivated (service-level guard)', async () => {
-    // Through HTTP this is unreachable (the acting Owner is always a second active Owner), so the
-    // defence-in-depth guard is exercised directly against the database.
+  test('the last active Super Admin can never be demoted or deactivated (service-level guard)', async () => {
     const { updateAdminUser } = await import('../../src/server/admin-users');
-    const last = await createAdmin('OWNER');
-    await prisma.adminUser.updateMany({ where: { role: 'OWNER', id: { not: last.id } }, data: { isActive: false } });
-    await assert.rejects(updateAdminUser('someone-else', last.id, { role: 'STAFF' }), (e: any) => e.status === 409);
-    await assert.rejects(updateAdminUser('someone-else', last.id, { isActive: false }), (e: any) => e.status === 409);
-    assert.equal((await prisma.adminUser.findUniqueOrThrow({ where: { id: last.id } })).role, 'OWNER');
-    const second = await createAdmin('OWNER');
-    const ok = await updateAdminUser(second.id, last.id, { role: 'STAFF' });
-    assert.equal(ok.role, 'STAFF');
+    const last = await createAdmin('SUPER_ADMIN');
+    const others = await prisma.adminUser.findMany({ where: { role: 'SUPER_ADMIN', isActive: true, id: { not: last.id } }, select: { id: true } });
+    await prisma.adminUser.updateMany({ where: { id: { in: others.map((o) => o.id) } }, data: { isActive: false } });
+    const actor = { id: 'someone-else', role: 'SUPER_ADMIN' as const };
+    await assert.rejects(updateAdminUser(actor, last.id, { role: 'ADMIN' }), (e: any) => e.status === 409);
+    await assert.rejects(updateAdminUser(actor, last.id, { isActive: false }), (e: any) => e.status === 409);
+    const second = await createAdmin('SUPER_ADMIN');
+    const ok = await updateAdminUser({ id: second.id, role: 'SUPER_ADMIN' }, last.id, { role: 'ADMIN' });
+    assert.equal(ok.role, 'ADMIN');
+    await prisma.adminUser.updateMany({ where: { id: { in: others.map((o) => o.id) } }, data: { isActive: true } });
+  });
+
+  test('initial Super Admin and Admin provisioning is idempotent and never overwrites passwords', async () => {
+    const { provisionAdmins } = await import('../../src/server/provision');
+    const sa = `sa-${uid()}@flicker.test`;
+    const ad = `ad-${uid()}@flicker.test`;
+    const env = { ADMIN_SUPERADMIN_EMAIL: sa, ADMIN_SUPERADMIN_PASSWORD: 'Initial-Super-Pass-1', ADMIN_ADMIN_EMAIL: ad, ADMIN_ADMIN_PASSWORD: 'Initial-Admin-Pass-2' };
+    const first = await provisionAdmins(env);
+    assert.deepEqual(first.map((r) => r.outcome), ['created', 'created']);
+    assert.ok(first.every((r) => !r.message.includes('Initial-')), 'passwords never appear in messages');
+    const rows = await prisma.adminUser.findMany({ where: { email: { in: [sa, ad] } }, orderBy: { role: 'asc' } });
+    assert.deepEqual(rows.map((r) => [r.role, r.mustChangePassword]).sort(), [['ADMIN', true], ['SUPER_ADMIN', true]]);
+
+    // Both can sign in with the temporary password and must change it.
+    const sLogin = await login(sa, 'Initial-Super-Pass-1');
+    const aLogin = await login(ad, 'Initial-Admin-Pass-2');
+    assert.equal(sLogin.status, 200);
+    assert.equal(aLogin.status, 200);
+    assert.equal((await call('/api/account/password', { cookie: sLogin.cookie, json: { currentPassword: 'Initial-Super-Pass-1', newPassword: 'Owner-Chosen-Pass-9' } })).status, 200);
+
+    // Redeploy with different values: nothing is overwritten.
+    const again = await provisionAdmins({ ...env, ADMIN_SUPERADMIN_PASSWORD: 'Something-Else-123', ADMIN_ADMIN_PASSWORD: 'Something-Else-456' });
+    assert.deepEqual(again.map((r) => r.outcome), ['exists', 'exists']);
+    assert.equal((await login(sa, 'Something-Else-123')).status, 401);
+    assert.equal((await login(sa, 'Owner-Chosen-Pass-9')).status, 200);
+    assert.equal((await login(ad, 'Initial-Admin-Pass-2')).status, 200);
+
+    // Super Admin reaches settings, Admin does not.
+    const s = await login(sa, 'Owner-Chosen-Pass-9');
+    assert.equal((await call('/settings', { cookie: s.cookie })).status, 200);
+    assert.equal((await call('/api/account/password', { cookie: aLogin.cookie, json: { currentPassword: 'Initial-Admin-Pass-2', newPassword: 'Admin-Chosen-Pass-8' } })).status, 200);
+    assert.equal((await call('/settings', { cookie: aLogin.cookie })).status, 307);
+
+    // Logout ends the session.
+    assert.equal((await call('/api/auth/logout', { cookie: s.cookie, method: 'POST' })).status, 200);
+    assert.equal((await call('/api/products', { cookie: s.cookie })).status, 401);
+
+    // Weak or missing values are reported, not created.
+    const bad = await provisionAdmins({ ADMIN_SUPERADMIN_EMAIL: `x-${uid()}@flicker.test`, ADMIN_SUPERADMIN_PASSWORD: 'short' });
+    assert.deepEqual(bad.map((r) => r.outcome), ['invalid', 'skipped']);
   });
 
   test('state-changing requests from another origin (CSRF) are rejected', async () => {
-    const { cookie } = await loginAs('OWNER');
-    const evil = await call('/api/categories', { cookie, json: { name: `Evil ${uid()}` }, origin: 'https://evil.example' });
-    assert.equal(evil.status, 403);
-    const none = await call('/api/categories', { cookie, json: { name: `None ${uid()}` }, origin: null });
-    assert.equal(none.status, 403);
+    const { cookie } = await loginAs('SUPER_ADMIN');
+    assert.equal((await call('/api/categories', { cookie, json: { name: `Evil ${uid()}` }, origin: 'https://evil.example' })).status, 403);
+    assert.equal((await call('/api/categories', { cookie, json: { name: `None ${uid()}` }, origin: null })).status, 403);
   });
 });

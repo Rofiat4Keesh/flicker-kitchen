@@ -8,4 +8,4 @@ export const POST = withAdmin(null, async ({ req, admin }) => {
   const { currentPassword, newPassword } = changeOwnPasswordInput.parse(await readJson(req));
   await changeOwnPassword(admin.id, admin.sessionId, currentPassword, newPassword);
   return NextResponse.json({ data: { updated: true } });
-});
+}, { allowPendingPasswordChange: true });

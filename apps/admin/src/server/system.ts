@@ -27,7 +27,6 @@ export async function getSystemStatus() {
     uploadError,
     maxUploadMb: Math.round((getMaxUploadBytes() / 1024 / 1024) * 10) / 10,
     sessionTtlHours: config.sessionTtlHours,
-    cookieSecure: config.cookieSecure,
     lowStockThreshold: config.lowStockThreshold,
     paymentsEnabled: false,
     nodeEnv: process.env.NODE_ENV ?? 'development',

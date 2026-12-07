@@ -94,11 +94,17 @@ export const categoryInput = z.object({
 export const stockAdjustInput = z.object({
   mode: z.enum(['increment', 'decrement', 'set']),
   quantity: z.coerce.number().int('Whole numbers only.').min(0).max(1_000_000),
+  note: z.string().trim().max(300).optional(),
 });
 
 export const orderStatusInput = z.object({
   status: z.enum(['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']),
+  carrier: z.string().trim().max(80).optional(),
+  trackingNumber: z.string().trim().max(80).optional(),
+  note: z.string().trim().max(1000).optional(),
 });
+
+export const orderNoteInput = z.object({ message: z.string().trim().min(1, 'Required').max(1000) });
 
 export const orderListQuery = z.object({
   q: optionalText(200),
@@ -114,16 +120,18 @@ export const loginInput = z.object({
   password: z.string().min(1, 'Required').max(PASSWORD_MAX_LENGTH),
 });
 
+export const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PRODUCT_MANAGER', 'ORDER_MANAGER', 'FINANCE_MANAGER', 'SUPPORT_STAFF'] as const;
+
 export const adminUserCreateInput = z.object({
   email: emailSchema,
   name: z.string().trim().min(1, 'Required').max(120),
-  role: z.enum(['OWNER', 'STAFF']),
+  role: z.enum(ADMIN_ROLES),
   password: passwordSchema,
 });
 
 export const adminUserUpdateInput = z.object({
   name: z.string().trim().min(1, 'Required').max(120).optional(),
-  role: z.enum(['OWNER', 'STAFF']).optional(),
+  role: z.enum(ADMIN_ROLES).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -136,3 +144,57 @@ export const changeOwnPasswordInput = z.object({
 
 export const imageReorderInput = z.object({ imageIds: z.array(id).min(1).max(100) });
 export const imageUpdateInput = z.object({ alt: optionalText(300) });
+
+// --- Policies and cookie settings ---------------------------------------------------------------
+
+const optionalDate = z.preprocess(
+  emptyToNull,
+  z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date picker (YYYY-MM-DD).'), z.null()]).optional(),
+);
+
+export const policyCreateInput = z.object({
+  title: z.string().trim().min(3, 'Use at least 3 characters.').max(120),
+  slug: slugSchema.refine((s) => s.length <= 60, 'Use at most 60 characters.'),
+});
+
+export const policyDraftInput = z.object({
+  title: z.string().trim().min(3, 'Use at least 3 characters.').max(120),
+  body: z.string().trim().min(20, 'The policy text is too short.').max(100_000),
+  changeNote: optionalText(500),
+  effectiveDate: optionalDate,
+});
+
+export const newDraftInput = z.object({ fromRevisionId: z.string().min(1).max(64).optional() });
+
+const cookieText = z.string().trim().min(10, 'Use at least 10 characters.').max(1000);
+export const cookieSettingsInput = z.object({
+  bannerText: cookieText,
+  necessaryText: cookieText,
+  functionalText: cookieText,
+  analyticsText: cookieText,
+  marketingText: cookieText,
+  consentDurationDays: z.coerce.number().int('Whole days only.').min(30, 'At least 30 days.').max(395, 'At most 395 days (13 months).'),
+  materialChange: z.boolean().default(false),
+  changeNote: optionalText(500),
+});
+
+// --- Currency -----------------------------------------------------------------------------------
+
+export const exchangeRateInput = z.object({
+  rate: z
+    .union([z.string(), z.number()])
+    .transform((v) => String(v).trim().replace(/,/g, ''))
+    .pipe(z.string().regex(/^\d{1,7}(\.\d{1,6})?$/, 'Enter the number of naira for 1 US dollar, e.g. 1530.25.'))
+    .refine((v) => Number(v) > 0, 'The rate must be greater than zero.'),
+  source: z.string().trim().min(3, 'Say where the rate comes from (e.g. the bank or official source).').max(200),
+  observedAt: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date picker (YYYY-MM-DD).')
+    .refine((d) => new Date(`${d}T00:00:00Z`).getTime() <= Date.now(), 'The date cannot be in the future.'),
+  note: optionalText(500),
+});
+
+export const currencySettingInput = z.object({ usdDisplayEnabled: z.boolean() });
+
+export const reviewModerationInput = z.object({ status: z.enum(['APPROVED', 'REJECTED']), note: optionalText(500) });

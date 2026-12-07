@@ -37,8 +37,8 @@ test('slugify', () => {
 });
 
 test('admin passwords need at least 12 characters', () => {
-  assert.equal(adminUserCreateInput.safeParse({ email: 'a@b.co', name: 'A', role: 'STAFF', password: 'short' }).success, false);
-  assert.equal(adminUserCreateInput.safeParse({ email: 'a@b.co', name: 'A', role: 'STAFF', password: 'long-enough-pass' }).success, true);
+  assert.equal(adminUserCreateInput.safeParse({ email: 'a@b.co', name: 'A', role: 'ADMIN', password: 'short' }).success, false);
+  assert.equal(adminUserCreateInput.safeParse({ email: 'a@b.co', name: 'A', role: 'ADMIN', password: 'long-enough-pass' }).success, true);
   assert.equal(adminUserCreateInput.safeParse({ email: 'a@b.co', name: 'A', role: 'ROOT', password: 'long-enough-pass' }).success, false);
 });
 

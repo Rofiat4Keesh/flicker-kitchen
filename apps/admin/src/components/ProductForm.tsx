@@ -22,6 +22,7 @@ export default function ProductForm({ productId, initial, categories }: { produc
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
   const [fe, setFe] = useState<Record<string, string[]>>({});
   const set = <K extends keyof ProductFormValues>(k: K, value: ProductFormValues[K]) => setV((prev) => ({ ...prev, [k]: value }));
   const text = (k: keyof ProductFormValues) => ({ value: v[k] as string, onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => set(k, e.target.value as never), error: fe[k] });
@@ -41,7 +42,20 @@ export default function ProductForm({ productId, initial, categories }: { produc
     }
     setFe({});
     if (!productId) {
-      router.push(`/products/${res.data.id}?created=1`);
+      const newId = res.data.id;
+      if (files.length > 0) {
+        setBusy(true);
+        setSuccess('Product created. Uploading images…');
+        const form = new FormData();
+        for (const f of files) form.append('files', f);
+        const up = await api(`/products/${newId}/images`, { method: 'POST', form });
+        setBusy(false);
+        if (!up.ok) {
+          router.push(`/products/${newId}?created=1&imageError=${encodeURIComponent(up.error)}`);
+          return;
+        }
+      }
+      router.push(`/products/${newId}?created=1`);
     } else {
       setSuccess('Product saved.');
       router.refresh();
@@ -51,7 +65,7 @@ export default function ProductForm({ productId, initial, categories }: { produc
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-6">
       <section className="fk-card space-y-4" aria-labelledby="pf-basics">
-        <h2 id="pf-basics" className="text-lg font-semibold text-flicker-green">Product details</h2>
+        <h2 id="pf-basics" className="text-lg font-semibold text-flicker-indigo">Product details</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Name" required maxLength={200} {...text('name')} />
           <TextField label="URL slug" maxLength={200} hint="Leave blank to generate from the name." {...text('slug')} />
@@ -70,7 +84,7 @@ export default function ProductForm({ productId, initial, categories }: { produc
       </section>
 
       <section className="fk-card space-y-4" aria-labelledby="pf-pricing">
-        <h2 id="pf-pricing" className="text-lg font-semibold text-flicker-green">Pricing &amp; stock</h2>
+        <h2 id="pf-pricing" className="text-lg font-semibold text-flicker-indigo">Pricing &amp; stock</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <TextField label="Price" required inputMode="decimal" placeholder="e.g. 42500" {...text('priceAmount')} />
           <SelectField label="Currency" {...text('priceCurrency')}>
@@ -85,7 +99,7 @@ export default function ProductForm({ productId, initial, categories }: { produc
       </section>
 
       <section className="fk-card space-y-4" aria-labelledby="pf-visibility">
-        <h2 id="pf-visibility" className="text-lg font-semibold text-flicker-green">Visibility</h2>
+        <h2 id="pf-visibility" className="text-lg font-semibold text-flicker-indigo">Visibility</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <SelectField label="Status" hint="Only Active products appear in the shop." {...text('status')}>
             <option value="DRAFT">Draft</option>
@@ -100,13 +114,23 @@ export default function ProductForm({ productId, initial, categories }: { produc
       </section>
 
       <section className="fk-card space-y-4" aria-labelledby="pf-supplier">
-        <h2 id="pf-supplier" className="text-lg font-semibold text-flicker-green">Supplier (internal)</h2>
+        <h2 id="pf-supplier" className="text-lg font-semibold text-flicker-indigo">Supplier (internal)</h2>
         <p className="text-sm text-stone-600">Admin-only. Never shown to customers. Supplier ordering is not automated.</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Supplier name" maxLength={200} {...text('supplierName')} />
           <TextField label="Supplier SKU" maxLength={100} {...text('supplierSku')} />
         </div>
       </section>
+
+      {!productId && (
+        <section className="fk-card space-y-3" aria-labelledby="pf-images">
+          <h2 id="pf-images" className="text-lg font-semibold text-flicker-indigo">Images</h2>
+          <p className="text-sm text-stone-600">Optional. JPEG, PNG or WebP. The first image is the main image in the shop. You can add, replace, reorder and delete images after creating the product.</p>
+          <label htmlFor="pf-files" className="block text-sm font-medium text-stone-800">Choose images</label>
+          <input id="pf-files" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setFiles(Array.from(e.target.files ?? []))} className="block w-full text-sm file:mr-3 file:rounded-full file:border-0 file:bg-flicker-grey file:px-4 file:py-2 file:font-semibold file:text-flicker-indigo" />
+          {files.length > 0 && <p className="text-sm text-stone-600">{files.length} image{files.length === 1 ? '' : 's'} selected: {files.map((f) => f.name).join(', ')}</p>}
+        </section>
+      )}
 
       <FormMessage error={error} success={success} />
       <div className="flex gap-3">

@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Phase 1, Step 2 (Admin Portal v1), stacked on Step 1 (monorepo foundation)._
+_Last updated: Step 7 (dashboard analytics), on top of Steps 1–6._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -29,9 +29,12 @@ databases). Nothing has been deployed.
 | Server-side sessions, hashed token, httpOnly/Secure/SameSite=Lax cookie on `/admin`, expiry, logout | Completed and verified | Integration tests check cookie attributes, the SHA-256 token hash in the DB, expiry and logout |
 | Login rate limiting | Completed and verified | 5 failures per IP and account, 20 per IP, 25 per email, over 15 min; returns 429 + Retry-After. In-memory, one process |
 | CSRF protection (same-origin check on every state-changing request) | Completed and verified | Integration tests: foreign or missing Origin → 403 |
-| Owner bootstrap CLI (`npm run admin:bootstrap`, env vars only) | Completed and verified | Manual run: rejects missing or short credentials, creates the Owner once, does nothing on re-run |
-| Role permissions OWNER / STAFF enforced server-side (API + pages) | Completed and verified | Unit test of the permission matrix. Integration: Staff gets 403 on the admin-user APIs and is redirected to `/forbidden` on the users/settings pages |
-| Admin user management (Owner only): create, edit, role, deactivate, reset password; self-protection; last-Owner guard | Completed and verified | Integration tests (sessions revoked on role change, reset and deactivation) |
+| **Admin sign-in fix (preview host):** the session cookie was always `Secure` in production, so browsers dropped it on the plain `http://` Coolify preview and sign-in looped back to the login page. The cookie now follows the visitor's protocol (`X-Forwarded-Proto`), and the login form reports clearly if the browser still refuses the cookie | Completed and verified | Integration test (http → no Secure flag and the session works; https → Secure). Browser test over `http://localhost:3000/admin` with a production build |
+| Database tables created automatically at admin start (`scripts/migrate-on-start.mjs` → `prisma migrate deploy`, non-destructive; `AUTO_MIGRATE=false` to disable) | Completed and verified | `npm start` on an empty database applied all 3 migrations |
+| Initial **Super Admin** and **Admin** provisioning from environment variables at start-up (`src/instrumentation.ts`, `src/server/provision.ts`; also `npm run admin:bootstrap`). Idempotent; never overwrites an existing account; passwords never logged; temporary password must be changed at first sign-in | Completed and verified | Integration test (create, re-run with other values → unchanged, weak values rejected). Start-up log shows both created; log contains no password |
+| Forced password change at first sign-in and after an admin reset (`/admin/change-password`; every other page and API is blocked until done; the new password must differ) | Completed and verified | Integration tests and a browser walkthrough for both accounts |
+| Six roles enforced server-side (API + pages): Super Admin, Admin, Product Manager, Order Manager, Finance Manager, Support Staff. Existing Owner/Staff accounts were renamed in place to Super Admin/Admin by migration `20261208000000_admin_roles` (no data rewritten) | Completed and verified | Unit tests of the matrix; integration tests per role (403 / `/forbidden`); upgrade test on a database with old Owner/Staff rows |
+| Admin user management: Super Admin manages everyone; Admin manages only Product/Order/Finance/Support staff; self-protection; last-Super-Admin guard | Completed and verified | Integration tests (Admin gets 403 on Super Admin/Admin accounts; sessions revoked on role change, reset and deactivation) |
 | Own password change (`/account`) | Implemented but not verified | Built and type-checked. No automated test yet; not exercised in the browser |
 | Dashboard (orders by status, product counts, low stock, recent orders, customers) | Completed and verified | Integration test checks real counts and recent orders; browser check |
 | Products CRUD (all fields, status, flags, category, admin-only supplier fields) | Completed and verified | Integration lifecycle test (draft → active → visible in shop → archived → deleted); browser check |
@@ -43,20 +46,98 @@ databases). Nothing has been deployed.
 | Orders list with filters (status, payment, date, search), detail, fulfilment status updates | Completed and verified | Integration tests: PAID → PROCESSING → SHIPPED → DELIVERED, no skipping or going back, cancel only unpaid PENDING orders |
 | No payment actions (cannot set PAID or REFUNDED) | Completed and verified | Integration test |
 | Customers read-only list and detail | Completed and verified | Integration test (PATCH → 405) |
-| Settings (Owner only, read-only system status, no secrets) | Completed and verified | Page returns 200 for Owner, `/forbidden` for Staff |
+| Settings (Super Admin only, read-only system status, no secrets) | Completed and verified | 200 for Super Admin, `/forbidden` for Admin |
 | One address: shop at `localhost:3000`, Admin Portal at `localhost:3000/admin` (Storefront forwards `/admin` to the separate admin app); one command `npm run dev` / `npm start` | Completed and verified | All 31 integration tests run through `<storefront>/admin`; browser check in dev mode; start/stop checked |
 | Windows local preview (`start-preview.bat`, `docs/LOCAL_PREVIEW.md`) | Implemented but not verified | Could not be run in the Linux development environment |
 | Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
 | Storefront buttons: Add to cart (cards and product page, with quantity), cart badge, View cart, product pages `/products/[slug]`, wishlist, search, category / new-arrival filters, mobile menu, footer links | Completed and verified | Integration tests (`storefront.test.ts`) and Playwright click-through on production builds, no page errors |
 | Cart: stored in the browser (product ids and quantities only), **priced on the server** (`POST /api/cart/quote`); browser prices ignored; draft, archived and unknown products dropped; stock checked without revealing quantities | Completed and verified | Integration tests (price tampering, removal, stock change in admin reflected immediately, invalid input → 400) |
 | Out-of-stock products cannot be added | Completed and verified | Integration test and browser check |
-| Checkout and payment | Not implemented (requires management approval: Paystack) | Cart shows a disabled "Checkout coming soon" button and a contact link |
-| Customer sign-in and accounts (`/account`) | Not implemented | Page says it is coming soon |
-| Shipping, returns and FAQ pages | Partially implemented | Pages exist with contact details; the policy text needs management approval (no business rules invented) |
+| Checkout and payment | Superseded by Step 3 (checkout works without online payment; Paystack still requires approval) | See Step 3 |
+| Customer sign-in and accounts (`/account`) | Superseded by Step 3 | See Step 3 |
+| Shipping, returns and FAQ pages | Superseded by Step 4 | `/shipping`, `/returns`, `/faq` now redirect to the managed policy pages |
 | Demo products (`npm run db:seed:demo`; SKU `DEMO-…`, supplier `DEMO FIXTURE`; refuses `NODE_ENV=production`) | Completed and verified | Ran twice on a fresh database (idempotent). The Windows preview runs it only when there are no products |
-| Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |
+| Brand identity applied to both apps: Deep Indigo #0F2D3A, Vibrant Orange #FF7A00, Warm Cream #FFF6ED, Soft Grey #E6E8EB, Sage #9CB39E; Manrope headings and Inter body (self-hosted woff2, SIL OFL, no font CDN); flame logo mark as inline SVG; slogan “Smarter Kitchen & Home Essentials for Everyday Living.” | Completed and verified (visual) | Both builds pass; screenshots of the home page, product page, admin login and dashboard; fonts confirmed loaded in the browser. Accessibility choice: orange buttons use Deep Indigo text (5.5:1 contrast) instead of white (2.9:1, fails WCAG AA); orange text on light backgrounds uses a darker shade #B35500 |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
 | Accessibility | Partially implemented | Labelled controls, field errors linked to inputs, live regions, skip link, `aria-current`, focus rings. No automated audit (axe or Lighthouse) or screen-reader test yet |
+
+## Step 3: checkout, orders and customer accounts
+
+No online payment is taken. Orders are created as **Pending / Unpaid**, the delivery fee is shown as
+"to be confirmed" (no delivery prices were invented), and staff confirm fee and payment with the customer.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208010000_checkout_accounts` (customer password/sessions/resets/addresses, wishlist, `StockMovement`, `OrderEvent`, new order contact/tracking columns). Nothing dropped or rewritten | Completed and verified | Applied by `migrate deploy` on fresh databases and on the demo database at start-up |
+| Guest and signed-in checkout (`POST /api/checkout`): prices read from the database, one transaction, stock deducted with a conditional update (never negative), duplicate submissions return the same order (idempotency key), CSRF check | Completed and verified | Integration tests (price tampering, not enough stock, inactive product, idempotency, CSRF, validation); browser walkthrough |
+| Nigeria-only delivery address with state list; recipient name defaults to the contact name | Completed and verified | Browser walkthrough (defect 5 below) |
+| Order confirmation page (guest link carries a secret token; only its hash is stored) and order tracking by order number + email (`/track`) | Completed and verified | Integration tests and browser walkthrough |
+| Customer accounts: register (upgrades an earlier guest record), sign in/out, profile, password change, address book, order history, wishlist synced to the account; separate `fk_customer_session` cookie (hashed token, 30 days), rate-limited sign-in | Completed and verified | Integration test (full account journey) and mobile browser walkthrough |
+| Password reset: no email service is configured, so support staff create a one-time link in the Admin Portal (`customers:support`); the link expires and cannot be reused | Completed and verified | Integration test. Email delivery needs an approved provider |
+| Admin order detail: contact details, delivery address, activity history, internal notes, stock movements, carrier and tracking number when shipped | Completed and verified | Integration tests; browser check |
+| Cancelling an order returns stock exactly once; every stock change (orders and staff adjustments, with reason and staff member) is recorded and shown per product | Completed and verified | Integration tests; browser walkthrough (stock 11 → 12 after cancel) |
+| Customer password hashes never leave the server (admin APIs return a `registered` flag instead) | Completed and verified | Integration test |
+| Terms / shipping / returns / privacy links at checkout | Completed and verified | Pages exist (Step 4); they show a “being prepared” notice until a version is published |
+
+## Step 4: policies, cookie consent and audit log
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208020000_policies_consent` (`Policy`, `PolicyRevision`, `CookieSettingsRevision`, `CookieConsent`, `AdminAuditLog`) | Completed and verified | Applied by `migrate deploy` on fresh databases and at start-up on the demo database |
+| Nine policy drafts created at admin start-up if missing (Terms, Privacy, Cookie, Billing and Payment, Shipping and Delivery, Returns and Refunds, Order Cancellation, Complaints and Disputes, FAQ). Original text; unconfirmed business decisions marked `[TO CONFIRM]` | Implemented, **requires management approval and legal review** | Start-up log “Created 9 draft policies”; integration test. Decisions listed in `docs/POLICY_REVIEW.md` |
+| Policy workflow in `/admin/policies`: create, edit and save drafts, preview, revision history, approve, publish, unpublish, effective dates, view previous versions; one open draft at a time; approved versions locked; approval refused while `[TO CONFIRM]` remains | Completed and verified | Integration test (full lifecycle, locking, conflicts) and browser walkthrough |
+| Storefront `/policies` and `/policies/[slug]`: only the published version is shown, with effective date and version; table of contents; unpublished → “being prepared” notice; unknown → 404 | Completed and verified | Integration tests; browser check |
+| Policy text cannot inject HTML or unsafe links (rendered as React elements; only `/`, `https://`, `mailto:`, `tel:` links) | Completed and verified | Unit tests and integration test with `<script>`, `<img onerror>` and `javascript:` links |
+| Footer: Policies column, FAQs and **Cookie settings**; checkout and registration link to the policies | Completed and verified | Integration test; browser check |
+| Cookie banner (Accept all / Reject non-essential / Manage preferences, Cookie Policy link); four categories; dismissing is not consent; change or withdraw from the footer; confirmation message; desktop and mobile | Completed and verified | Browser walkthrough (desktop and iPhone 13), integration tests |
+| Consent stored in `fk_consent` + a server record per decision (random id, categories, consent version, timestamps, expiry); no IP, device or customer data | Completed and verified | Integration test checks the stored columns |
+| Re-prompt on expiry or when staff mark a settings change as material | Completed and verified | Unit and integration tests |
+| Optional features respect consent: the device wishlist is stored only with functional consent and removed on withdrawal. No analytics or marketing tools are installed | Completed and verified | Browser walkthrough |
+| `/admin/cookies`: category and banner texts, consent duration, material-change flag, settings history, anonymous consent statistics and recent records | Completed and verified | Integration tests; browser check |
+| Audit log (`/admin/audit`, Super Admin and Admin): policies, cookie settings, admin users, products and order status changes. No passwords or tokens recorded | Completed and verified | Integration tests |
+| Permissions: `policies:manage` and `policies:publish` (Super Admin, Admin), new `audit:view` (Super Admin, Admin); other roles get 403 / `/forbidden` | Completed and verified | Integration test per role |
+
+## Step 5: NGN / USD currency
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208030000_currency` (`ExchangeRate`, `StoreSetting`; nullable `usdRateAtOrder`, `exchangeRateSource`, `exchangeRateObservedAt`, `displayCurrency` on `Order`) | Completed and verified | Applied on fresh databases and at start-up on the demo database |
+| `/admin/currency` (Super Admin, Admin, Finance Manager; new `pricing:manage`): record NGN-per-USD rate with **source and date** (no rate built in or fetched), history, switch US dollar display on/off (refused without a rate); audited | Completed and verified | Integration tests (validation, future dates, permissions, CSRF, audit); browser walkthrough |
+| Shop: currency switcher appears only when USD display is on; catalogue, product, cart and wishlist prices shown in the chosen currency, converted amounts marked “≈” with the rate, source and date, and “You will be charged in ₦” | Completed and verified | Browser walkthrough (₦68,500 → ≈ $45.67 at a test rate of 1,500) |
+| Checkout and orders stay in the product currency (normally ₦); checkout adds the approximate converted total | Completed and verified | Integration test and browser walkthrough |
+| Each order snapshots the rate in effect (rate, source, date) and the currency the customer viewed; recording new rates never changes existing orders | Completed and verified | Integration test (order keeps 1,500 after a new 1,800 rate); order page states the rate at the time |
+| Display preference cookie `fk_currency`: session-only, kept 12 months only with functional consent; listed in the Cookie Policy draft | Implemented but not verified | Built; persistence with consent not covered by an automated test |
+| Products priced in USD | Implemented but not verified | Supported by the schema and conversion helper; no USD-priced product exercised in tests |
+
+## Step 6: product reviews and SEO
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208040000_reviews` (`Review`, `ReviewStatus`) | Completed and verified | Applied on fresh databases |
+| Verified-purchase reviews: only a signed-in customer with a **delivered** order containing the product can review it; one review per product; 1–5 stars, optional title, text; rate limited | Completed and verified | Integration test (signed out 401, not purchased 403, pending order 403, delivered 201, duplicate 409, validation 400) |
+| Reviews published only after staff approval; shown with first name and last initial, never the email | Completed and verified | Integration test |
+| `/admin/reviews` moderation (Super Admin, Admin, Product Manager, Support Staff; new `reviews:moderate`): waiting / published / rejected, publish or reject, audited | Completed and verified | Integration test (Finance Manager 403) |
+| **Reviews cannot happen in practice yet**: orders cannot reach Delivered because payment confirmation is not enabled (see “Requires management approval”) | Blocked | Test uses a clearly marked fixture to set Delivered |
+| `robots.txt` (blocks admin, API, account, checkout, cart, order, wishlist, track) and database-driven `sitemap.xml` (active products and published policies only) | Completed and verified | Integration test (drafts and unpublished policies never listed) |
+| Canonical URLs per page, product Open Graph data, JSON-LD `Product` (real fields; `aggregateRating` only from approved reviews) and `Organization` (contact details already on the site) | Completed and verified | Integration tests parse the JSON-LD |
+
+## Step 7: dashboard analytics
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Sales for 7 / 30 / 90 days: orders placed, value placed (unpaid included, cancelled excluded), average order, **paid revenue (confirmed payments only)**, top products, new customers, registered accounts, reviews waiting, orders by week. Per currency, never converted | Completed and verified | Integration test compares figures with database counts; browser check |
+| Sales figures hidden from roles without order access (Product Manager) | Completed and verified | Integration test |
+
+## Step 8: product publishing, image management, no placeholders, Pending payment
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Add product with details, price, currency, category, stock, status and **images at creation** (several files); Active publishes it to the shop immediately | Completed and verified | Playwright walkthrough; integration test (draft hidden → Active visible in /shop, category filter and product page → Archived hidden) |
+| Image management: upload several, **replace** (same record, position and alt kept, old file deleted), **make main**, reorder, alt text, delete | Completed and verified | Integration test for replace (auth, invalid file, missing image, file swap, audit entry); Playwright walkthrough |
+| "View in shop" link on Active products in the Admin Portal | Completed and verified | Playwright walkthrough |
+| Removed all placeholder content: starter sample products, Unsplash hero and category photos, stock photos in demo fixtures, Unsplash image host | Completed and verified | Integration test: with no active products, home and shop show "New products are coming soon" and no sample items; home categories come from the database |
+| Orders labelled **Pending payment / Unpaid** in shop, account, tracking and Admin Portal; no payment is simulated | Completed and verified | Playwright: guest order shows "Pending payment"; admin list shows "Pending payment · Unpaid" |
+| MPGS kept disabled (no code, no variables) until credentials are issued | Completed | `docs/DEPLOYMENT.md` |
 
 ## Testing commands and results (this environment)
 
@@ -64,8 +145,12 @@ databases). Nothing has been deployed.
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 21 tests, 21 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 36 tests, 36 passed |
+| `npm run test:unit` | 26 tests, 26 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 66 tests, 66 passed |
+| Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
+| Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
+| Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
+| Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
 | Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
 | Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
 
@@ -78,16 +163,20 @@ databases). Nothing has been deployed.
 3. Storefront buttons did nothing (no cart, no product pages, dead header links). Implemented
    the cart, product pages, wishlist, search and filters, and linked every header and footer item to a real page.
 4. The product page had no wishlist button, and the header badge numbers were clipped. Both fixed.
+5. Checkout failed with "Recipient's full name: Required" when a customer typed their name only in
+   the contact section. The recipient name now defaults to the contact name.
+6. The admin order page listed the delivery address with raw field names in random order. It now
+   uses readable labels in a fixed order.
 
 ## Outstanding / known limitations
-- **Audit log and stock-movement history**: stock changes and admin actions are not recorded
-  with a reason or actor. This needs new tables → **requires management approval**.
+- **Audit log** covers policies, cookie settings, admin users, products and order status (plus stock
+  movements and order events). Categories, images and customer reset links are not audited yet.
+- **Policies are not published**: all nine are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
-- **Stock is not changed by order status changes** (no reservation or restock rules approved yet).
-- **No checkout yet**, so real orders/customers only exist as test fixtures. The cart works up to checkout.
-- **Product photos from external URLs** (the demo products use Unsplash) could not be loaded in the development sandbox; uploaded images were verified instead.
+- **Delivery fees** are not calculated: no approved rates exist, so staff confirm them with the customer.
+- **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
   only fixes are major upgrades (`prisma@7`, `next@16`) → **requires approval**.
@@ -95,8 +184,12 @@ databases). Nothing has been deployed.
 - **Not deployed**; Dockerfiles, Coolify services, the `/admin` proxy rule and the upload volume are waiting on DevOps.
 
 ## Requires management approval
-- Live payments (Paystack) and any action that marks orders paid or refunded.
+- **How payments are confirmed.** Orders stay Pending because no one can mark them paid: either approve Paystack (sandbox first) or approve a manual “payment received” step for staff (for example bank transfer confirmation, with Finance Manager role and audit). Until then orders cannot be processed, shipped or delivered in the Admin Portal, and customers cannot write reviews.
+- Live payments (MPGS or Paystack, once credentials are issued) and any action that marks orders paid or refunded.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
-- New tables for an audit log or stock movements.
+- Which exchange-rate source finance staff should use, and how often to update it.
+- Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
+- An email provider for order and account emails.
+- Delivery rates and carriers to show at checkout.

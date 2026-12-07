@@ -5,20 +5,10 @@ export type Currency = 'NGN' | 'USD';
 export type StoreProduct = {
   id: string; slug?: string; name: string; category: string; price: number; currency: Currency;
   compareAt?: number; image?: string; imageAlt?: string; tag?: string; description: string;
-  /** true for the illustrative starter items, which are not real products and cannot be bought */
-  preview?: boolean;
 };
 
-// Illustrative starter catalogue (development preview only). Shown ONLY when the database has no
-// active products yet or cannot be reached. These items cannot be added to the cart.
-export const starterProducts: StoreProduct[] = [
-  { id: 'p1', name: 'Ribbed Ceramic Dinner Set', category: 'Dining & Serveware', price: 68500, currency: 'NGN', image: 'https://images.unsplash.com/photo-1490312278390-ab64016e0aa9?auto=format&fit=crop&w=900&q=85', tag: 'Bestseller', description: 'A timeless dinnerware set for everyday meals and special gatherings.', preview: true },
-  { id: 'p2', name: 'Minimalist Electric Kettle', category: 'Kitchen Appliances', price: 42500, currency: 'NGN', image: 'https://images.unsplash.com/photo-1594213114663-d94db9b1719a?auto=format&fit=crop&w=900&q=85', tag: 'Popular', description: 'A clean, modern kettle designed for everyday convenience.', preview: true },
-  { id: 'p3', name: 'Wood & Silicone Utensil Set', category: 'Kitchen Gadgets', price: 18900, currency: 'NGN', image: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=900&q=85', description: 'Practical cooking tools with a warm, contemporary finish.', preview: true },
-  { id: 'p4', name: 'Glass Pantry Storage Set', category: 'Storage & Organisation', price: 32000, currency: 'NGN', image: 'https://images.unsplash.com/photo-1603199506016-b9a594b593c0?auto=format&fit=crop&w=900&q=85', tag: 'New', description: 'Bring calm and order to your pantry with reusable storage jars.', preview: true },
-];
-
-export type CatalogueResult = { products: StoreProduct[]; source: 'database' | 'starter' };
+/** 'unavailable' means the catalogue could not be read (database down): show an error, never sample items. */
+export type CatalogueResult = { products: StoreProduct[]; source: 'database' | 'unavailable' };
 
 // Customer-safe fields only — never supplier details or exact stock levels.
 const listSelect = {
@@ -50,13 +40,8 @@ function toStoreProduct(p: ListRow): StoreProduct {
   };
 }
 
-/**
- * Active products from the shared database (managed in the Admin Portal).
- * Falls back to the starter preview only when there are no active products at all (and no filter
- * was applied) or the database is unreachable.
- */
+/** Active products from the shared database (managed in the Admin Portal). Real products only. */
 export async function getStoreProducts(opts: { limit?: number; q?: string; categorySlug?: string; newOnly?: boolean } = {}): Promise<CatalogueResult> {
-  const filtered = Boolean(opts.q || opts.categorySlug || opts.newOnly);
   try {
     const rows = await prisma.product.findMany({
       where: {
@@ -71,14 +56,36 @@ export async function getStoreProducts(opts: { limit?: number; q?: string; categ
       orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
       take: opts.limit,
     });
-    if (rows.length === 0 && !filtered) {
-      const any = await prisma.product.count({ where: { status: 'ACTIVE' } });
-      if (any === 0) return { products: opts.limit ? starterProducts.slice(0, opts.limit) : starterProducts, source: 'starter' };
-    }
     return { source: 'database', products: rows.map((r) => toStoreProduct(r as ListRow)) };
   } catch (err) {
-    console.error('[storefront] catalogue unavailable, showing starter preview', err instanceof Error ? err.message : err);
-    return { products: opts.limit ? starterProducts.slice(0, opts.limit) : starterProducts, source: 'starter' };
+    console.error('[storefront] catalogue unavailable', err instanceof Error ? err.message : err);
+    return { products: [], source: 'unavailable' };
+  }
+}
+
+/**
+ * Active categories that have at least one active product, for the home page. Each uses the image
+ * set on the category in the Admin Portal, otherwise the main image of one of its products.
+ */
+export async function getHomeCategories(limit = 8) {
+  try {
+    const rows = await prisma.category.findMany({
+      where: { isActive: true, products: { some: { status: 'ACTIVE' } } },
+      select: {
+        id: true, name: true, slug: true, description: true, imageUrl: true,
+        products: {
+          where: { status: 'ACTIVE', images: { some: {} } },
+          orderBy: [{ isFeatured: 'desc' }, { createdAt: 'desc' }],
+          take: 1,
+          select: { images: { orderBy: { position: 'asc' }, take: 1, select: { url: true } } },
+        },
+      },
+      orderBy: { name: 'asc' },
+      take: limit,
+    });
+    return rows.map((c) => ({ id: c.id, name: c.name, slug: c.slug, description: c.description, image: c.imageUrl || c.products[0]?.images[0]?.url || null }));
+  } catch {
+    return [];
   }
 }
 
@@ -127,8 +134,4 @@ export function formatPrice(amount: number, currency: Currency = 'NGN') {
   return new Intl.NumberFormat(currency === 'NGN' ? 'en-NG' : 'en-US', {
     style: 'currency', currency, maximumFractionDigits: 0,
   }).format(amount);
-}
-
-export function slugify(input: string) {
-  return input.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }

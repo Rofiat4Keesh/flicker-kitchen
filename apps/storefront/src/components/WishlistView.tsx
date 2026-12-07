@@ -1,7 +1,7 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { formatPrice } from '@/lib/products';
+import { Price } from './CurrencyProvider';
 import AddToCartButton from './AddToCartButton';
 import { useCart } from './CartProvider';
 import { useQuote } from './useQuote';
@@ -14,9 +14,9 @@ export default function WishlistView() {
   if (!quote || quote.lines.length === 0) {
     return (
       <div className="rounded-2xl bg-white p-12 text-center shadow-soft">
-        <p className="text-lg font-semibold text-flicker-green">Your wishlist is empty.</p>
+        <p className="text-lg font-semibold text-flicker-indigo">Your wishlist is empty.</p>
         <p className="mt-2 text-sm text-stone-600">Tap the ♡ on any product to save it here.</p>
-        <Link href="/shop" className="mt-6 inline-flex rounded-full bg-flicker-green px-7 py-3.5 text-sm font-semibold text-white">Browse products</Link>
+        <Link href="/shop" className="mt-6 inline-flex rounded-full bg-flicker-indigo px-7 py-3.5 text-sm font-semibold text-white">Browse products</Link>
       </div>
     );
   }
@@ -28,8 +28,8 @@ export default function WishlistView() {
             {l.image && <Image src={l.image} alt={l.imageAlt} fill sizes="96px" className="object-cover" />}
           </Link>
           <div className="min-w-0 space-y-2">
-            <Link href={`/products/${l.slug}`} className="font-semibold text-stone-900 hover:text-flicker-green">{l.name}</Link>
-            <p className="font-bold text-flicker-green">{formatPrice(l.unitPrice, l.currency)}</p>
+            <Link href={`/products/${l.slug}`} className="font-semibold text-stone-900 hover:text-flicker-indigo">{l.name}</Link>
+            <p className="font-bold text-flicker-indigo"><Price amount={l.unitPrice} currency={l.currency} /></p>
             <AddToCartButton productId={l.productId} productName={l.name} />
             <button type="button" onClick={() => toggleWish(l.productId)} className="text-sm text-stone-500 underline">Remove</button>
           </div>

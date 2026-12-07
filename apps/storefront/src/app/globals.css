@@ -4,5 +4,9 @@
 :root { color-scheme: light; }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: #F8F5EE; color: #202923; }
-::selection { background: #D9E3DA; color: #0E4A3B; }
+body { margin: 0; background: #FFF6ED; color: #1C2730; }
+::selection { background: #E6E8EB; color: #0F2D3A; }
+
+/* Brand typography: Manrope for headings, Inter (set on body via Tailwind's font-sans) for everything else. */
+h1, h2, h3, h4 { font-family: var(--font-manrope), 'Manrope', var(--font-inter), Arial, sans-serif; }
+body { font-family: var(--font-inter), 'Inter', Arial, Helvetica, sans-serif; }

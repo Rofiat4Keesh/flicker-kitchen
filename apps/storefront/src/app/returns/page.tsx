@@ -1,19 +1,6 @@
-import Link from 'next/link';
-import SiteFooter from '@/components/SiteFooter';
-import SiteHeader from '@/components/SiteHeader';
+import { permanentRedirect } from 'next/navigation';
 
-export const metadata = { title: 'Returns & refunds | FLICKER' };
-
+/** Kept so existing links keep working; the content now lives in the managed policy page. */
 export default function Page() {
-  return <>
-    <SiteHeader />
-    <main className="min-h-[60vh] bg-flicker-ivory">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-terracotta">Customer care</p>
-        <h1 className="mb-8 mt-2 text-4xl font-semibold text-flicker-green">Returns &amp; refunds</h1>
-        <div className="max-w-2xl space-y-4 rounded-2xl bg-white p-7 text-sm leading-7 text-stone-700 shadow-soft"><p>Our policy on returns, exchanges and refunds is being finalised and will be published here before online ordering opens.</p><p>In the meantime, please <Link href="/contact" className="font-semibold text-flicker-green underline">contact us</Link> and we’ll be happy to help.</p></div>
-      </div>
-    </main>
-    <SiteFooter />
-  </>;
+  permanentRedirect('/policies/returns');
 }

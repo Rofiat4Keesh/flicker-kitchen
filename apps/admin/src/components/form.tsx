@@ -19,7 +19,7 @@ export function TextField({ label, error, hint, ...rest }: Common & InputHTMLAtt
   const id = useId();
   return (
     <div>
-      <label htmlFor={id} className="fk-label">{label}{rest.required && <span aria-hidden className="text-flicker-terracotta"> *</span>}</label>
+      <label htmlFor={id} className="fk-label">{label}{rest.required && <span aria-hidden className="text-flicker-orange-deep"> *</span>}</label>
       <input id={id} className="fk-input" aria-invalid={error?.length ? true : undefined} aria-describedby={describedBy(id, error, hint)} {...rest} />
       <Described id={id} error={error} hint={hint} />
     </div>
@@ -54,7 +54,7 @@ export function Checkbox({ label, hint, ...rest }: { label: string; hint?: strin
   const id = useId();
   return (
     <div className="flex items-start gap-3">
-      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-flicker-green" {...rest} />
+      <input id={id} type="checkbox" className="mt-0.5 h-4 w-4 rounded border-stone-300 accent-flicker-indigo" {...rest} />
       <label htmlFor={id} className="text-sm">
         <span className="font-medium text-stone-800">{label}</span>
         {hint && <span className="block text-xs text-stone-500">{hint}</span>}
@@ -67,7 +67,7 @@ export function FormMessage({ error, success }: { error?: string | null; success
   return (
     <div aria-live="polite">
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 ring-1 ring-rose-200">{error}</p>}
-      {success && !error && <p className="rounded-xl bg-flicker-sage/70 px-4 py-3 text-sm font-medium text-flicker-green">{success}</p>}
+      {success && !error && <p className="rounded-xl bg-flicker-grey/70 px-4 py-3 text-sm font-medium text-flicker-indigo">{success}</p>}
     </div>
   );
 }

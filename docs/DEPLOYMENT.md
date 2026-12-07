@@ -39,6 +39,15 @@ Storefront from the same path. Both containers must mount **the same persistent 
 same `UPLOAD_DIR`. Files are never overwritten (each upload gets a new random name). Include this
 volume in backups.
 
+## Temporary admin passwords (security)
+- Never put admin passwords in the repository, in chat, or in tickets. Set them only as secret
+  environment variables in Coolify.
+- Any temporary password that has been shared outside Coolify (for example in a chat) must be
+  treated as exposed: set a **new** value in Coolify before the first deploy.
+- At first sign-in the account must choose its own password (enforced). After both accounts have
+  signed in, **delete** `ADMIN_SUPERADMIN_PASSWORD` and `ADMIN_ADMIN_PASSWORD` from Coolify. Start-up
+  never overwrites an existing account and never logs passwords.
+
 ## Prerequisites
 - Node.js **>= 20.9** (Node 22 LTS recommended)
 - PostgreSQL 14+ reachable from the app containers
@@ -53,8 +62,8 @@ volume in backups.
 | `DATABASE_URL` | yes | PostgreSQL connection string (secret) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
-| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. |
-
+| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. Nothing in the code reads them yet. |
+| MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
 | `ADMIN_INTERNAL_URL` | build time, option A | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
 
@@ -66,10 +75,13 @@ volume in backups.
 | `PORT` | — | Fixed at 3001 (`next start -p 3001`), so it works the same on Windows and Linux. Set the Coolify port to 3001 |
 | `UPLOAD_MAX_BYTES` | no | Max image size, default 5242880 (5 MB) |
 | `ADMIN_SESSION_TTL_HOURS` | no | Session lifetime, default 12 |
-| `ADMIN_COOKIE_SECURE` | no | Defaults to secure in production. Only set `false` for a non-HTTPS internal test host |
+| `ADMIN_COOKIE_SECURE` | no | Leave unset. By default the cookie is Secure when the visitor uses HTTPS and not Secure on plain `http://` preview hosts (browsers drop Secure cookies on http, which caused the sign-in loop). `true` forces Secure (http sign-in then fails with a clear message) |
 | `LOW_STOCK_THRESHOLD` | no | Default 5 |
 | `TRUSTED_PROXY_HOPS` | no | Number of reverse proxies in front of the app (default 1); used to read the real client IP for login rate limiting |
-| `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` / `ADMIN_BOOTSTRAP_NAME` | one-off | Only for `npm run admin:bootstrap`; remove afterwards |
+| `ADMIN_SUPERADMIN_EMAIL` / `ADMIN_SUPERADMIN_PASSWORD` / `ADMIN_SUPERADMIN_NAME` | first deploy | Creates the initial **Super Admin** at start-up if that email does not exist yet. Never overwrites an existing account. The password is temporary: it must be changed at first sign-in. Remove the password variable afterwards |
+| `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | first deploy | Same, for the initial **Admin** |
+| `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
+| `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
 
@@ -85,15 +97,16 @@ npm run build:admin                      # Admin service
 npm run start:admin                      # next start on port 3001
 ```
 
-### First Owner account (once, after the first migration)
-```bash
-ADMIN_BOOTSTRAP_EMAIL=... ADMIN_BOOTSTRAP_PASSWORD=... npm run admin:bootstrap
-```
-The script does nothing if an active Owner already exists and never prints the password.
-Further admin users are created by the Owner at `/admin/users`.
+### Database tables and the first admin accounts (automatic)
+`npm run start:admin` (and `npm start`) first runs `scripts/migrate-on-start.mjs`, which applies
+pending migrations with `prisma migrate deploy`. It only adds what is missing and never resets data.
+Then, as the Admin Portal starts, it creates the Super Admin and Admin from the
+`ADMIN_SUPERADMIN_*` / `ADMIN_ADMIN_*` variables if those emails do not exist yet. Existing accounts
+are never changed, so redeploying is safe. Results are logged as `[migrate]` and `[provision]`
+lines (passwords are never logged).
 
-Run `npm run db:deploy` **once per release** (e.g. as a pre-deploy/release command), not on every
-container start of every service.
+To do the same by hand: `npm run db:deploy`, then `npm run admin:bootstrap` with the same variables.
+Further admin users are created at `/admin/users`.
 
 ## Database migrations
 - Migrations live in `packages/db/prisma/migrations` and are applied with `prisma migrate deploy`.

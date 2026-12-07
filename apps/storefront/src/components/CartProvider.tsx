@@ -1,10 +1,12 @@
 'use client';
+import { CONSENT_CHANGED, hasConsent } from '@/lib/consent-client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
- * Cart and wishlist kept in the browser (localStorage) until customer accounts and checkout exist.
- * Only product ids and quantities are stored here; prices always come from the server
- * (/api/cart/quote), so nothing the browser stores can change what a customer pays.
+ * Cart and wishlist kept in the browser (localStorage). Only product ids and quantities are stored;
+ * prices always come from the server (/api/cart/quote and checkout), so nothing the browser stores
+ * can change what a customer pays. For signed-in customers the wishlist is also saved to their
+ * account: on load the local and saved lists are merged, and every change is saved.
  */
 export type CartItem = { productId: string; quantity: number };
 
@@ -47,6 +49,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [items, setItems] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
+  const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
     setItems(cleanItems(read(CART_KEY, [])));
@@ -64,9 +67,49 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready) window.localStorage.setItem(CART_KEY, JSON.stringify(items));
   }, [items, ready]);
+  // The wishlist is a functional (optional) feature: it is only stored on this device if the visitor
+  // allowed functional cookies. Without consent it lasts for this page visit only, and is removed
+  // from the device if consent is withdrawn.
+  const [functionalOk, setFunctionalOk] = useState(false);
   useEffect(() => {
-    if (ready) window.localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
-  }, [wishlist, ready]);
+    const sync = () => setFunctionalOk(hasConsent('functional'));
+    sync();
+    window.addEventListener(CONSENT_CHANGED, sync);
+    return () => window.removeEventListener(CONSENT_CHANGED, sync);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    if (functionalOk) window.localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
+    else window.localStorage.removeItem(WISH_KEY);
+  }, [wishlist, ready, functionalOk]);
+
+  // Signed-in customers: merge the saved wishlist with this device's list once, then keep it saved.
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await (await fetch('/api/account/me', { credentials: 'same-origin' })).json();
+        if (!me?.data || cancelled) return;
+        const saved = await (await fetch('/api/account/wishlist', { credentials: 'same-origin' })).json();
+        if (cancelled) return;
+        setWishlist((local) => [...new Set([...(saved?.data ?? []), ...local])].slice(0, 200));
+        setSignedIn(true);
+      } catch {
+        /* offline or shop unavailable: keep the local list */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready]);
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = window.setTimeout(() => {
+      fetch('/api/account/wishlist', { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productIds: wishlist }) }).catch(() => {});
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [wishlist, signedIn]);
 
   const add = useCallback((productId: string, quantity = 1) => {
     setItems((prev) => {

@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { prisma, type AdminRole } from '@flicker/db';
 import { config } from '../config';
 
-export type SessionAdmin = { id: string; email: string; name: string; role: AdminRole; sessionId: string };
+export type SessionAdmin = { id: string; email: string; name: string; role: AdminRole; mustChangePassword: boolean; sessionId: string };
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -34,7 +34,7 @@ export async function getSessionAdmin(token: string | undefined | null): Promise
   if (!token || token.length > 200) return null;
   const session = await prisma.adminSession.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { adminUser: { select: { id: true, email: true, name: true, role: true, isActive: true } } },
+    include: { adminUser: { select: { id: true, email: true, name: true, role: true, isActive: true, mustChangePassword: true } } },
   });
   if (!session) return null;
   if (session.expiresAt <= new Date()) {
@@ -42,8 +42,8 @@ export async function getSessionAdmin(token: string | undefined | null): Promise
     return null;
   }
   if (!session.adminUser.isActive) return null;
-  const { id, email, name, role } = session.adminUser;
-  return { id, email, name, role, sessionId: session.id };
+  const { id, email, name, role, mustChangePassword } = session.adminUser;
+  return { id, email, name, role, mustChangePassword, sessionId: session.id };
 }
 
 export async function revokeSession(token: string | undefined | null): Promise<void> {
@@ -51,10 +51,10 @@ export async function revokeSession(token: string | undefined | null): Promise<v
   await prisma.adminSession.deleteMany({ where: { tokenHash: hashToken(token) } });
 }
 
-export function sessionCookieOptions(expiresAt: Date) {
+export function sessionCookieOptions(expiresAt: Date, secure: boolean) {
   return {
     httpOnly: true,
-    secure: config.cookieSecure,
+    secure,
     sameSite: 'lax' as const,
     path: '/admin',
     expires: expiresAt,

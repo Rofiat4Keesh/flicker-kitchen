@@ -46,11 +46,13 @@ docs/
    npm run db:seed:demo
    ```
    Delete or archive them any time from the Admin Portal.
-5. Create the first Owner account (credentials come from environment variables, never from code):
+5. Create the first Super Admin (and optionally Admin) account. Credentials come from environment
+   variables, never from code; the password is temporary and must be changed at first sign-in:
    ```bash
-   ADMIN_BOOTSTRAP_EMAIL=you@example.com ADMIN_BOOTSTRAP_PASSWORD='a long passphrase' \
+   ADMIN_SUPERADMIN_EMAIL=you@example.com ADMIN_SUPERADMIN_PASSWORD='a long passphrase' \
    DATABASE_URL=postgresql://... npm run admin:bootstrap
    ```
+   In production the Admin Portal does this (and applies migrations) automatically at start-up.
 6. Start everything with **one command**:
    ```bash
    npm run dev
@@ -75,16 +77,18 @@ docs/
 | `npm run dev:admin` | Admin Portal dev server only (internal port 3001) |
 | `npm run build` | Generate Prisma client and build both apps |
 | `npm run typecheck` | TypeScript checks for every workspace |
-| `npm run admin:bootstrap` | Create the first Owner from `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` |
+| `npm run admin:bootstrap` | Create the initial Super Admin / Admin from `ADMIN_SUPERADMIN_*` / `ADMIN_ADMIN_*` (never overwrites) |
 | `npm run test:unit` | Unit tests (Node's built-in test runner; Node 22+) |
 | `npm run test:integration` | Builds and starts both apps against `TEST_DATABASE_URL` (a fresh, disposable database whose name contains `test`) and runs the HTTP tests |
 
 ## Admin Portal at a glance
 - Email + password sign-in (scrypt hashing, server-side sessions in `AdminSession`, httpOnly
-  `Secure` `SameSite=Lax` cookie scoped to `/admin`, 12 h expiry, login rate limiting).
+  `SameSite=Lax` cookie (Secure on HTTPS) scoped to `/admin`, 12 h expiry, login rate limiting).
 - Roles enforced on the server for every API route and page:
-  **Owner** — everything, including admin users and settings; **Staff** — dashboard, products,
-  categories, inventory, orders and customers (read-only), but not admin users or settings.
+  **Super Admin** (everything), **Admin** (everything except system settings; can manage only
+  junior staff accounts), **Product Manager**, **Order Manager**, **Finance Manager** and
+  **Support Staff** (each limited to their own area). New accounts and password resets use a
+  temporary password that must be changed at first sign-in.
 - Dashboard, products (all fields, images), categories, inventory, orders (fulfilment statuses
   only — no payment actions), customers (read-only), admin users, settings (read-only status).
 
