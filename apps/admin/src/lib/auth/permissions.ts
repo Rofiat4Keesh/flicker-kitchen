@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   'audit:view',
   'pricing:manage',
   'reviews:moderate',
+  'shipping:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -32,8 +33,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   // Everything except system settings. Admin-user management is limited to junior roles (see admin-users service).
   ADMIN: PERMISSIONS.filter((p) => p !== 'settings:view'),
   PRODUCT_MANAGER: ['dashboard:view', 'products:manage', 'categories:manage', 'inventory:manage', 'reviews:moderate'],
-  ORDER_MANAGER: ['dashboard:view', 'orders:view', 'orders:update', 'customers:view', 'inventory:manage'],
-  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view', 'pricing:manage'],
+  ORDER_MANAGER: ['dashboard:view', 'orders:view', 'orders:update', 'customers:view', 'inventory:manage', 'shipping:manage'],
+  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view', 'pricing:manage', 'shipping:manage'],
   SUPPORT_STAFF: ['dashboard:view', 'orders:view', 'customers:view', 'customers:support', 'reviews:moderate'],
 };
 

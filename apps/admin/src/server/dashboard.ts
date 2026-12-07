@@ -51,7 +51,7 @@ export async function getAnalytics(days: number) {
       FROM "Order" WHERE "createdAt" >= ${since} AND status <> 'CANCELLED'
       GROUP BY 1 ORDER BY 1 DESC`,
   ]);
-  const money = (rows: { currency: 'NGN' | 'USD'; _count: { _all: number }; _sum: { total: unknown } }[]) =>
+  const money = (rows: { currency: import('@flicker/db/currency').CurrencyCode; _count: { _all: number }; _sum: { total: unknown } }[]) =>
     rows.map((r) => ({ currency: r.currency, count: r._count._all, total: Number(String(r._sum.total ?? 0)) }));
   return {
     days,

@@ -139,14 +139,32 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Orders labelled **Pending payment / Unpaid** in shop, account, tracking and Admin Portal; no payment is simulated | Completed and verified | Playwright: guest order shows "Pending payment"; admin list shows "Pending payment · Unpaid" |
 | MPGS kept disabled (no code, no variables) until credentials are issued | Completed | `docs/DEPLOYMENT.md` |
 
+## Step 9: header, merchandising, shipping zones, multi-currency, policies set 2
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Responsive header: service bar, sticky logo/search/actions row, category nav from the database, SVG icon set, tooltips, badges, mobile search and drawer (dialog, Escape closes, rendered in a portal) | Completed and verified | Playwright desktop + mobile; defect 7 fixed |
+| Currency selector: popover listbox NGN/USD/GBP/EUR, only currencies switched on by staff and with a rate are offered | Completed and verified | Playwright (≈ £13.33 for ₦28,000 at ₦2,100/£); integration test |
+| Branded favicon (`icon.svg`) and Apple touch icon, both apps | Completed and verified | `/icon.svg` 200 image/svg+xml, `/apple-icon` 200 image/png, `<link rel="icon">` present |
+| Homepage merchandising from real data only: spotlight product, trust strip, category tiles with counts, Deals (real compare-at prices), Customer favourites (featured), New arrivals, per-category rails, More to discover; product cards with discount %, stock state and ratings from approved reviews; shop sort and Deals filter; related products on the product page | Completed and verified | Playwright; integration tests (storefront, empty catalogue) |
+| "Missing products/images from Admin": publish toggle and "In shop" column (Visible / No image yet / Out of stock / Hidden), clearer status labels, Settings "Shop visibility check" (missing upload files, client-side image fetch test), image fallback in the shop | Implemented and verified locally | Integration test (publish toggle, permissions, audit). Production cause likely products left as Draft and/or Storefront and Admin not sharing `UPLOAD_DIR`; the check in Settings shows which |
+| Hybrid shipping: zones of Nigerian states (one active zone per state) with staff-entered base fee, included kg, fee per extra kg, volumetric divisor and approved estimate; product weight and dimensions; chargeable kg = max(actual, L×W×H/divisor); fee shown on the product page and at checkout, re-checked inside the order transaction, snapshotted on the order; otherwise "to be confirmed" | Completed and verified | Unit tests; integration test (CRUD, overlap, permissions, audit, quote API, checkout fee 7,100 on 13.5 kg, TBC cases, snapshot survives zone deletion); Playwright (₦2,360 on 3.2 kg, total ₦30,360) |
+| No delivery fees or estimates are built in; international delivery stays off | Completed | Zones accept Nigerian states only; fees/estimates come from `/admin/shipping` |
+| Exchange rates NGN/USD/GBP/EUR: manual rates (Finance), optional automatic rates from a configurable provider with 25% jump guard and failure back-off; manual overrides automatic per currency unless staff choose automatic; all offered rates snapshotted on orders | Completed and verified | Unit tests; integration tests against a local mock provider (refresh, override priority, jump skipped, HTTP error and wrong base reported, GBP order snapshot) |
+| Automatic rates in production | Requires management approval | Off by default; turning it on contacts `FX_AUTO_SOURCE_URL` (default open.er-api.com). Provider choice/attribution needs approval |
+| Payments test-only: orders Pending payment / Unpaid, nothing charged, MPGS disabled | Completed and verified | Integration + Playwright |
+| 12 policies rewritten (set 2) with Order Processing, Warranty and Product Care, and Acceptable Use added; undecided rules marked `[TO CONFIRM]` (cannot be approved); untouched system drafts refreshed on start, staff-edited ones never changed | Completed and verified (as drafts) | Unit + integration tests; demo DB: 3 created, 8 refreshed, 1 staff-edited draft kept. Decisions listed in `docs/POLICY_REVIEW.md` |
+| Customer journey: register, wishlist, basket, checkout with delivery fee, Pending payment confirmation, tracking, account history | Completed and verified | Playwright mobile walkthrough, no page errors |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 26 tests, 26 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 66 tests, 66 passed |
+| `npm run test:unit` | 35 tests, 35 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider) | 74 tests, 74 passed |
+| Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
 | Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
@@ -167,15 +185,17 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
    the contact section. The recipient name now defaults to the contact name.
 6. The admin order page listed the delivery address with raw field names in random order. It now
    uses readable labels in a fixed order.
+7. The new mobile menu opened as a thin strip: the sticky header's `backdrop-blur` made it the
+   containing block for the fixed drawer. The drawer is now rendered in a portal on `document.body`.
 
 ## Outstanding / known limitations
 - **Audit log** covers policies, cookie settings, admin users, products and order status (plus stock
   movements and order events). Categories, images and customer reset links are not audited yet.
-- **Policies are not published**: all nine are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
+- **Policies are not published**: all twelve are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
-- **Delivery fees** are not calculated: no approved rates exist, so staff confirm them with the customer.
+- **Delivery fees** are calculated only once staff enter zones, fees and estimates in `/admin/shipping` and products have weights; until then checkout shows "to be confirmed". Products without weight are listed on the Shipping page.
 - **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
@@ -189,7 +209,8 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
-- Which exchange-rate source finance staff should use, and how often to update it.
+- Which exchange-rate source finance staff should use, and whether to switch on automatic rates (provider, attribution and terms of use).
 - Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
 - An email provider for order and account emails.
-- Delivery rates and carriers to show at checkout.
+- Delivery zones, fees, carriers and approved delivery estimates to enter in `/admin/shipping`.
+- No ESLint configuration exists in the repository; adding one (Next.js plugin) needs a decision.

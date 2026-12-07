@@ -31,6 +31,11 @@ function toData(input: ProductInput) {
     supplierName: input.supplierName ?? null,
     supplierSku: input.supplierSku ?? null,
     categoryId: input.categoryId ?? null,
+    // undefined leaves the stored value unchanged; null clears it.
+    weightKg: input.weightKg,
+    lengthCm: input.lengthCm,
+    widthCm: input.widthCm,
+    heightCm: input.heightCm,
   };
 }
 
@@ -161,4 +166,12 @@ export async function replaceProductImage(productId: string, imageId: string, by
   }
   await deleteUpload(image.url).catch((e) => console.error('[products] could not remove replaced file', image.url, e));
   return updated;
+}
+
+/** Publishes (Active), hides (Draft) or archives a product without changing anything else. */
+export async function setProductStatus(id: string, status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED') {
+  const existing = await prisma.product.findUnique({ where: { id }, select: { id: true, name: true, status: true } });
+  if (!existing) throw notFound('Product');
+  const product = await prisma.product.update({ where: { id }, data: { status }, select: { id: true, name: true, slug: true, status: true } });
+  return { product, previous: existing.status };
 }

@@ -1,15 +1,23 @@
-import { prisma } from '@flicker/db';
-import { CURRENCY_SETTING_KEY, type CurrencySetting } from '@flicker/db/currency';
+import { FOREIGN_CURRENCIES, type ForeignCurrency, type RateMap } from '@flicker/db/currency';
+import { autoSourceLabel, getCurrencySetting, getEffectiveRates, refreshIfStale } from '@flicker/db/rates';
 
-export type CurrencyConfig = { usdEnabled: boolean; rate: { ngnPerUsd: number; source: string; observedAt: string } | null };
+export type CurrencyConfig = { currencies: ForeignCurrency[]; rates: RateMap; autoSource: string };
 
-/** Current staff-entered USD rate and whether USD display is switched on. No rate is ever assumed. */
-export async function currencyConfig(): Promise<CurrencyConfig & { rateRow: { rate: unknown; source: string; observedAt: Date } | null }> {
-  const [row, setting] = await Promise.all([
-    prisma.exchangeRate.findFirst({ where: { baseCurrency: 'USD', quoteCurrency: 'NGN' }, orderBy: { createdAt: 'desc' }, select: { rate: true, source: true, observedAt: true } }),
-    prisma.storeSetting.findUnique({ where: { key: CURRENCY_SETTING_KEY } }),
-  ]);
-  const enabled = ((setting?.value ?? {}) as Partial<CurrencySetting>).usdDisplayEnabled === true;
-  const rate = row ? { ngnPerUsd: Number(row.rate), source: row.source, observedAt: row.observedAt.toISOString() } : null;
-  return { usdEnabled: enabled && Boolean(rate), rate, rateRow: row };
+/**
+ * Currencies the shop may show (switched on by staff AND with a rate in force) and their rates.
+ * Manual rates take priority over automatic ones unless staff chose automatic. No rate is assumed.
+ */
+export async function currencyConfig(): Promise<CurrencyConfig & { usdEnabled: boolean; rate: { ngnPerUsd: number; source: string; observedAt: string } | null }> {
+  const setting = await getCurrencySetting();
+  void refreshIfStale(setting);
+  const { rates } = await getEffectiveRates(setting);
+  const currencies = FOREIGN_CURRENCIES.filter((c) => setting.enabled.includes(c) && rates[c]);
+  const usd = rates.USD;
+  return {
+    currencies,
+    rates,
+    autoSource: autoSourceLabel(),
+    usdEnabled: currencies.includes('USD'),
+    rate: usd ? { ngnPerUsd: usd.ngnPer, source: usd.source, observedAt: usd.observedAt } : null,
+  };
 }

@@ -1,4 +1,6 @@
 import { headers } from 'next/headers';
+import Link from 'next/link';
+import ShopImageCheck from '@/components/ShopImageCheck';
 import { Notice, PageHeader } from '@/components/ui';
 import { ROLE_LABELS, ROLES } from '@/lib/auth/permissions';
 import { cookieSecureFor } from '@/lib/config';
@@ -33,6 +35,15 @@ export default async function SettingsPage() {
             <Row label="Max image size">{s.maxUploadMb} MB</Row>
           </dl>
         </section>
+        <section className="fk-card space-y-3" aria-labelledby="catalogue">
+          <h2 id="catalogue" className="text-lg font-semibold text-flicker-indigo">Shop visibility check</h2>
+          <dl className="divide-y divide-stone-100">
+            <Row label="Products in the shop">{s.catalogue.active} Active{s.catalogue.draft > 0 && <> · <Link className="fk-link" href="/products?status=DRAFT">{s.catalogue.draft} Draft (not in the shop)</Link></>}{s.catalogue.archived > 0 && <> · {s.catalogue.archived} Archived</>}</Row>
+            <Row label="Active without images">{s.catalogue.activeWithoutImages === 0 ? 'None' : <span className="text-[#9a4528]">{s.catalogue.activeWithoutImages} (shown with a “photo coming soon” tile)</span>}</Row>
+            <Row label="Image files">{s.catalogue.missingFileCount === 0 ? `All ${s.catalogue.checkedImages} recent image files found` : <span className="text-[#9a4528]">{s.catalogue.missingFileCount} of {s.catalogue.checkedImages} image files are missing from this server&apos;s upload volume: {s.catalogue.missingFiles.map((m, i) => <span key={m.url}>{i > 0 && ', '}<Link className="fk-link" href={`/products/${m.productId}`}>{m.productName}</Link></span>)}. Re-upload them (Replace) on the product page.</span>}</Row>
+          </dl>
+          <ShopImageCheck url={s.catalogue.sampleImageUrl} />
+        </section>
         <section className="fk-card" aria-labelledby="security">
           <h2 id="security" className="text-lg font-semibold text-flicker-indigo">Security</h2>
           <dl className="divide-y divide-stone-100">
@@ -47,7 +58,7 @@ export default async function SettingsPage() {
           <dl className="divide-y divide-stone-100">
             <Row label="Low-stock threshold">{s.lowStockThreshold} units</Row>
             <Row label="Environment">{s.nodeEnv}</Row>
-            <Row label="Live payments">Disabled — requires management approval</Row>
+            <Row label="Live payments">Disabled (test-only). Orders are saved as Pending payment / Unpaid. MPGS is not enabled; it needs merchant credentials and management approval</Row>
           </dl>
         </section>
         <div><Notice>Payment provider keys, supplier integrations and shipping rates are not configured in this release.</Notice></div>

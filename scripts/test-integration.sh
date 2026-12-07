@@ -27,6 +27,10 @@ SF_PORT="${SF_PORT:-3100}"
 # apps/storefront/next.config.ts), so all admin tests go through the single public address.
 ADMIN_PORT=3001
 export STOREFRONT_URL="http://127.0.0.1:${SF_PORT}"
+# Automatic exchange rates are fetched from a local mock provider started by the tests (never the
+# real provider), so tests are repeatable and make no external requests.
+export FX_MOCK_PORT="${FX_MOCK_PORT:-3199}"
+export FX_AUTO_SOURCE_URL="http://127.0.0.1:${FX_MOCK_PORT}/fx"
 export ADMIN_URL="${STOREFRONT_URL}/admin"
 
 echo "==> Applying all committed migrations to test database '$DB_NAME'"

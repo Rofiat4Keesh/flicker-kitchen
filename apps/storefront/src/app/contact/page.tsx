@@ -7,7 +7,7 @@ export const metadata = { title: 'Contact us | FLICKER' };
 export default function Page() {
   return <>
     <SiteHeader />
-    <main className="min-h-[60vh] bg-flicker-cream">
+    <main id="main" className="min-h-[60vh] bg-flicker-cream">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-orange-deep">Customer care</p>
         <h1 className="mb-8 mt-2 text-4xl font-semibold text-flicker-indigo">Contact us</h1>

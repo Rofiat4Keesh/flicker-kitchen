@@ -10,3 +10,20 @@ body { margin: 0; background: #FFF6ED; color: #1C2730; }
 /* Brand typography: Manrope for headings, Inter (set on body via Tailwind's font-sans) for everything else. */
 h1, h2, h3, h4 { font-family: var(--font-manrope), 'Manrope', var(--font-inter), Arial, sans-serif; }
 body { font-family: var(--font-inter), 'Inter', Arial, Helvetica, sans-serif; }
+
+/* Tooltips: any element with data-tooltip and the fk-tip class shows a short label on hover and
+   keyboard focus (the element must also have an accessible name; the tooltip is visual only). */
+@layer components {
+  .fk-tip { position: relative; }
+  .fk-tip::after {
+    content: attr(data-tooltip);
+    position: absolute; left: 50%; top: calc(100% + 8px); transform: translate(-50%, -4px);
+    white-space: nowrap; pointer-events: none; opacity: 0; z-index: 60;
+    border-radius: 8px; background: #0F2D3A; color: #fff; padding: 4px 8px;
+    font-size: 11px; font-weight: 600; line-height: 1.3; letter-spacing: 0;
+    transition: opacity .15s ease, transform .15s ease;
+  }
+  .fk-tip:hover::after, .fk-tip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+  @media (hover: none) { .fk-tip::after { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .fk-tip::after { transition: none; } }
+}

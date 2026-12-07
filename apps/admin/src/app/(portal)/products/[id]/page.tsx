@@ -58,6 +58,10 @@ export default async function EditProductPage({ params, searchParams }: { params
             supplierName: product.supplierName ?? '',
             supplierSku: product.supplierSku ?? '',
             categoryId: product.categoryId ?? '',
+            weightKg: product.weightKg?.toString() ?? '',
+            lengthCm: product.lengthCm?.toString() ?? '',
+            widthCm: product.widthCm?.toString() ?? '',
+            heightCm: product.heightCm?.toString() ?? '',
           }}
         />
         <div className="space-y-6">

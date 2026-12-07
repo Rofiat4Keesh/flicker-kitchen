@@ -65,6 +65,7 @@ volume in backups.
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. Nothing in the code reads them yet. |
 | MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
+| `FX_AUTO_SOURCE_URL` | no | Automatic exchange-rate provider (ExchangeRate-API format, base NGN). Default `https://open.er-api.com/v6/latest/NGN`. Only contacted when staff switch on automatic rates in `/admin/currency` (off by default; needs approval). Set the same value on both services |
 | `ADMIN_INTERNAL_URL` | build time, option A | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
 
 ### Admin Portal service
@@ -81,6 +82,7 @@ volume in backups.
 | `ADMIN_SUPERADMIN_EMAIL` / `ADMIN_SUPERADMIN_PASSWORD` / `ADMIN_SUPERADMIN_NAME` | first deploy | Creates the initial **Super Admin** at start-up if that email does not exist yet. Never overwrites an existing account. The password is temporary: it must be changed at first sign-in. Remove the password variable afterwards |
 | `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | first deploy | Same, for the initial **Admin** |
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
+| `FX_AUTO_SOURCE_URL` | no | Same as the Storefront |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
@@ -120,7 +122,18 @@ Further admin users are created at `/admin/users`.
   ```
 - `20261207010000_admin_auth` is **additive only**: it creates the `AdminRole` enum and the
   `AdminUser` and `AdminSession` tables. No existing table is altered.
+- `20261209000000_shipping_multicurrency` is **additive only**: adds GBP and EUR to the currency
+  enum, optional weight/dimension columns on Product, shipping and rate snapshot columns on Order,
+  a `kind` column on ExchangeRate (existing rows become MANUAL) and the `ShippingZone` table.
 - Back up the database before applying migrations in production.
+
+## After deploying this version
+- Enter delivery zones, fees and approved estimates in `/admin/shipping`, and add product weights;
+  until then checkout keeps showing "delivery fee to be confirmed".
+- Check **Settings → Shop visibility check**: it lists Active products without images and image
+  files missing from `UPLOAD_DIR` (a sign the two services do not share the volume).
+- On start the Admin Portal creates the 3 new draft policies and refreshes untouched system drafts;
+  nothing is published.
 
 ## Health checks
 - Storefront: `GET /` should return 200. `GET /api/products` returns 200 with data when the

@@ -1,6 +1,8 @@
-export function formatMoney(amount: { toString(): string } | number | null | undefined, currency: 'NGN' | 'USD' = 'NGN') {
+import { CURRENCY_META, type CurrencyCode } from '@flicker/db/currency';
+
+export function formatMoney(amount: { toString(): string } | number | null | undefined, currency: CurrencyCode = 'NGN') {
   if (amount == null) return '—';
-  return new Intl.NumberFormat(currency === 'NGN' ? 'en-NG' : 'en-US', { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(amount.toString()));
+  return new Intl.NumberFormat(CURRENCY_META[currency].locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(Number(amount.toString()));
 }
 
 export function formatDate(d: Date | string | null | undefined, withTime = true) {

@@ -14,6 +14,7 @@ export async function register() {
     const { ensurePolicyDefaults } = await import('./server/policies');
     const r = await ensurePolicyDefaults();
     if (r.policiesCreated) console.log(`[policies] Created ${r.policiesCreated} draft policies for review (not published).`);
+    if (r.policiesRefreshed) console.log(`[policies] Refreshed ${r.policiesRefreshed} untouched system drafts to the latest draft text (not published).`);
   } catch (err) {
     console.error(`[policies] Could not create initial drafts: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
   }
