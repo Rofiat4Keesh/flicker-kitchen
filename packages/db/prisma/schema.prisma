@@ -68,6 +68,8 @@ model Product {
   categoryId      String?
   category        Category?     @relation(fields: [categoryId], references: [id])
   orderItems      OrderItem[]
+  stockMovements  StockMovement[]
+  wishlistedBy    WishlistItem[]
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
@@ -85,14 +87,77 @@ model ProductImage {
 }
 
 model Customer {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  firstName String?
-  lastName  String?
-  phone     String?
-  orders    Order[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id           String   @id @default(cuid())
+  email        String   @unique
+  firstName    String?
+  lastName     String?
+  phone        String?
+  // Null for guest customers (created by guest checkout); set when the customer registers.
+  passwordHash String?
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  orders       Order[]
+  sessions     CustomerSession[]
+  addresses    CustomerAddress[]
+  wishlist     WishlistItem[]
+  resetTokens  CustomerPasswordReset[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model CustomerSession {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+  @@index([expiresAt])
+}
+
+model CustomerPasswordReset {
+  id              String    @id @default(cuid())
+  tokenHash       String    @unique
+  customerId      String
+  customer        Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdByAdminId String?
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([customerId])
+}
+
+model CustomerAddress {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String?
+  fullName   String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  country    String   @default("Nigeria")
+  postalCode String?
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([customerId])
+}
+
+model WishlistItem {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, productId])
 }
 
 model Order {
@@ -110,7 +175,23 @@ model Order {
   exchangeRateToNgn Decimal?      @db.Decimal(18, 6)
   shippingAddress   Json
   paymentReference  String?       @unique
+  // Checkout details (snapshot at the time of the order).
+  contactEmail      String?
+  contactPhone      String?
+  contactName       String?
+  customerNote      String?
+  shippingMethod    String?
+  carrier           String?
+  trackingNumber    String?
+  // Guarantees stock is deducted once and restored at most once.
+  stockDeducted     Boolean       @default(false)
+  // One order per checkout attempt, even if the customer double-clicks or retries.
+  idempotencyKey    String?       @unique
+  // SHA-256 of the guest access token in the confirmation link.
+  guestTokenHash    String?
   items             OrderItem[]
+  events            OrderEvent[]
+  stockMovements    StockMovement[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 }
@@ -167,4 +248,55 @@ model AdminSession {
 
   @@index([adminUserId])
   @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Checkout, order history and stock movements (additive)
+// ---------------------------------------------------------------------------
+
+enum StockMovementReason {
+  ORDER_PLACED
+  ORDER_CANCELLED
+  ADMIN_INCREASE
+  ADMIN_DECREASE
+  ADMIN_SET
+}
+
+model StockMovement {
+  id            String              @id @default(cuid())
+  productId     String
+  product       Product             @relation(fields: [productId], references: [id], onDelete: Cascade)
+  change        Int
+  quantityAfter Int
+  reason        StockMovementReason
+  note          String?
+  orderId       String?
+  order         Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  adminUserId   String?
+  createdAt     DateTime            @default(now())
+
+  @@index([productId, createdAt])
+  @@index([orderId])
+}
+
+enum OrderEventActor {
+  CUSTOMER
+  ADMIN
+  SYSTEM
+}
+
+model OrderEvent {
+  id        String          @id @default(cuid())
+  orderId   String
+  order     Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  // Internal notes are only visible in the Admin Portal.
+  internal  Boolean         @default(false)
+  actor     OrderEventActor
+  actorId   String?
+  actorName String?
+  createdAt DateTime        @default(now())
+
+  @@index([orderId, createdAt])
 }

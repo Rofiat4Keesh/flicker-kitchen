@@ -32,7 +32,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <tbody className="divide-y divide-stone-100">
             {r.items.map((p) => (
               <tr key={p.id}>
-                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}</td>
+                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}<Link className="text-xs text-flicker-indigo underline" href={`/inventory/${p.id}`}>Stock history</Link></td>
                 <td className="text-xs text-stone-600">{p.supplierName ?? '—'}{p.supplierSku && <div>{p.supplierSku}</div>}</td>
                 <td><Badge value={p.status} /></td>
                 <td className={`text-right text-base font-semibold tabular-nums ${p.stockQuantity <= r.threshold ? 'text-[#9a4528]' : 'text-stone-800'}`}>

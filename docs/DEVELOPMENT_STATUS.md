@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Phase 1, Step 2 (Admin Portal v1), stacked on Step 1 (monorepo foundation)._
+_Last updated: Step 3 (checkout, orders and customer accounts), on top of Steps 1–2._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -53,13 +53,31 @@ databases). Nothing has been deployed.
 | Storefront buttons: Add to cart (cards and product page, with quantity), cart badge, View cart, product pages `/products/[slug]`, wishlist, search, category / new-arrival filters, mobile menu, footer links | Completed and verified | Integration tests (`storefront.test.ts`) and Playwright click-through on production builds, no page errors |
 | Cart: stored in the browser (product ids and quantities only), **priced on the server** (`POST /api/cart/quote`); browser prices ignored; draft, archived and unknown products dropped; stock checked without revealing quantities | Completed and verified | Integration tests (price tampering, removal, stock change in admin reflected immediately, invalid input → 400) |
 | Out-of-stock products cannot be added | Completed and verified | Integration test and browser check |
-| Checkout and payment | Not implemented (requires management approval: Paystack) | Cart shows a disabled "Checkout coming soon" button and a contact link |
-| Customer sign-in and accounts (`/account`) | Not implemented | Page says it is coming soon |
+| Checkout and payment | Superseded by Step 3 (checkout works without online payment; Paystack still requires approval) | See Step 3 |
+| Customer sign-in and accounts (`/account`) | Superseded by Step 3 | See Step 3 |
 | Shipping, returns and FAQ pages | Partially implemented | Pages exist with contact details; the policy text needs management approval (no business rules invented) |
 | Demo products (`npm run db:seed:demo`; SKU `DEMO-…`, supplier `DEMO FIXTURE`; refuses `NODE_ENV=production`) | Completed and verified | Ran twice on a fresh database (idempotent). The Windows preview runs it only when there are no products |
 | Brand identity applied to both apps: Deep Indigo #0F2D3A, Vibrant Orange #FF7A00, Warm Cream #FFF6ED, Soft Grey #E6E8EB, Sage #9CB39E; Manrope headings and Inter body (self-hosted woff2, SIL OFL, no font CDN); flame logo mark as inline SVG; slogan “Smarter Kitchen & Home Essentials for Everyday Living.” | Completed and verified (visual) | Both builds pass; screenshots of the home page, product page, admin login and dashboard; fonts confirmed loaded in the browser. Accessibility choice: orange buttons use Deep Indigo text (5.5:1 contrast) instead of white (2.9:1, fails WCAG AA); orange text on light backgrounds uses a darker shade #B35500 |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
 | Accessibility | Partially implemented | Labelled controls, field errors linked to inputs, live regions, skip link, `aria-current`, focus rings. No automated audit (axe or Lighthouse) or screen-reader test yet |
+
+## Step 3: checkout, orders and customer accounts
+
+No online payment is taken. Orders are created as **Pending / Unpaid**, the delivery fee is shown as
+"to be confirmed" (no delivery prices were invented), and staff confirm fee and payment with the customer.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208010000_checkout_accounts` (customer password/sessions/resets/addresses, wishlist, `StockMovement`, `OrderEvent`, new order contact/tracking columns). Nothing dropped or rewritten | Completed and verified | Applied by `migrate deploy` on fresh databases and on the demo database at start-up |
+| Guest and signed-in checkout (`POST /api/checkout`): prices read from the database, one transaction, stock deducted with a conditional update (never negative), duplicate submissions return the same order (idempotency key), CSRF check | Completed and verified | Integration tests (price tampering, not enough stock, inactive product, idempotency, CSRF, validation); browser walkthrough |
+| Nigeria-only delivery address with state list; recipient name defaults to the contact name | Completed and verified | Browser walkthrough (defect 5 below) |
+| Order confirmation page (guest link carries a secret token; only its hash is stored) and order tracking by order number + email (`/track`) | Completed and verified | Integration tests and browser walkthrough |
+| Customer accounts: register (upgrades an earlier guest record), sign in/out, profile, password change, address book, order history, wishlist synced to the account; separate `fk_customer_session` cookie (hashed token, 30 days), rate-limited sign-in | Completed and verified | Integration test (full account journey) and mobile browser walkthrough |
+| Password reset: no email service is configured, so support staff create a one-time link in the Admin Portal (`customers:support`); the link expires and cannot be reused | Completed and verified | Integration test. Email delivery needs an approved provider |
+| Admin order detail: contact details, delivery address, activity history, internal notes, stock movements, carrier and tracking number when shipped | Completed and verified | Integration tests; browser check |
+| Cancelling an order returns stock exactly once; every stock change (orders and staff adjustments, with reason and staff member) is recorded and shown per product | Completed and verified | Integration tests; browser walkthrough (stock 11 → 12 after cancel) |
+| Customer password hashes never leave the server (admin APIs return a `registered` flag instead) | Completed and verified | Integration test |
+| Terms / shipping / returns / privacy links at checkout | Partially implemented | Links point to `/policies/...`; the policy pages are the next step |
 
 ## Testing commands and results (this environment)
 
@@ -68,7 +86,8 @@ databases). Nothing has been deployed.
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 22 tests, 22 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 39 tests, 39 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 4 migrations; both apps built and started with `next start`) | 47 tests, 47 passed |
+| Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
 | Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
 | Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
 
@@ -81,15 +100,19 @@ databases). Nothing has been deployed.
 3. Storefront buttons did nothing (no cart, no product pages, dead header links). Implemented
    the cart, product pages, wishlist, search and filters, and linked every header and footer item to a real page.
 4. The product page had no wishlist button, and the header badge numbers were clipped. Both fixed.
+5. Checkout failed with "Recipient's full name: Required" when a customer typed their name only in
+   the contact section. The recipient name now defaults to the contact name.
+6. The admin order page listed the delivery address with raw field names in random order. It now
+   uses readable labels in a fixed order.
 
 ## Outstanding / known limitations
-- **Audit log and stock-movement history**: stock changes and admin actions are not recorded
-  with a reason or actor. This needs new tables → **requires management approval**.
+- **Audit log**: stock movements and order events are recorded (Step 3); a general audit log of
+  other admin actions (products, users, settings) is not built yet.
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
-- **Stock is not changed by order status changes** (no reservation or restock rules approved yet).
-- **No checkout yet**, so real orders/customers only exist as test fixtures. The cart works up to checkout.
+- **Delivery fees** are not calculated: no approved rates exist, so staff confirm them with the customer.
+- **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
 - **Product photos from external URLs** (the demo products use Unsplash) could not be loaded in the development sandbox; uploaded images were verified instead.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
@@ -102,4 +125,5 @@ databases). Nothing has been deployed.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
-- New tables for an audit log or stock movements.
+- An email provider for order and account emails.
+- Delivery rates and carriers to show at checkout.

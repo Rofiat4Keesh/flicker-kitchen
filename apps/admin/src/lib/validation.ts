@@ -94,11 +94,17 @@ export const categoryInput = z.object({
 export const stockAdjustInput = z.object({
   mode: z.enum(['increment', 'decrement', 'set']),
   quantity: z.coerce.number().int('Whole numbers only.').min(0).max(1_000_000),
+  note: z.string().trim().max(300).optional(),
 });
 
 export const orderStatusInput = z.object({
   status: z.enum(['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED']),
+  carrier: z.string().trim().max(80).optional(),
+  trackingNumber: z.string().trim().max(80).optional(),
+  note: z.string().trim().max(1000).optional(),
 });
+
+export const orderNoteInput = z.object({ message: z.string().trim().min(1, 'Required').max(1000) });
 
 export const orderListQuery = z.object({
   q: optionalText(200),

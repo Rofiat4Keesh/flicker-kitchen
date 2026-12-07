@@ -61,11 +61,15 @@ export default function CartView() {
           {Object.entries(quote.subtotals).map(([cur, amt]) => (
             <div key={cur} className="flex justify-between text-base font-semibold"><dt>Subtotal{Object.keys(quote.subtotals).length > 1 ? ` (${cur})` : ''}</dt><dd className="tabular-nums" data-testid="cart-subtotal">{formatPrice(amt!, cur as 'NGN' | 'USD')}</dd></div>
           ))}
-          <div className="flex justify-between text-stone-500"><dt>Delivery</dt><dd>Calculated at checkout</dd></div>
+          <div className="flex justify-between text-stone-500"><dt>Delivery</dt><dd>Confirmed after you order</dd></div>
         </dl>
         {unavailable && <p className="mt-4 text-sm text-[#9a4528]">Please reduce the highlighted quantities.</p>}
-        <button type="button" disabled className="mt-6 w-full cursor-not-allowed rounded-full bg-stone-300 px-6 py-3.5 text-sm font-semibold text-stone-600">Checkout coming soon</button>
-        <p className="mt-3 text-xs leading-5 text-stone-500">Online checkout and payment are not open yet. To order now, <Link href="/contact" className="font-semibold text-flicker-indigo underline">contact us</Link> with your cart items.</p>
+        {unavailable ? (
+          <p className="mt-6 rounded-xl bg-[#9a4528]/10 px-4 py-3 text-sm text-[#7a3520]">Some items do not have enough stock. Reduce the quantity to continue.</p>
+        ) : (
+          <Link href="/checkout" className="mt-6 flex w-full items-center justify-center rounded-full bg-flicker-orange px-6 py-3.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26]" data-testid="checkout-link">Proceed to checkout</Link>
+        )}
+        <p className="mt-3 text-xs leading-5 text-stone-500">Nothing is charged online: our team confirms the delivery fee and payment with you after you order.</p>
         <Link href="/shop" className="mt-4 block text-center text-sm font-semibold text-flicker-indigo">← Continue shopping</Link>
       </aside>
     </div>

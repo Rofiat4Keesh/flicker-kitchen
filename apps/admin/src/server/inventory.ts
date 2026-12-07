@@ -24,19 +24,35 @@ export async function listInventory(q: { q?: string | null; lowStock?: boolean; 
   return { total, items, threshold, page: q.page, pageCount: Math.max(1, Math.ceil(total / INVENTORY_PAGE_SIZE)) };
 }
 
-/** Atomically adjusts stock. Decrements can never take stock below zero. */
-export async function adjustStock(productId: string, mode: 'increment' | 'decrement' | 'set', quantity: number) {
-  const exists = await prisma.product.findUnique({ where: { id: productId }, select: { id: true } });
-  if (!exists) throw notFound('Product');
-  if (mode === 'set') {
-    return prisma.product.update({ where: { id: productId }, data: { stockQuantity: quantity }, select: { id: true, stockQuantity: true } });
-  }
-  if (mode === 'increment') {
-    const current = await prisma.product.findUniqueOrThrow({ where: { id: productId }, select: { stockQuantity: true } });
-    if (current.stockQuantity + quantity > 1_000_000) throw new ServiceError(400, 'Stock cannot exceed 1,000,000 units.');
-    return prisma.product.update({ where: { id: productId }, data: { stockQuantity: { increment: quantity } }, select: { id: true, stockQuantity: true } });
-  }
-  const result = await prisma.product.updateMany({ where: { id: productId, stockQuantity: { gte: quantity } }, data: { stockQuantity: { decrement: quantity } } });
-  if (result.count === 0) throw new ServiceError(409, 'Not enough stock to remove that many units.');
-  return prisma.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true, stockQuantity: true } });
+/**
+ * Atomically adjusts stock and records a StockMovement with the reason and the admin who made it.
+ * Decrements can never take stock below zero.
+ */
+export async function adjustStock(productId: string, mode: 'increment' | 'decrement' | 'set', quantity: number, actor?: { id: string }, note?: string) {
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.product.findUnique({ where: { id: productId }, select: { id: true, stockQuantity: true } });
+    if (!current) throw notFound('Product');
+    let updated: { id: string; stockQuantity: number };
+    if (mode === 'set') {
+      updated = await tx.product.update({ where: { id: productId }, data: { stockQuantity: quantity }, select: { id: true, stockQuantity: true } });
+    } else if (mode === 'increment') {
+      if (current.stockQuantity + quantity > 1_000_000) throw new ServiceError(400, 'Stock cannot exceed 1,000,000 units.');
+      updated = await tx.product.update({ where: { id: productId }, data: { stockQuantity: { increment: quantity } }, select: { id: true, stockQuantity: true } });
+    } else {
+      const r = await tx.product.updateMany({ where: { id: productId, stockQuantity: { gte: quantity } }, data: { stockQuantity: { decrement: quantity } } });
+      if (r.count === 0) throw new ServiceError(409, 'Not enough stock to remove that many units.');
+      updated = await tx.product.findUniqueOrThrow({ where: { id: productId }, select: { id: true, stockQuantity: true } });
+    }
+    const change = mode === 'set' ? updated.stockQuantity - current.stockQuantity : mode === 'increment' ? quantity : -quantity;
+    if (change !== 0 || mode === 'set') {
+      await tx.stockMovement.create({
+        data: { productId, change, quantityAfter: updated.stockQuantity, reason: mode === 'set' ? 'ADMIN_SET' : mode === 'increment' ? 'ADMIN_INCREASE' : 'ADMIN_DECREASE', note: note || null, adminUserId: actor?.id ?? null },
+      });
+    }
+    return updated;
+  });
+}
+
+export function stockHistory(productId: string, take = 50) {
+  return prisma.stockMovement.findMany({ where: { productId }, orderBy: { createdAt: 'desc' }, take, include: { order: { select: { id: true, orderNumber: true } } } });
 }

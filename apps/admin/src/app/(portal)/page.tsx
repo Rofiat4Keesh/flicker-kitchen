@@ -37,7 +37,7 @@ export default async function DashboardPage() {
             <Link href="/orders" className="fk-link text-sm">All orders →</Link>
           </div>
           {d.recentOrders.length === 0 ? (
-            <EmptyState title="No orders yet">Orders will appear here once checkout is live.</EmptyState>
+            <EmptyState title="No orders yet">Orders placed on the website appear here.</EmptyState>
           ) : (
             <TableWrap caption="Recent orders">
               <thead><tr><th scope="col">Order</th><th scope="col">Customer</th><th scope="col">Status</th><th scope="col" className="text-right">Total</th><th scope="col">Placed</th></tr></thead>
