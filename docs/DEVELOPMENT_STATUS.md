@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Step 6 (reviews and SEO), on top of Steps 1–5._
+_Last updated: Step 7 (dashboard analytics), on top of Steps 1–6._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -121,6 +121,13 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `robots.txt` (blocks admin, API, account, checkout, cart, order, wishlist, track) and database-driven `sitemap.xml` (active products and published policies only) | Completed and verified | Integration test (drafts and unpublished policies never listed) |
 | Canonical URLs per page, product Open Graph data, JSON-LD `Product` (real fields; `aggregateRating` only from approved reviews) and `Organization` (contact details already on the site) | Completed and verified | Integration tests parse the JSON-LD |
 
+## Step 7: dashboard analytics
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Sales for 7 / 30 / 90 days: orders placed, value placed (unpaid included, cancelled excluded), average order, **paid revenue (confirmed payments only)**, top products, new customers, registered accounts, reviews waiting, orders by week. Per currency, never converted | Completed and verified | Integration test compares figures with database counts; browser check |
+| Sales figures hidden from roles without order access (Product Manager) | Completed and verified | Integration test |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -128,7 +135,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 26 tests, 26 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 61 tests, 61 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 7 migrations; both apps built and started with `next start`) | 62 tests, 62 passed |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
 | Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
 | Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |

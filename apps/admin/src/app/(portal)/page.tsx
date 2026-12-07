@@ -2,19 +2,68 @@ import Link from 'next/link';
 import { Badge, EmptyState, Notice, PageHeader, StatCard, TableWrap } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatDate, formatMoney, STATUS_LABEL } from '@/lib/format';
-import { getDashboard, ORDER_STATUSES } from '@/server/dashboard';
+import { getAnalytics, getDashboard, ORDER_STATUSES } from '@/server/dashboard';
+import { can } from '@/lib/auth/permissions';
 
 export const metadata = { title: 'Dashboard' };
 
-export default async function DashboardPage() {
+const PERIODS = [7, 30, 90] as const;
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const admin = await requireAdmin('dashboard:view');
-  const d = await getDashboard();
+  const sp = await searchParams;
+  const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
+  const showSales = can(admin.role, 'orders:view');
+  const [d, a] = await Promise.all([getDashboard(), showSales ? getAnalytics(days) : null]);
+  const sum = (rows: { currency: 'NGN' | 'USD'; total: number }[]) => (rows.length ? rows.map((r) => formatMoney(r.total, r.currency)).join(' + ') : formatMoney(0, 'NGN'));
+  const placedCount = a ? a.placed.reduce((n, r) => n + r.count, 0) : 0;
+  const avg = a && a.placed.length === 1 && a.placed[0].count ? formatMoney(a.placed[0].total / a.placed[0].count, a.placed[0].currency) : '—';
   return (
     <>
       <PageHeader title={`Welcome, ${admin.name.split(' ')[0]}`} description="Live figures from the shared Flicker Kitchen database." />
       <div className="mb-6">
         <Notice tone="warn">Live payments are disabled. Orders cannot be marked as paid or refunded from the Admin Portal.</Notice>
       </div>
+
+      {a && (
+        <section aria-labelledby="sales" className="mb-8">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="sales" className="text-sm font-semibold uppercase tracking-[.14em] text-stone-500">Sales, last {a.days} days</h2>
+            <nav aria-label="Period" className="flex gap-1 text-sm">{PERIODS.map((p) => <Link key={p} href={`/?days=${p}`} aria-current={p === days ? 'page' : undefined} className={p === days ? 'fk-btn-primary py-1' : 'fk-btn-secondary py-1'}>{p} days</Link>)}</nav>
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Orders placed" value={placedCount} />
+            <StatCard label="Value placed (unpaid included)" value={sum(a.placed)} />
+            <StatCard label="Average order" value={avg} />
+            <StatCard label="Paid revenue" value={sum(a.paid)} />
+          </div>
+          <p className="mt-2 text-xs text-stone-500">Excludes {a.cancelled} cancelled order{a.cancelled === 1 ? '' : 's'}. Paid revenue counts only orders with a confirmed payment; online payment is not enabled yet. Delivery fees agreed later are not included.</p>
+          <div className="mt-4 grid gap-6 xl:grid-cols-5">
+            <div className="xl:col-span-3">
+              <h3 className="mb-2 font-semibold text-flicker-indigo">Top products</h3>
+              {a.topProducts.length === 0 ? <EmptyState title="No orders in this period" /> : (
+                <TableWrap caption="Top products by units ordered">
+                  <thead><tr><th scope="col">Product</th><th scope="col" className="text-right">Units</th><th scope="col" className="text-right">Value</th></tr></thead>
+                  <tbody className="divide-y divide-stone-100">{a.topProducts.map((t) => <tr key={t.productId}><td>{can(admin.role, 'products:manage') ? <Link className="fk-link" href={`/products/${t.productId}`}>{t.name}</Link> : t.name}</td><td className="text-right tabular-nums">{t.units}</td><td className="text-right tabular-nums">{formatMoney(t.value, a.placed[0]?.currency ?? 'NGN')}</td></tr>)}</tbody>
+                </TableWrap>
+              )}
+            </div>
+            <div className="space-y-4 xl:col-span-2">
+              <div className="grid grid-cols-2 gap-3">
+                <StatCard label="New customers" value={a.newCustomers} href="/customers" />
+                <StatCard label="Registered accounts" value={a.registered} href="/customers" />
+              </div>
+              {can(admin.role, 'reviews:moderate') && <StatCard label="Reviews waiting" value={a.pendingReviews} href="/reviews" tone={a.pendingReviews ? 'warn' : 'default'} />}
+              {a.weekly.length > 0 && (
+                <TableWrap caption="Orders by week">
+                  <thead><tr><th scope="col">Week starting</th><th scope="col" className="text-right">Orders</th></tr></thead>
+                  <tbody className="divide-y divide-stone-100">{a.weekly.map((w) => <tr key={String(w.week)}><td>{formatDate(w.week, false)}</td><td className="text-right tabular-nums">{w.orders}</td></tr>)}</tbody>
+                </TableWrap>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-[.14em] text-stone-500">Orders by status</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
