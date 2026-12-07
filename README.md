@@ -1,40 +1,64 @@
-# FLICKER KITCHEN SYNERGY LTD — Storefront starter
+# FLICKER KITCHEN SYNERGY LTD — E-commerce platform
 
-A full-stack Next.js App Router starter using React, TypeScript, Tailwind CSS, PostgreSQL and Prisma.
+Next.js App Router · React · TypeScript · Tailwind CSS · PostgreSQL · Prisma, organised as an
+npm workspaces monorepo so the customer Storefront and the (upcoming) Admin Portal are built
+and deployed independently while sharing one database, schema and Prisma client.
 
-## Included in this first build
-- Branded responsive homepage and `/shop` catalogue preview
-- FLICKER palette and typography direction
-- Product card component and NGN/USD price formatter
-- Prisma data model for categories, products, customers, orders and order items
-- PostgreSQL Prisma client singleton
-- `GET /api/products` endpoint for active products
-- Environment variable template
+```
+apps/
+  storefront/     Customer-facing Next.js app (served at /)
+packages/
+  db/             Shared Prisma schema, migrations and Prisma client (@flicker/db)
+docs/
+  DEPLOYMENT.md          How DevOps builds and runs each app (Coolify)
+  DEVELOPMENT_STATUS.md  What is implemented / verified / outstanding
+```
+
+The independent Admin Portal (`apps/admin`, served under `/admin`) is delivered in the
+follow-up Phase 1 pull request that is stacked on this one.
+
+## Requirements
+- Node.js **20.9 or newer** (see `engines` in `package.json`)
+- PostgreSQL 14+ (developed and tested against PostgreSQL 16)
 
 ## Run locally
 
-1. Install Node.js 20.9+ and PostgreSQL.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
-3. Install packages: `npm install`
-4. Generate Prisma client: `npx prisma generate`
-5. Create database tables: `npx prisma migrate dev --name init`
-6. Start the dev server: `npm run dev`
-7. Open http://localhost:3000
+1. Install dependencies from the repository root (this also generates the Prisma client):
+   ```bash
+   npm install
+   ```
+2. Configure environment variables (never commit real values — `.env*` files are git-ignored):
+   - `packages/db/.env` → `DATABASE_URL` (used by the Prisma CLI). Copy `packages/db/.env.example`.
+   - `apps/storefront/.env.local` → copy `apps/storefront/.env.example`.
+3. Create the database tables:
+   ```bash
+   npm run db:deploy      # apply committed migrations (production-safe)
+   # or, while changing the schema during development:
+   npm run db:migrate
+   ```
+4. Start the Storefront: `npm run dev:storefront` → http://localhost:3000
 
-## Important setup notes
-- The homepage currently uses a small illustrative product catalogue in `src/lib/products.ts`. Replace it with approved supplier products and real product photography before launch.
-- The product API reads from PostgreSQL. Until migrations and database access are configured, it will return a setup message.
-- Add-to-cart is currently a visual prototype interaction only. A persistent cart, customer authentication, checkout, payment verification, admin roles and supplier integrations are not implemented yet.
-- Do not add secret keys to `NEXT_PUBLIC_` variables. Keep Paystack secret keys server-side.
-- Currency display supports NGN and USD, but checkout conversion and FX rate sourcing must be implemented and audited before accepting payments in USD.
-- Never mark an order paid based only on a browser redirect. Verify payment server-side using the payment provider and a signed webhook.
+## Useful scripts (run from the repository root)
+| Script | What it does |
+| --- | --- |
+| `npm run db:generate` | Regenerate the Prisma client from `packages/db/prisma/schema.prisma` |
+| `npm run db:migrate` | Create/apply a development migration (`prisma migrate dev`) |
+| `npm run db:deploy` | Apply committed migrations (`prisma migrate deploy`) — use in staging/production |
+| `npm run dev:storefront` | Storefront dev server on port 3000 |
+| `npm run build` | Generate Prisma client and build the Storefront |
+| `npm run typecheck` | TypeScript checks for every workspace |
 
-## Suggested next implementation steps
-1. Connect the database and seed approved categories/products.
-2. Build persistent cart and customer accounts.
-3. Implement shipping rules and order creation.
-4. Add Paystack initialization, server-side verification and webhook handling.
-5. Build protected admin dashboard and supplier fulfilment workflow.
+## Important notes
+- The homepage and `/shop` still use the small illustrative catalogue in
+  `apps/storefront/src/lib/products.ts`. Replace it with approved products and real photography
+  before launch.
+- `GET /api/products` reads active products from PostgreSQL and returns **customer-safe fields
+  only** — supplier name, supplier SKU and exact stock quantity are never exposed publicly.
+- Add-to-cart is a visual prototype only. Persistent cart, customer accounts, checkout and payment
+  verification are not implemented yet. **Live payments are disabled** pending management approval.
+- Never put secret keys in `NEXT_PUBLIC_` variables. Keep Paystack secret keys server-side.
+- Never mark an order paid based only on a browser redirect. Verify payment server-side using the
+  payment provider and a signed webhook.
 
 ## Brand details
 FLICKER KITCHEN SYNERGY LTD · RC 9414504  
