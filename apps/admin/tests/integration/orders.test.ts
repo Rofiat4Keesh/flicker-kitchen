@@ -25,7 +25,7 @@ async function makeOrder(status: OrderStatus, paymentStatus: PaymentStatus) {
 }
 
 before(async () => {
-  ({ cookie } = await loginAs('STAFF'));
+  ({ cookie } = await loginAs('ADMIN'));
   const c = await prisma.customer.create({ data: { email: `it-customer-${uid()}@flicker.test`, firstName: 'Ada', lastName: `Tester${uid()}`, phone: '+2340000000' } });
   customerId = c.id;
   const p = await prisma.product.create({ data: { name: 'Fixture Pot', slug: `fixture-pot-${uid()}`, priceAmount: '15000' } });

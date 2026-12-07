@@ -114,16 +114,18 @@ export const loginInput = z.object({
   password: z.string().min(1, 'Required').max(PASSWORD_MAX_LENGTH),
 });
 
+export const ADMIN_ROLES = ['SUPER_ADMIN', 'ADMIN', 'PRODUCT_MANAGER', 'ORDER_MANAGER', 'FINANCE_MANAGER', 'SUPPORT_STAFF'] as const;
+
 export const adminUserCreateInput = z.object({
   email: emailSchema,
   name: z.string().trim().min(1, 'Required').max(120),
-  role: z.enum(['OWNER', 'STAFF']),
+  role: z.enum(ADMIN_ROLES),
   password: passwordSchema,
 });
 
 export const adminUserUpdateInput = z.object({
   name: z.string().trim().min(1, 'Required').max(120).optional(),
-  role: z.enum(['OWNER', 'STAFF']).optional(),
+  role: z.enum(ADMIN_ROLES).optional(),
   isActive: z.boolean().optional(),
 });
 

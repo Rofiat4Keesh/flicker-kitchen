@@ -28,8 +28,12 @@ const TONES: Record<string, string> = {
   UNPAID: 'bg-stone-100 text-stone-600',
   SUCCESSFUL: 'bg-emerald-100 text-emerald-800',
   FAILED: 'bg-rose-100 text-rose-800',
-  OWNER: 'bg-flicker-gold/20 text-[#7a5520]',
-  STAFF: 'bg-flicker-sage text-flicker-green',
+  SUPER_ADMIN: 'bg-flicker-gold/20 text-[#7a5520]',
+  ADMIN: 'bg-flicker-sage text-flicker-green',
+  PRODUCT_MANAGER: 'bg-sky-100 text-sky-800',
+  ORDER_MANAGER: 'bg-violet-100 text-violet-800',
+  FINANCE_MANAGER: 'bg-emerald-100 text-emerald-800',
+  SUPPORT_STAFF: 'bg-stone-100 text-stone-700',
 };
 
 export function Badge({ value, label }: { value: string; label?: string }) {

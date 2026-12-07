@@ -22,7 +22,17 @@ export default function LoginForm() {
       setFieldErrors(res.fieldErrors ?? {});
       return;
     }
-    router.replace('/');
+    // Confirm the browser actually kept the session cookie (it silently drops Secure cookies on http://).
+    const me = await api<{ mustChangePassword: boolean }>('/auth/me');
+    if (!me.ok) {
+      setError(
+        window.location.protocol === 'http:'
+          ? 'Your password was accepted, but the browser refused the sign-in cookie because this site uses http:// and the server requires HTTPS cookies (ADMIN_COOKIE_SECURE=true). Open the site over https://, or remove ADMIN_COOKIE_SECURE from the server settings.'
+          : 'Your password was accepted, but the browser did not keep the sign-in cookie. Allow cookies for this site and try again.',
+      );
+      return;
+    }
+    router.replace(me.data.mustChangePassword ? '/change-password' : '/');
     router.refresh();
   }
 

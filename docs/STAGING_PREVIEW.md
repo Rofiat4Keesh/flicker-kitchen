@@ -59,17 +59,26 @@ UPLOAD_DIR=/app/uploads
 PORT=3001
 TRUSTED_PROXY_HOPS=1
 ```
-The site must be served over **HTTPS** (Coolify's default). Admin sign-in cookies are marked Secure.
+HTTPS is recommended. Plain `http://` preview hosts (such as an sslip.io address) also work: the
+sign-in cookie follows the protocol the visitor uses. Do **not** set `ADMIN_COOKIE_SECURE` on an http host.
 
-## 5. One-off setup after the first successful deploy
-Open a terminal in the **Admin** container (Coolify → application → Terminal) and run:
-```bash
-npm run db:deploy
-ADMIN_BOOTSTRAP_EMAIL='<owner email>' ADMIN_BOOTSTRAP_PASSWORD='<12+ character password>' npm run admin:bootstrap
+Initial admin accounts (Admin application only; mark the passwords as secrets):
 ```
-- `db:deploy` creates the tables. It is non-destructive and only applies the committed migrations.
-- `admin:bootstrap` creates the owner's first login. Give the password to the owner privately.
-  Do not save it in Coolify's settings.
+ADMIN_SUPERADMIN_EMAIL=<super admin email>
+ADMIN_SUPERADMIN_PASSWORD=<temporary password, 12+ characters>
+ADMIN_ADMIN_EMAIL=<admin email>
+ADMIN_ADMIN_PASSWORD=<temporary password, 12+ characters>
+```
+
+## 5. First start (automatic)
+When the Admin application starts it:
+1. creates or updates the database tables (`prisma migrate deploy`: non-destructive), and
+2. creates the Super Admin and Admin accounts from the variables above, if those emails do not exist yet.
+
+Check the deploy log for `[migrate] Database is up to date.` and `[provision] ... created ...`.
+Then open `/admin`, sign in with the temporary password and choose your own password when asked.
+After both accounts have signed in, delete the two `*_PASSWORD` variables in Coolify.
+Redeploying never changes existing accounts or passwords.
 
 ## 6. What the owner should see
 - Storefront `/` and `/shop`: until products are added, a clearly labelled **starter preview**

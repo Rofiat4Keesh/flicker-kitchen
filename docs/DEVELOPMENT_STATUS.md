@@ -29,9 +29,12 @@ databases). Nothing has been deployed.
 | Server-side sessions, hashed token, httpOnly/Secure/SameSite=Lax cookie on `/admin`, expiry, logout | Completed and verified | Integration tests check cookie attributes, the SHA-256 token hash in the DB, expiry and logout |
 | Login rate limiting | Completed and verified | 5 failures per IP and account, 20 per IP, 25 per email, over 15 min; returns 429 + Retry-After. In-memory, one process |
 | CSRF protection (same-origin check on every state-changing request) | Completed and verified | Integration tests: foreign or missing Origin → 403 |
-| Owner bootstrap CLI (`npm run admin:bootstrap`, env vars only) | Completed and verified | Manual run: rejects missing or short credentials, creates the Owner once, does nothing on re-run |
-| Role permissions OWNER / STAFF enforced server-side (API + pages) | Completed and verified | Unit test of the permission matrix. Integration: Staff gets 403 on the admin-user APIs and is redirected to `/forbidden` on the users/settings pages |
-| Admin user management (Owner only): create, edit, role, deactivate, reset password; self-protection; last-Owner guard | Completed and verified | Integration tests (sessions revoked on role change, reset and deactivation) |
+| **Admin sign-in fix (preview host):** the session cookie was always `Secure` in production, so browsers dropped it on the plain `http://` Coolify preview and sign-in looped back to the login page. The cookie now follows the visitor's protocol (`X-Forwarded-Proto`), and the login form reports clearly if the browser still refuses the cookie | Completed and verified | Integration test (http → no Secure flag and the session works; https → Secure). Browser test over `http://localhost:3000/admin` with a production build |
+| Database tables created automatically at admin start (`scripts/migrate-on-start.mjs` → `prisma migrate deploy`, non-destructive; `AUTO_MIGRATE=false` to disable) | Completed and verified | `npm start` on an empty database applied all 3 migrations |
+| Initial **Super Admin** and **Admin** provisioning from environment variables at start-up (`src/instrumentation.ts`, `src/server/provision.ts`; also `npm run admin:bootstrap`). Idempotent; never overwrites an existing account; passwords never logged; temporary password must be changed at first sign-in | Completed and verified | Integration test (create, re-run with other values → unchanged, weak values rejected). Start-up log shows both created; log contains no password |
+| Forced password change at first sign-in and after an admin reset (`/admin/change-password`; every other page and API is blocked until done; the new password must differ) | Completed and verified | Integration tests and a browser walkthrough for both accounts |
+| Six roles enforced server-side (API + pages): Super Admin, Admin, Product Manager, Order Manager, Finance Manager, Support Staff. Existing Owner/Staff accounts were renamed in place to Super Admin/Admin by migration `20261208000000_admin_roles` (no data rewritten) | Completed and verified | Unit tests of the matrix; integration tests per role (403 / `/forbidden`); upgrade test on a database with old Owner/Staff rows |
+| Admin user management: Super Admin manages everyone; Admin manages only Product/Order/Finance/Support staff; self-protection; last-Super-Admin guard | Completed and verified | Integration tests (Admin gets 403 on Super Admin/Admin accounts; sessions revoked on role change, reset and deactivation) |
 | Own password change (`/account`) | Implemented but not verified | Built and type-checked. No automated test yet; not exercised in the browser |
 | Dashboard (orders by status, product counts, low stock, recent orders, customers) | Completed and verified | Integration test checks real counts and recent orders; browser check |
 | Products CRUD (all fields, status, flags, category, admin-only supplier fields) | Completed and verified | Integration lifecycle test (draft → active → visible in shop → archived → deleted); browser check |
@@ -43,7 +46,7 @@ databases). Nothing has been deployed.
 | Orders list with filters (status, payment, date, search), detail, fulfilment status updates | Completed and verified | Integration tests: PAID → PROCESSING → SHIPPED → DELIVERED, no skipping or going back, cancel only unpaid PENDING orders |
 | No payment actions (cannot set PAID or REFUNDED) | Completed and verified | Integration test |
 | Customers read-only list and detail | Completed and verified | Integration test (PATCH → 405) |
-| Settings (Owner only, read-only system status, no secrets) | Completed and verified | Page returns 200 for Owner, `/forbidden` for Staff |
+| Settings (Super Admin only, read-only system status, no secrets) | Completed and verified | 200 for Super Admin, `/forbidden` for Admin |
 | One address: shop at `localhost:3000`, Admin Portal at `localhost:3000/admin` (Storefront forwards `/admin` to the separate admin app); one command `npm run dev` / `npm start` | Completed and verified | All 31 integration tests run through `<storefront>/admin`; browser check in dev mode; start/stop checked |
 | Windows local preview (`start-preview.bat`, `docs/LOCAL_PREVIEW.md`) | Implemented but not verified | Could not be run in the Linux development environment |
 | Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
@@ -64,8 +67,8 @@ databases). Nothing has been deployed.
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 21 tests, 21 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 36 tests, 36 passed |
+| `npm run test:unit` | 22 tests, 22 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 39 tests, 39 passed |
 | Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
 | Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
 

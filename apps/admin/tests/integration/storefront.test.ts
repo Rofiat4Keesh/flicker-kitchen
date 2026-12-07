@@ -12,7 +12,7 @@ const quote = (items: unknown) =>
   fetch(`${STOREFRONT_URL}/api/cart/quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) });
 
 before(async () => {
-  ({ cookie } = await loginAs('STAFF'));
+  ({ cookie } = await loginAs('ADMIN'));
   const cat = await call('/api/categories', { cookie, json: { name: `Teaware ${tag}` } });
   categorySlug = cat.body.data.slug;
   const a = await call('/api/products', {

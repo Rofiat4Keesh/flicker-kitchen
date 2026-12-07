@@ -17,7 +17,7 @@ describe('authentication', () => {
   });
 
   test('wrong password and unknown email give the same generic 401', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const a = await login(u.email, 'wrong-password-123456');
     const b = await login(`nobody-${uid()}@flicker.test`, 'wrong-password-123456');
     assert.equal(a.status, 401);
@@ -28,10 +28,10 @@ describe('authentication', () => {
   });
 
   test('successful login sets a secure httpOnly cookie; only a hash of the token is stored', async () => {
-    const u = await createAdmin('OWNER');
-    const res = await login(u.email.toUpperCase(), PASSWORD);
+    const u = await createAdmin('SUPER_ADMIN');
+    const res = await login(u.email.toUpperCase(), PASSWORD, undefined, { 'x-forwarded-proto': 'https' });
     assert.equal(res.status, 200);
-    assert.equal(res.body.data.role, 'OWNER');
+    assert.equal(res.body.data.role, 'SUPER_ADMIN');
     assert.match(res.setCookie, /HttpOnly/i);
     assert.match(res.setCookie, /Secure/i);
     assert.match(res.setCookie, /SameSite=lax/i);
@@ -49,8 +49,19 @@ describe('authentication', () => {
     assert.match(dash.body, /Orders by status/);
   });
 
+  test('on plain http:// the cookie is not marked Secure, so browsers keep it (the preview sign-in loop)', async () => {
+    const u = await createAdmin('ADMIN');
+    const res = await login(u.email, PASSWORD, undefined, { 'x-forwarded-proto': 'http' });
+    assert.equal(res.status, 200);
+    assert.match(res.setCookie, /HttpOnly/i);
+    assert.doesNotMatch(res.setCookie, /;\s*Secure/i);
+    const me = await call('/api/auth/me', { cookie: res.cookie });
+    assert.equal(me.status, 200);
+    assert.equal(me.body.data.email, u.email);
+  });
+
   test('login from another origin is rejected', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const res = await call('/api/auth/login', { json: { email: u.email, password: PASSWORD }, origin: 'https://evil.example' });
     assert.equal(res.status, 403);
     const none = await call('/api/auth/login', { json: { email: u.email, password: PASSWORD }, origin: null });
@@ -58,7 +69,7 @@ describe('authentication', () => {
   });
 
   test('logout deletes the server-side session', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const { cookie } = await login(u.email);
     assert.equal((await call('/api/products', { cookie })).status, 200);
     const out = await call('/api/auth/logout', { method: 'POST', cookie });
@@ -69,7 +80,7 @@ describe('authentication', () => {
   });
 
   test('expired sessions are rejected and removed', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const { cookie } = await login(u.email);
     await prisma.adminSession.updateMany({ where: { adminUserId: u.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
     assert.equal((await call('/api/products', { cookie })).status, 401);
@@ -79,7 +90,7 @@ describe('authentication', () => {
   });
 
   test('deactivated admins cannot sign in and existing sessions stop working', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const { cookie } = await login(u.email);
     await prisma.adminUser.update({ where: { id: u.id }, data: { isActive: false } });
     assert.equal((await call('/api/products', { cookie })).status, 401);
@@ -87,7 +98,7 @@ describe('authentication', () => {
   });
 
   test('login is rate limited after 5 failures (even with the right password)', async () => {
-    const u = await createAdmin('STAFF');
+    const u = await createAdmin('ADMIN');
     const ip = `10.99.${Math.floor(Math.random() * 250)}.1`;
     for (let i = 0; i < 5; i++) assert.equal((await login(u.email, `bad-password-${i}-xxxx`, ip)).status, 401);
     const blocked = await login(u.email, PASSWORD, ip);

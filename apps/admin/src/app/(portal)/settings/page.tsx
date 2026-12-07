@@ -1,4 +1,7 @@
+import { headers } from 'next/headers';
 import { Notice, PageHeader } from '@/components/ui';
+import { ROLE_LABELS, ROLES } from '@/lib/auth/permissions';
+import { cookieSecureFor } from '@/lib/config';
 import { requireAdmin } from '@/lib/auth/current';
 import { getSystemStatus } from '@/server/system';
 
@@ -16,10 +19,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default async function SettingsPage() {
   await requireAdmin('settings:view');
   const s = await getSystemStatus();
+  const secure = cookieSecureFor({ headers: await headers() });
   const count = (role: string, active: boolean) => s.admins.find((a) => a.role === role && a.isActive === active)?._count._all ?? 0;
   return (
     <>
-      <PageHeader title="Settings" description="Owner only. Read-only system status — configuration is changed by DevOps through server environment variables." />
+      <PageHeader title="Settings" description="Super Admin only. Read-only system status — configuration is changed by DevOps through server environment variables." />
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="fk-card" aria-labelledby="storage">
           <h2 id="storage" className="text-lg font-semibold text-flicker-green">Image storage</h2>
@@ -33,9 +37,9 @@ export default async function SettingsPage() {
           <h2 id="security" className="text-lg font-semibold text-flicker-green">Security</h2>
           <dl className="divide-y divide-stone-100">
             <Row label="Session lifetime">{s.sessionTtlHours} hours</Row>
-            <Row label="Secure cookies">{s.cookieSecure ? 'Yes (HTTPS only)' : 'No — only acceptable for local development'}</Row>
+            <Row label="Secure cookies">{secure ? 'Yes (this visit uses HTTPS)' : <span className="text-[#9a4528]">No: this visit uses plain http://. Use HTTPS (a real domain) for production.</span>}</Row>
             <Row label="Active sessions">{s.activeSessions}</Row>
-            <Row label="Admin users">{count('OWNER', true)} active owner(s), {count('STAFF', true)} active staff, {count('OWNER', false) + count('STAFF', false)} deactivated</Row>
+            <Row label="Admin users">{ROLES.map((r) => `${count(r, true)} ${ROLE_LABELS[r]}`).join(' · ')} · {ROLES.reduce((n, r) => n + count(r, false), 0)} deactivated</Row>
           </dl>
         </section>
         <section className="fk-card" aria-labelledby="ops">

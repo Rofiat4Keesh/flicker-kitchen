@@ -4,7 +4,7 @@ import { call, loginAs, prisma, storefront, uid } from './helpers';
 
 let cookie: string;
 before(async () => {
-  ({ cookie } = await loginAs('STAFF'));
+  ({ cookie } = await loginAs('ADMIN'));
 });
 after(() => prisma.$disconnect());
 

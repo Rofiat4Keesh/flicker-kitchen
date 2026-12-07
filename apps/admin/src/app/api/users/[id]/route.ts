@@ -9,5 +9,5 @@ export const GET = withAdmin<P>('adminUsers:manage', async ({ params }) => NextR
 
 export const PATCH = withAdmin<P>('adminUsers:manage', async ({ req, admin, params }) => {
   const input = adminUserUpdateInput.parse(await readJson(req));
-  return NextResponse.json({ data: await updateAdminUser(admin.id, params.id, input) });
+  return NextResponse.json({ data: await updateAdminUser(admin, params.id, input) });
 });

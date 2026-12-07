@@ -64,7 +64,7 @@ type Handler<C> = (ctx: { req: NextRequest; admin: SessionAdmin; params: C }) =>
  * Wraps a route handler so it only runs for a signed-in, active admin whose role has `permission`.
  * Non-GET requests must also pass the same-origin check.
  */
-export function withAdmin<C = Record<string, never>>(permission: Permission | null, handler: Handler<C>) {
+export function withAdmin<C = Record<string, never>>(permission: Permission | null, handler: Handler<C>, opts: { allowPendingPasswordChange?: boolean } = {}) {
   return async (req: NextRequest, context: { params: Promise<C> }) => {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD' && !isSameOrigin(req)) {
@@ -72,6 +72,9 @@ export function withAdmin<C = Record<string, never>>(permission: Permission | nu
       }
       const admin = await getSessionAdmin(req.cookies.get(SESSION_COOKIE)?.value);
       if (!admin) return jsonError(401, 'Your session has expired. Please sign in again.');
+      if (admin.mustChangePassword && !opts.allowPendingPasswordChange) {
+        return jsonError(403, 'You must change your temporary password before continuing.');
+      }
       if (permission && !can(admin.role, permission)) return jsonError(403, 'You do not have permission to do this.');
       const params = context?.params ? await context.params : ({} as C);
       return await handler({ req, admin, params });

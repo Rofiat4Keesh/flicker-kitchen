@@ -132,8 +132,12 @@ model OrderItem {
 // ---------------------------------------------------------------------------
 
 enum AdminRole {
-  OWNER
-  STAFF
+  SUPER_ADMIN
+  ADMIN
+  PRODUCT_MANAGER
+  ORDER_MANAGER
+  FINANCE_MANAGER
+  SUPPORT_STAFF
 }
 
 model AdminUser {
@@ -141,8 +145,10 @@ model AdminUser {
   email        String         @unique
   name         String
   passwordHash String
-  role         AdminRole      @default(STAFF)
+  role         AdminRole      @default(ADMIN)
   isActive     Boolean        @default(true)
+  mustChangePassword Boolean  @default(false)
+  passwordChangedAt  DateTime?
   lastLoginAt  DateTime?
   sessions     AdminSession[]
   createdAt    DateTime       @default(now())

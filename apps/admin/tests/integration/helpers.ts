@@ -15,11 +15,11 @@ export const uid = () => randomBytes(4).toString('hex');
 let defaultIp = `10.0.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
 export const setIp = (ip: string) => (defaultIp = ip);
 
-type ReqOpts = { method?: string; json?: unknown; form?: FormData; cookie?: string; origin?: string | null; ip?: string };
+type ReqOpts = { method?: string; json?: unknown; form?: FormData; cookie?: string; origin?: string | null; ip?: string; headers?: Record<string, string> };
 
 export async function call(path: string, opts: ReqOpts = {}) {
   const method = opts.method ?? (opts.json !== undefined || opts.form ? 'POST' : 'GET');
-  const headers: Record<string, string> = { 'x-forwarded-for': opts.ip ?? defaultIp };
+  const headers: Record<string, string> = { 'x-forwarded-for': opts.ip ?? defaultIp, ...opts.headers };
   if (opts.json !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = opts.cookie;
   const origin = opts.origin === undefined ? ORIGIN : opts.origin;
@@ -42,16 +42,16 @@ export async function call(path: string, opts: ReqOpts = {}) {
 }
 
 /** Creates an admin directly in the database (test fixture) and returns its credentials. */
-export async function createAdmin(role: AdminRole, overrides: { isActive?: boolean } = {}) {
+export async function createAdmin(role: AdminRole, overrides: { isActive?: boolean; mustChangePassword?: boolean } = {}) {
   const email = `it-${role.toLowerCase()}-${uid()}@flicker.test`;
   const user = await prisma.adminUser.create({
-    data: { email, name: `IT ${role} ${uid()}`, role, passwordHash: await hashPassword(PASSWORD), isActive: overrides.isActive ?? true },
+    data: { email, name: `IT ${role} ${uid()}`, role, passwordHash: await hashPassword(PASSWORD), isActive: overrides.isActive ?? true, mustChangePassword: overrides.mustChangePassword ?? false },
   });
   return { ...user, password: PASSWORD };
 }
 
-export async function login(email: string, password = PASSWORD, ip?: string) {
-  const res = await call('/api/auth/login', { json: { email, password }, ip });
+export async function login(email: string, password = PASSWORD, ip?: string, headers?: Record<string, string>) {
+  const res = await call('/api/auth/login', { json: { email, password }, ip, headers });
   const setCookie = res.headers.get('set-cookie') ?? '';
   const token = /fk_admin_session=([^;]+)/.exec(setCookie)?.[1];
   return { ...res, setCookie, token, cookie: token ? `fk_admin_session=${token}` : undefined };

@@ -28,5 +28,5 @@ export async function login(email: string, password: string, meta: { ipAddress: 
   loginLimiters.perAccount.reset(accountKey);
   await prisma.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   const session = await createSession(user.id, meta);
-  return { user: { id: user.id, name: user.name, role: user.role }, ...session };
+  return { user: { id: user.id, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword }, ...session };
 }

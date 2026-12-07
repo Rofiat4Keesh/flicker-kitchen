@@ -10,7 +10,7 @@ let productId: string;
 
 before(async () => {
   assert.ok(UPLOAD_DIR, 'UPLOAD_DIR must be set for image tests');
-  ({ cookie } = await loginAs('STAFF'));
+  ({ cookie } = await loginAs('ADMIN'));
   const p = await call('/api/products', { cookie, json: { name: `Photo Product ${uid()}`, priceAmount: '1000', status: 'ACTIVE', stockQuantity: 3 } });
   productId = p.body.data.id;
 });
