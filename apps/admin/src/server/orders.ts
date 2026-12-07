@@ -92,7 +92,7 @@ export async function updateOrderStatus(id: string, to: OrderStatus, actor: Acto
     }
     await tx.orderEvent.create({ data: { orderId: id, type: `STATUS_${to}`, message, actor: 'ADMIN', actorId: actor.id, actorName: actor.name } });
     if (extra.note) await tx.orderEvent.create({ data: { orderId: id, type: 'NOTE', message: extra.note, internal: true, actor: 'ADMIN', actorId: actor.id, actorName: actor.name } });
-    return tx.order.findUniqueOrThrow({ where: { id }, select: { id: true, status: true, paymentStatus: true, carrier: true, trackingNumber: true } });
+    return tx.order.findUniqueOrThrow({ where: { id }, select: { id: true, orderNumber: true, status: true, paymentStatus: true, carrier: true, trackingNumber: true } });
   });
 }
 

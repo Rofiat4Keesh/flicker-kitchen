@@ -1,4 +1,5 @@
 'use client';
+import { CONSENT_CHANGED, hasConsent } from '@/lib/consent-client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 /**
@@ -66,9 +67,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready) window.localStorage.setItem(CART_KEY, JSON.stringify(items));
   }, [items, ready]);
+  // The wishlist is a functional (optional) feature: it is only stored on this device if the visitor
+  // allowed functional cookies. Without consent it lasts for this page visit only, and is removed
+  // from the device if consent is withdrawn.
+  const [functionalOk, setFunctionalOk] = useState(false);
   useEffect(() => {
-    if (ready) window.localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
-  }, [wishlist, ready]);
+    const sync = () => setFunctionalOk(hasConsent('functional'));
+    sync();
+    window.addEventListener(CONSENT_CHANGED, sync);
+    return () => window.removeEventListener(CONSENT_CHANGED, sync);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    if (functionalOk) window.localStorage.setItem(WISH_KEY, JSON.stringify(wishlist));
+    else window.localStorage.removeItem(WISH_KEY);
+  }, [wishlist, ready, functionalOk]);
 
   // Signed-in customers: merge the saved wishlist with this device's list once, then keep it saved.
   useEffect(() => {

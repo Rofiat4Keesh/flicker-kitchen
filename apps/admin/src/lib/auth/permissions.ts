@@ -18,6 +18,7 @@ export const PERMISSIONS = [
   'settings:view',
   'policies:manage',
   'policies:publish',
+  'audit:view',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

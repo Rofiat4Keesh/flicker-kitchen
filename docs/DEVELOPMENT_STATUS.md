@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Step 3 (checkout, orders and customer accounts), on top of Steps 1–2._
+_Last updated: Step 4 (policies, cookie consent and audit log), on top of Steps 1–3._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -55,7 +55,7 @@ databases). Nothing has been deployed.
 | Out-of-stock products cannot be added | Completed and verified | Integration test and browser check |
 | Checkout and payment | Superseded by Step 3 (checkout works without online payment; Paystack still requires approval) | See Step 3 |
 | Customer sign-in and accounts (`/account`) | Superseded by Step 3 | See Step 3 |
-| Shipping, returns and FAQ pages | Partially implemented | Pages exist with contact details; the policy text needs management approval (no business rules invented) |
+| Shipping, returns and FAQ pages | Superseded by Step 4 | `/shipping`, `/returns`, `/faq` now redirect to the managed policy pages |
 | Demo products (`npm run db:seed:demo`; SKU `DEMO-…`, supplier `DEMO FIXTURE`; refuses `NODE_ENV=production`) | Completed and verified | Ran twice on a fresh database (idempotent). The Windows preview runs it only when there are no products |
 | Brand identity applied to both apps: Deep Indigo #0F2D3A, Vibrant Orange #FF7A00, Warm Cream #FFF6ED, Soft Grey #E6E8EB, Sage #9CB39E; Manrope headings and Inter body (self-hosted woff2, SIL OFL, no font CDN); flame logo mark as inline SVG; slogan “Smarter Kitchen & Home Essentials for Everyday Living.” | Completed and verified (visual) | Both builds pass; screenshots of the home page, product page, admin login and dashboard; fonts confirmed loaded in the browser. Accessibility choice: orange buttons use Deep Indigo text (5.5:1 contrast) instead of white (2.9:1, fails WCAG AA); orange text on light backgrounds uses a darker shade #B35500 |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
@@ -77,7 +77,25 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Admin order detail: contact details, delivery address, activity history, internal notes, stock movements, carrier and tracking number when shipped | Completed and verified | Integration tests; browser check |
 | Cancelling an order returns stock exactly once; every stock change (orders and staff adjustments, with reason and staff member) is recorded and shown per product | Completed and verified | Integration tests; browser walkthrough (stock 11 → 12 after cancel) |
 | Customer password hashes never leave the server (admin APIs return a `registered` flag instead) | Completed and verified | Integration test |
-| Terms / shipping / returns / privacy links at checkout | Partially implemented | Links point to `/policies/...`; the policy pages are the next step |
+| Terms / shipping / returns / privacy links at checkout | Completed and verified | Pages exist (Step 4); they show a “being prepared” notice until a version is published |
+
+## Step 4: policies, cookie consent and audit log
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Additive migration `20261208020000_policies_consent` (`Policy`, `PolicyRevision`, `CookieSettingsRevision`, `CookieConsent`, `AdminAuditLog`) | Completed and verified | Applied by `migrate deploy` on fresh databases and at start-up on the demo database |
+| Nine policy drafts created at admin start-up if missing (Terms, Privacy, Cookie, Billing and Payment, Shipping and Delivery, Returns and Refunds, Order Cancellation, Complaints and Disputes, FAQ). Original text; unconfirmed business decisions marked `[TO CONFIRM]` | Implemented, **requires management approval and legal review** | Start-up log “Created 9 draft policies”; integration test. Decisions listed in `docs/POLICY_REVIEW.md` |
+| Policy workflow in `/admin/policies`: create, edit and save drafts, preview, revision history, approve, publish, unpublish, effective dates, view previous versions; one open draft at a time; approved versions locked; approval refused while `[TO CONFIRM]` remains | Completed and verified | Integration test (full lifecycle, locking, conflicts) and browser walkthrough |
+| Storefront `/policies` and `/policies/[slug]`: only the published version is shown, with effective date and version; table of contents; unpublished → “being prepared” notice; unknown → 404 | Completed and verified | Integration tests; browser check |
+| Policy text cannot inject HTML or unsafe links (rendered as React elements; only `/`, `https://`, `mailto:`, `tel:` links) | Completed and verified | Unit tests and integration test with `<script>`, `<img onerror>` and `javascript:` links |
+| Footer: Policies column, FAQs and **Cookie settings**; checkout and registration link to the policies | Completed and verified | Integration test; browser check |
+| Cookie banner (Accept all / Reject non-essential / Manage preferences, Cookie Policy link); four categories; dismissing is not consent; change or withdraw from the footer; confirmation message; desktop and mobile | Completed and verified | Browser walkthrough (desktop and iPhone 13), integration tests |
+| Consent stored in `fk_consent` + a server record per decision (random id, categories, consent version, timestamps, expiry); no IP, device or customer data | Completed and verified | Integration test checks the stored columns |
+| Re-prompt on expiry or when staff mark a settings change as material | Completed and verified | Unit and integration tests |
+| Optional features respect consent: the device wishlist is stored only with functional consent and removed on withdrawal. No analytics or marketing tools are installed | Completed and verified | Browser walkthrough |
+| `/admin/cookies`: category and banner texts, consent duration, material-change flag, settings history, anonymous consent statistics and recent records | Completed and verified | Integration tests; browser check |
+| Audit log (`/admin/audit`, Super Admin and Admin): policies, cookie settings, admin users, products and order status changes. No passwords or tokens recorded | Completed and verified | Integration tests |
+| Permissions: `policies:manage` and `policies:publish` (Super Admin, Admin), new `audit:view` (Super Admin, Admin); other roles get 403 / `/forbidden` | Completed and verified | Integration test per role |
 
 ## Testing commands and results (this environment)
 
@@ -85,8 +103,9 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 22 tests, 22 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 4 migrations; both apps built and started with `next start`) | 47 tests, 47 passed |
+| `npm run test:unit` | 26 tests, 26 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 5 migrations; both apps built and started with `next start`) | 56 tests, 56 passed |
+| Playwright consent and policy walkthrough (banner, defaults off, dismiss is not consent, wishlist consent, save, reload, footer withdraw, unpublished notice, old URL redirect, admin approval blocked by [TO CONFIRM], edit, preview, approve, publish, shop shows it, audit entry, mobile accept) | Passed, no page errors |
 | Playwright checkout walkthrough (terms required, guest order, cart cleared, tracking, account required, mobile registration, signed-in order, order history, saved address, admin order page, internal note, admin cancel restocks) | Passed after fixing defect 5 |
 | Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
 | Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
@@ -106,8 +125,9 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
    uses readable labels in a fixed order.
 
 ## Outstanding / known limitations
-- **Audit log**: stock movements and order events are recorded (Step 3); a general audit log of
-  other admin actions (products, users, settings) is not built yet.
+- **Audit log** covers policies, cookie settings, admin users, products and order status (plus stock
+  movements and order events). Categories, images and customer reset links are not audited yet.
+- **Policies are not published**: all nine are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
@@ -125,5 +145,6 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
+- Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
 - An email provider for order and account emails.
 - Delivery rates and carriers to show at checkout.

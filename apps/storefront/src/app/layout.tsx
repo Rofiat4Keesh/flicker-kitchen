@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { CartProvider } from '@/components/CartProvider';
+import CookieConsent from '@/components/CookieConsent';
 import { inter, manrope } from '@/fonts';
 export const metadata: Metadata = {
   title: 'FLICKER | Smarter Kitchen & Home Essentials for Everyday Living',
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://flickerkitchensyn.com'),
 };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" className={`${inter.variable} ${manrope.variable}`}><body className="font-sans antialiased"><CartProvider>{children}</CartProvider></body></html>;
+  return <html lang="en" className={`${inter.variable} ${manrope.variable}`}><body className="font-sans antialiased"><CartProvider>{children}</CartProvider><CookieConsent /></body></html>;
 }

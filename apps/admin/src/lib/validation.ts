@@ -144,3 +144,36 @@ export const changeOwnPasswordInput = z.object({
 
 export const imageReorderInput = z.object({ imageIds: z.array(id).min(1).max(100) });
 export const imageUpdateInput = z.object({ alt: optionalText(300) });
+
+// --- Policies and cookie settings ---------------------------------------------------------------
+
+const optionalDate = z.preprocess(
+  emptyToNull,
+  z.union([z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the date picker (YYYY-MM-DD).'), z.null()]).optional(),
+);
+
+export const policyCreateInput = z.object({
+  title: z.string().trim().min(3, 'Use at least 3 characters.').max(120),
+  slug: slugSchema.refine((s) => s.length <= 60, 'Use at most 60 characters.'),
+});
+
+export const policyDraftInput = z.object({
+  title: z.string().trim().min(3, 'Use at least 3 characters.').max(120),
+  body: z.string().trim().min(20, 'The policy text is too short.').max(100_000),
+  changeNote: optionalText(500),
+  effectiveDate: optionalDate,
+});
+
+export const newDraftInput = z.object({ fromRevisionId: z.string().min(1).max(64).optional() });
+
+const cookieText = z.string().trim().min(10, 'Use at least 10 characters.').max(1000);
+export const cookieSettingsInput = z.object({
+  bannerText: cookieText,
+  necessaryText: cookieText,
+  functionalText: cookieText,
+  analyticsText: cookieText,
+  marketingText: cookieText,
+  consentDurationDays: z.coerce.number().int('Whole days only.').min(30, 'At least 30 days.').max(395, 'At most 395 days (13 months).'),
+  materialChange: z.boolean().default(false),
+  changeNote: optionalText(500),
+});
