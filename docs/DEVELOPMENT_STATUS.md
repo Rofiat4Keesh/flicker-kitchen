@@ -44,6 +44,7 @@ databases). Nothing has been deployed.
 | No payment actions (cannot set PAID or REFUNDED) | Completed and verified | Integration test |
 | Customers read-only list and detail | Completed and verified | Integration test (PATCH → 405) |
 | Settings (Owner only, read-only system status, no secrets) | Completed and verified | Page returns 200 for Owner, `/forbidden` for Staff |
+| Windows local preview (`start-preview.bat`, `docs/LOCAL_PREVIEW.md`) | Implemented but not verified | Could not be run in the Linux development environment |
 | Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
 | Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |

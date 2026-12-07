@@ -52,7 +52,7 @@ volume in backups.
 | --- | --- | --- |
 | `DATABASE_URL` | yes | Same database as the Storefront (secret) |
 | `UPLOAD_DIR` | yes | Same volume path as the Storefront |
-| `PORT` | no | Defaults to 3001 |
+| `PORT` | — | Fixed at 3001 (`next start -p 3001`), so it works the same on Windows and Linux. Set the Coolify port to 3001 |
 | `UPLOAD_MAX_BYTES` | no | Max image size, default 5242880 (5 MB) |
 | `ADMIN_SESSION_TTL_HOURS` | no | Session lifetime, default 12 |
 | `ADMIN_COOKIE_SECURE` | no | Defaults to secure in production. Only set `false` for a non-HTTPS internal test host |
@@ -71,7 +71,7 @@ npm run build:storefront                 # Storefront service
 npm run start:storefront                 # next start (honours $PORT)
 
 npm run build:admin                      # Admin service
-npm run start:admin                      # next start (honours $PORT)
+npm run start:admin                      # next start on port 3001
 ```
 
 ### First Owner account (once, after the first migration)
