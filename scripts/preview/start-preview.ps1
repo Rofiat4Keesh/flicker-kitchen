@@ -99,6 +99,12 @@ if (-not (Test-Path (Join-Path $Root 'node_modules\next'))) {
 Step 'Applying database migrations'
 Run $npm @('run', 'db:deploy')
 
+$products = & $psql -h localhost -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "Product"'
+if ($products -eq '0') {
+  Step 'Adding demo products so the shop has something to click (marked DEMO-, delete them any time in the Admin Portal)'
+  Run $npm @('run', 'db:seed:demo')
+}
+
 $admins = & $psql -h localhost -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "AdminUser"'
 if ($admins -eq '0') {
   Step 'Create your Admin Portal login (stored only in this preview database)'

@@ -23,10 +23,17 @@ project's `.preview\` folder.
 5. Your browser opens:
    - Shop: http://localhost:3000
    - Admin Portal: http://localhost:3000/admin
+   On an empty database the first run adds four demo products (SKU `DEMO-…`) so you can try
+   Add to cart, the cart and the wishlist. Delete or archive them in the Admin Portal any time.
 6. To stop, go back to the black window and press **Enter**.
 
 The next time, double-click `start-preview.bat` again: it starts in under a minute.
 After downloading a newer version of the code into a new folder, the first run builds again.
+
+### Already running an older copy?
+Download the ZIP again, extract it into a **new** folder, and double-click `start-preview.bat`.
+If you use the commands instead (`npm run dev`), run `npm install`, `npm run db:deploy` and
+`npm run db:seed:demo` first.
 
 ## If something goes wrong
 - Look at the red **PROBLEM:** message in the window, or the `.log` files in `.preview\`.

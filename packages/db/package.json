@@ -18,7 +18,8 @@
     "migrate:deploy": "prisma migrate deploy",
     "migrate:status": "prisma migrate status",
     "typecheck": "tsc --noEmit",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "seed:demo": "tsx prisma/demo-fixtures.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.14.0"

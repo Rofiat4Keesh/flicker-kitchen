@@ -40,12 +40,18 @@ docs/
    # or, while changing the schema during development:
    npm run db:migrate
    ```
-4. Create the first Owner account (credentials come from environment variables, never from code):
+4. *(Optional, development only)* Add four clearly-marked demo products (SKU prefix `DEMO-`) so
+   the shop has something to click. Safe to run more than once; refuses to run when `NODE_ENV=production`:
+   ```bash
+   npm run db:seed:demo
+   ```
+   Delete or archive them any time from the Admin Portal.
+5. Create the first Owner account (credentials come from environment variables, never from code):
    ```bash
    ADMIN_BOOTSTRAP_EMAIL=you@example.com ADMIN_BOOTSTRAP_PASSWORD='a long passphrase' \
    DATABASE_URL=postgresql://... npm run admin:bootstrap
    ```
-5. Start everything with **one command**:
+6. Start everything with **one command**:
    ```bash
    npm run dev
    ```
@@ -62,6 +68,7 @@ docs/
 | `npm run db:generate` | Regenerate the Prisma client from `packages/db/prisma/schema.prisma` |
 | `npm run db:migrate` | Create/apply a development migration (`prisma migrate dev`) |
 | `npm run db:deploy` | Apply committed migrations (`prisma migrate deploy`) — use in staging/production |
+| `npm run db:seed:demo` | Development only: add/refresh 4 demo products (SKU `DEMO-…`, supplier `DEMO FIXTURE`) |
 | `npm run dev` | **Shop at http://localhost:3000 and Admin Portal at http://localhost:3000/admin** (development) |
 | `npm start` | The same two addresses in production mode (run `npm run build` first) |
 | `npm run dev:storefront` | Storefront dev server on port 3000 only |

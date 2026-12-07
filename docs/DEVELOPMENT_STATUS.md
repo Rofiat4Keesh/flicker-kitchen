@@ -47,6 +47,13 @@ databases). Nothing has been deployed.
 | One address: shop at `localhost:3000`, Admin Portal at `localhost:3000/admin` (Storefront forwards `/admin` to the separate admin app); one command `npm run dev` / `npm start` | Completed and verified | All 31 integration tests run through `<storefront>/admin`; browser check in dev mode; start/stop checked |
 | Windows local preview (`start-preview.bat`, `docs/LOCAL_PREVIEW.md`) | Implemented but not verified | Could not be run in the Linux development environment |
 | Storefront `/` and `/shop` read active products from the DB | Completed and verified | Integration test: a product edited in admin shows on `/shop` and `/` |
+| Storefront buttons: Add to cart (cards and product page, with quantity), cart badge, View cart, product pages `/products/[slug]`, wishlist, search, category / new-arrival filters, mobile menu, footer links | Completed and verified | Integration tests (`storefront.test.ts`) and Playwright click-through on production builds, no page errors |
+| Cart: stored in the browser (product ids and quantities only), **priced on the server** (`POST /api/cart/quote`); browser prices ignored; draft, archived and unknown products dropped; stock checked without revealing quantities | Completed and verified | Integration tests (price tampering, removal, stock change in admin reflected immediately, invalid input → 400) |
+| Out-of-stock products cannot be added | Completed and verified | Integration test and browser check |
+| Checkout and payment | Not implemented (requires management approval: Paystack) | Cart shows a disabled "Checkout coming soon" button and a contact link |
+| Customer sign-in and accounts (`/account`) | Not implemented | Page says it is coming soon |
+| Shipping, returns and FAQ pages | Partially implemented | Pages exist with contact details; the policy text needs management approval (no business rules invented) |
+| Demo products (`npm run db:seed:demo`; SKU `DEMO-…`, supplier `DEMO FIXTURE`; refuses `NODE_ENV=production`) | Completed and verified | Ran twice on a fresh database (idempotent). The Windows preview runs it only when there are no products |
 | Branding (FLICKER palette, typography) | Completed and verified (visual) | Same Tailwind theme as the storefront; screenshots checked |
 | Responsive layout | Completed and verified (visual) | Desktop 1366 px and iPhone 13 screenshots, mobile menu |
 | Accessibility | Partially implemented | Labelled controls, field errors linked to inputs, live regions, skip link, `aria-current`, focus rings. No automated audit (axe or Lighthouse) or screen-reader test yet |
@@ -58,7 +65,8 @@ databases). Nothing has been deployed.
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 21 tests, 21 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 31 tests, 31 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; both migrations; both apps built and started with `next start`) | 36 tests, 36 passed |
+| Playwright storefront click-through (add to cart from home, badge, View cart, quantity +/−, subtotal, product page quantity, out-of-stock, wishlist, search, category tile, remove, cart survives reload, mobile menu, info pages) | Passed after fixing two defects (below) |
 | Playwright click-through (login error, login, create category/product, upload image, inventory adjust, order status, create staff, staff denied `/users`, storefront shows uploaded image, mobile menu) | Passed after fixing one defect (below) |
 
 ### Defects found and fixed during QA
@@ -67,6 +75,9 @@ databases). Nothing has been deployed.
    `apps/admin/src/components/api-client.ts`.
 2. The integration script could hit a stale server already on its port. It now refuses to start
    when the ports are busy, and stops its servers on exit.
+3. Storefront buttons did nothing (no cart, no product pages, dead header links). Implemented
+   the cart, product pages, wishlist, search and filters, and linked every header and footer item to a real page.
+4. The product page had no wishlist button, and the header badge numbers were clipped. Both fixed.
 
 ## Outstanding / known limitations
 - **Audit log and stock-movement history**: stock changes and admin actions are not recorded
@@ -75,7 +86,8 @@ databases). Nothing has been deployed.
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
 - **Stock is not changed by order status changes** (no reservation or restock rules approved yet).
-- **No checkout yet**, so real orders/customers only exist as test fixtures.
+- **No checkout yet**, so real orders/customers only exist as test fixtures. The cart works up to checkout.
+- **Product photos from external URLs** (the demo products use Unsplash) could not be loaded in the development sandbox; uploaded images were verified instead.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
   only fixes are major upgrades (`prisma@7`, `next@16`) → **requires approval**.
