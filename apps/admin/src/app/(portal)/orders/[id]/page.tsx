@@ -142,7 +142,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <section className="fk-card space-y-3" aria-labelledby="fulfil">
             <h2 id="fulfil" className="text-lg font-semibold text-flicker-indigo">Fulfilment</h2>
             {can(admin.role, 'orders:update') ? <OrderStatusForm orderId={o.id} allowed={allowed} /> : <p className="text-sm text-stone-600">You can view this order but not change it.</p>}
-            <Notice tone="warn">Orders are marked paid only when Paystack verifies the payment (test mode). Manual "mark paid", refunds and live payments are not enabled.</Notice>
+            <Notice tone="warn">Orders are marked paid only when MPGS confirms the payment to our server (test mode). Manual "mark paid", refunds and live payments are not enabled.</Notice>
           </section>
           {awaitingQuote && canEdit && (
             <section className="fk-card space-y-3" aria-labelledby="quote">
@@ -163,7 +163,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <section className="fk-card space-y-1 text-sm" aria-labelledby="pay">
             <h2 id="pay" className="text-lg font-semibold text-flicker-indigo">Payment record</h2>
             <p>Status: <Badge value={o.paymentStatus} /></p>
-            {o.paymentStatus === 'SUCCESSFUL' && o.paymentTestMode && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="test-payment">TEST payment (Paystack test mode): no money was received.</p>}
+            {o.paymentStatus === 'SUCCESSFUL' && o.paymentTestMode && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="test-payment">TEST payment (test mode): no money was received.</p>}
             <p className="text-stone-600">Reference: {o.paymentReference ?? '—'}{o.paymentProvider ? ` · ${o.paymentProvider}` : ''}{o.paidAt ? ` · paid ${formatDate(o.paidAt)}` : ''}</p>
             <p className="text-xs text-stone-500" data-testid="dispatch-rule">{dispatchBlocked ? `Dispatch blocked: ${dispatchBlocked}` : 'Payment verified: parcels may be dispatched.'}</p>
             {payments.length > 0 && <ul className="space-y-1 text-xs text-stone-600" data-testid="payment-attempts">{payments.map((p) => <li key={p.id}>{formatDate(p.createdAt)} · {p.reference} · ₦{(p.amountMinor / 100).toLocaleString('en-NG')} · <Badge value={p.status} />{p.testMode ? ' · test' : ''}{p.gatewayResponse ? ` · ${p.gatewayResponse}` : ''}</li>)}</ul>}

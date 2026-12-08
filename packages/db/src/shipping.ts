@@ -7,7 +7,8 @@
  *                       (above the last band the fee is quoted by staff)
  *   PER_KG zones:       fee = base fee + per-kg fee x max(0, chargeable weight - weight included)
  * Fees, bands and delivery estimates are entered by staff (the approved Nigerian configuration
- * below is management's decision of December 2026). When anything needed is missing (no zone,
+ * below is management's decision of December 2026; the provisional international rate is described
+ * at PROVISIONAL_INTERNATIONAL). When anything needed is missing (no zone,
  * no fees, a product without a weight, a non-naira order, or a parcel above the last band) the
  * result is "to be confirmed" and staff send the customer a quotation before payment.
  */
@@ -153,7 +154,38 @@ export function canonicalState(input: string | null | undefined): (typeof NIGERI
   return STATE_KEYS.get(key) ?? STATE_ALIASES[key] ?? null;
 }
 
-/** Picks the active international zone covering a country code (lowest sort order first). */
+/**
+ * Picks the active international zone for a country: a zone that lists the country wins; otherwise
+ * an "all other countries" zone (an international zone with an empty country list) applies.
+ */
 export function zoneForCountry<T extends { countries: string[]; isActive: boolean; sortOrder: number; kind: string }>(zones: T[], country: string): T | null {
-  return zones.filter((z) => z.isActive && z.kind === 'INTERNATIONAL' && z.countries.includes(country)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
+  const intl = zones.filter((z) => z.isActive && z.kind === 'INTERNATIONAL').sort((a, b) => a.sortOrder - b.sortOrder);
+  return intl.find((z) => z.countries.includes(country)) ?? intl.find((z) => z.countries.length === 0) ?? null;
 }
+
+/** An international zone with no listed countries covers every country not listed in another zone. */
+export const isAllOtherCountries = (z: { kind: string; countries: string[] }) => z.kind === 'INTERNATIONAL' && z.countries.length === 0;
+
+/**
+ * Provisional international rate (management instruction, December 2026: "publish realistic
+ * provisional international shipping rates using Jumia, Jiji and Temu as references").
+ * No courier contract or export rate card exists yet, so this is NOT a verified courier rate.
+ * How each figure was derived (references checked 8 December 2026):
+ * - Per-kg charge: Jumia Global's published cross-border rate for Nigeria, US$15 per kg of chargeable
+ *   weight (greater of actual and volumetric weight), jumia-global.com/pricecommission.
+ * - First 2 kg: 2 kg x US$15, matching the 2 kg first band used for Nigerian deliveries.
+ * - Estimate: Jumia Global quotes 10-20 days to Nigeria and Temu 8-14 business days; the longer
+ *   window is used, in business days.
+ * - Naira: CBN official rate about NGN 1,390 per US$ on 8 December 2026, rounded up to NGN 1,400.
+ * - Jiji: publishes no international shipping (seller-arranged delivery within Nigeria only), so it
+ *   gives no price input. Temu's free/US$12.90 express offers are subsidised, so express is not offered.
+ * Staff can change or replace it in Admin -> Shipping; a zone listing a country takes priority.
+ */
+export const PROVISIONAL_INTERNATIONAL = {
+  name: 'International (provisional)',
+  description: 'Provisional rate pending a courier contract: US$15/kg (Jumia Global cross-border rate) at NGN 1,400/US$; first 2 kg NGN 42,000, then NGN 21,000 per kg. Estimate from Jumia Global (10–20 days) and Temu (8–14 business days). Jiji publishes no international shipping. Not a verified courier rate.',
+  baseFee: 42000,
+  perKgFee: 21000,
+  includedKg: 2,
+  estimate: '10–20 business days (provisional rate)',
+} as const;

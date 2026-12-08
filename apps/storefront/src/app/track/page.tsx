@@ -4,9 +4,10 @@ import TrackForm from '@/components/TrackForm';
 export const metadata = { title: 'Track your order | FLICKER', description: 'Check the status of your Flicker Kitchen order with your order number and email address.' };
 
 const PAYMENT_RESULT: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
-  paid: { tone: 'ok', text: 'Thank you: your payment is confirmed (Paystack test mode, no money was taken). Enter your email to see your order.' },
+  paid: { tone: 'ok', text: 'Thank you: your payment is confirmed (MPGS test mode, no money was taken). Enter your email to see your order.' },
   already_paid: { tone: 'ok', text: 'This payment was already confirmed. Enter your email to see your order.' },
-  pending: { tone: 'warn', text: 'We are still waiting for Paystack to confirm your payment. Check again in a few minutes.' },
+  pending: { tone: 'warn', text: 'We are still waiting for the payment gateway to confirm your payment. Check again in a few minutes.' },
+  cancelled: { tone: 'warn', text: 'You left the payment page without paying. Nothing was charged; you can pay later from your order.' },
   failed: { tone: 'warn', text: 'The payment was not completed. You can try again from your order.' },
   mismatch: { tone: 'warn', text: 'We could not match this payment to your order. Our team will check it and contact you.' },
   order_closed: { tone: 'warn', text: 'This order can no longer be paid. Our team will contact you about your payment.' },

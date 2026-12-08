@@ -20,7 +20,7 @@ export const ADMIN_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 
 /** Returns null when allowed, otherwise a human-readable reason. */
 export function checkTransition(from: OrderStatus, to: OrderStatus, paymentStatus: PaymentStatus, paymentTestMode = false): string | null {
-  if (to === 'PAID' || to === 'REFUNDED') return 'Payment statuses can only be set by verified payment processing (Paystack), never by hand.';
+  if (to === 'PAID' || to === 'REFUNDED') return 'Payment statuses can only be set by verified payment processing (MPGS), never by hand.';
   if (from === to) return 'The order already has this status.';
   if (!ADMIN_TRANSITIONS[from].includes(to)) return `An order cannot move from ${from} to ${to}.`;
   if (to === 'CANCELLED' && (paymentStatus === 'SUCCESSFUL' || paymentStatus === 'PENDING')) {

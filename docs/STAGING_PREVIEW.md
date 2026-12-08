@@ -3,7 +3,7 @@
 **Goal:** a private, clickable test copy of the website and Admin Portal at
 `https://staging.flickerkitchensyn.com`, built from the latest `main`. It is **not production**:
 - Use a **new, empty staging database**. Never point it at production data.
-- Live payments stay disabled (leave the Paystack variables empty).
+- Live payments stay disabled (leave the MPGS variables empty, or use an MPGS TEST merchant profile only).
 - Search engines are kept out of the admin. Tell people the staging address only if they need it.
 
 Branch to deploy: `main`.

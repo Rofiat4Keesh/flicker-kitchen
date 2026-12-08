@@ -1,6 +1,6 @@
 # FLICKER KITCHEN SYNERGY LTD. — customer policies for legal review
 
-_Text set 3. Generated from the code; do not edit by hand. These texts are published in the shop on management's instruction; publication is not a legal review._
+_Text set 4. Generated from the code; do not edit by hand. These texts are published in the shop on management's instruction; publication is not a legal review._
 
 ## Purpose of this pack
 
@@ -10,9 +10,9 @@ These are the 12 customer-facing policies of the FLICKER online shop, exactly as
 
 - Delivery to all 36 states and the FCT through seven approved zones (Lagos ₦4,000; Ogun ₦5,000; Southwest ₦7,500; Abuja/FCT ₦10,000; South-South & Southeast ₦12,500; North Central ₦12,500; Northwest & Northeast ₦15,000) with approved estimates from 1–3 to 5–10 business days.
 - Delivery fee = zone base fee × weight multiplier (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg); above 20 kg quoted manually. Chargeable weight is the greater of actual and volumetric weight (L × W × H ÷ 5,000). Express delivery is not offered.
-- International delivery can be requested for any listed country; it is always quoted by staff from a courier rate before payment. Customs duties are payable by the recipient.
+- International delivery to any listed country at a provisional rate (management instruction, December 2026): ₦42,000 for the first 2 kg plus ₦21,000 per additional kg, estimate 10–20 business days. It is derived from published cross-border references (Jumia Global US$15/kg; Jumia Global and Temu delivery times; Jiji publishes no international shipping) at ₦1,400/US$, and is not a verified courier rate. Staff can set verified per-country rates, which take priority. Customs duties are payable by the recipient.
 - Orders may ship in several parcels (for example from different suppliers); the delivery fee is charged once per order.
-- No online payment yet: nothing is charged when an order is placed. Orders are saved as "Pending payment"; staff contact the customer to confirm availability, any delivery fee not shown, and how to pay.
+- No live online payment yet (an MPGS card gateway is built in test mode only, with no credentials): nothing is charged when an order is placed. Orders are saved as "Pending payment"; staff contact the customer to confirm availability, any delivery fee not shown, and how to pay.
 - Prices are set and charged in Nigerian Naira. Prices can be displayed as estimates in USD, GBP or EUR, using a rate entered by staff or (if management switches it on) fetched from a published rate provider; a staff-entered rate takes priority.
 - Some products are sent out by suppliers on FLICKER's behalf; FLICKER remains the seller.
 - Customer accounts, wishlists and moderated reviews (verified purchasers only). Cookie consent banner; no analytics or marketing cookies in use. No marketing messages, order emails or SMS are sent.
@@ -46,7 +46,7 @@ Each policy appears at `/policies/<slug>`. Links between policies use those addr
 
 ## Terms and Conditions
 
-_Address: /policies/terms · Status: published (system text set 3)_
+_Address: /policies/terms · Status: published (system text set 4)_
 
 These terms apply when you browse the FLICKER website, create an account or place an order with FLICKER KITCHEN SYNERGY LTD. ("FLICKER", "we", "us"). Please read them before you order. By placing an order you confirm that you have read and accept them.
 
@@ -108,7 +108,7 @@ These terms are governed by the laws of the Federal Republic of Nigeria. Please 
 
 ## Privacy Policy
 
-_Address: /policies/privacy · Status: published (system text set 3)_
+_Address: /policies/privacy · Status: published (system text set 4)_
 
 This policy explains what personal information FLICKER KITCHEN SYNERGY LTD. collects, why, who we share it with, how long we keep it and your rights. We aim to handle personal information in line with the Nigeria Data Protection Act 2023 (NDPA).
 
@@ -169,7 +169,7 @@ We publish changes on this page with a new effective date.
 
 ## Cookie Policy
 
-_Address: /policies/cookies · Status: published (system text set 3)_
+_Address: /policies/cookies · Status: published (system text set 4)_
 
 This policy explains how FLICKER uses cookies and similar technologies (such as your browser's local storage) and how you can control them.
 
@@ -212,7 +212,7 @@ See our [Privacy Policy](/policies/privacy).
 
 ## Billing and Payment Policy
 
-_Address: /policies/billing · Status: published (system text set 3)_
+_Address: /policies/billing · Status: published (system text set 4)_
 
 This policy explains prices, charges, currencies and payment at FLICKER.
 
@@ -225,7 +225,7 @@ This policy explains prices, charges, currencies and payment at FLICKER.
 You can view prices in US dollars ($), British pounds (£) or euros (€). These are **estimates only**, converted from naira using the exchange rate in force: either a rate entered by our team or, when our team allows it, a rate fetched automatically from a published rate provider. A rate entered by our team always takes priority. The rate, its source and its date are shown next to converted prices. Your bank or card provider may use a different rate. You pay in naira.
 
 ### Delivery fee
-Where we have a delivery rate for your state and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. Otherwise (including international deliveries and parcels above 20 kg) it shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. The delivery fee is charged **once per order**, even if your order arrives in several parcels. See our [Shipping and Delivery Policy](/policies/shipping).
+Where we have a delivery rate for your destination and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. This includes international deliveries, which are charged at a provisional rate (see our Shipping and Delivery Policy). Otherwise (for example parcels above 20 kg within Nigeria, or items without a recorded weight) it shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. The delivery fee is charged **once per order**, even if your order arrives in several parcels. See our [Shipping and Delivery Policy](/policies/shipping).
 
 ### How to pay
 **Online card payment is not available yet, and nothing is charged when you place an order.** Your order is saved as *Pending payment*. Our team contacts you to confirm the total and how to pay.
@@ -257,12 +257,12 @@ We may ask you to confirm your identity or payment before processing an order, a
 
 ## Shipping and Delivery Policy
 
-_Address: /policies/shipping · Status: published (system text set 3)_
+_Address: /policies/shipping · Status: published (system text set 4)_
 
 This policy explains where we deliver, how delivery fees are worked out, delivery estimates and what to expect.
 
 ### Where we deliver
-We deliver to all **36 states and the Federal Capital Territory**, grouped into seven delivery zones. Pickup points are not currently offered. We also deliver **outside Nigeria on quotation** (see "International delivery" below).
+We deliver to all **36 states and the Federal Capital Territory**, grouped into seven delivery zones. Pickup points are not currently offered. We also deliver **outside Nigeria** at a provisional rate (see "International delivery" below).
 
 ### Delivery zones, fees and estimates
 | Zone | States | Base fee | Estimated delivery |
@@ -293,12 +293,19 @@ When we have the weight of every item, the fee is **shown at checkout** before y
 The delivery fee is charged **once per order**, even if your order arrives in several parcels (for example when items are sent by different suppliers). Express delivery is not currently offered.
 
 ### International delivery
-You can choose a country outside Nigeria at checkout. International delivery is **quoted individually**: we do not show a price until we have a confirmed rate from a courier.
-1. Place your order; it is saved as "Pending payment" with "shipping quotation requested". Nothing is charged.
-2. Our team sends you a quotation with the delivery fee, the courier and the estimated delivery time, or tells you if we cannot deliver to your address.
-3. You pay only if you accept the quotation; otherwise you can cancel free of charge.
+You can choose a country outside Nigeria at checkout. Until we have a confirmed courier contract, international delivery is charged at a **provisional rate**:
 
-**Customs:** international parcels may be subject to import duties, taxes and customs fees set by the destination country. These are **not included** in our prices or delivery quotation and are payable by the recipient to the courier or customs authority. You are responsible for any import rules for your country; we provide the item descriptions and values the courier needs for the customs declaration.
+| Destination | First 2 kg | Each additional kg | Estimated delivery |
+| --- | --- | --- | --- |
+| All countries outside Nigeria | ₦42,000 | ₦21,000 | 10–20 business days (provisional) |
+
+The fee uses the same chargeable weight as deliveries within Nigeria. For example, a 3 kg parcel costs ₦42,000 + ₦21,000 = ₦63,000. The fee and estimate are **shown at checkout** and included in your order total. This rate is provisional: it is based on published cross-border delivery charges and times, not on a confirmed courier rate, and it may change. Any change applies only to orders placed after it.
+
+If an item has no recorded weight, or we cannot deliver to your address at this rate, the order is saved as "Pending payment" and our team contacts you **before you pay**:
+1. Our team sends you a quotation with the delivery fee, the courier and the estimated delivery time, or tells you if we cannot deliver to your address.
+2. You pay only if you accept the quotation; otherwise you can cancel free of charge.
+
+**Customs:** international parcels may be subject to import duties, taxes and customs fees set by the destination country. These are **not included** in our prices, delivery fee or delivery quotation and are payable by the recipient to the courier or customs authority. You are responsible for any import rules for your country; we provide the item descriptions and values the courier needs for the customs declaration.
 
 ### Delivery estimates
 The estimates above are shown on the product page and at checkout. They start once your order is confirmed and paid, exclude weekends and public holidays, are given in good faith and **are not guarantees**. Parcels sent directly by a supplier may arrive separately.
@@ -327,7 +334,7 @@ Please check your details carefully. If delivery fails because of a wrong or inc
 
 ## Order Processing Policy
 
-_Address: /policies/order-processing · Status: published (system text set 3)_
+_Address: /policies/order-processing · Status: published (system text set 4)_
 
 This policy explains what happens between placing your order and receiving it.
 
@@ -367,7 +374,7 @@ Your order may be packed by us or sent directly by our supplier, and items from 
 
 ## Returns and Refunds Policy
 
-_Address: /policies/returns · Status: published (system text set 3)_
+_Address: /policies/returns · Status: published (system text set 4)_
 
 We want you to love what you ordered. This policy explains when and how you can return a product and how refunds work. It does not affect your statutory rights under Nigerian law, including the right to goods that are of satisfactory quality, fit for purpose and as described.
 
@@ -406,7 +413,7 @@ We inspect returned items as soon as they arrive and tell you the outcome. If an
 
 ## Order Cancellation Policy
 
-_Address: /policies/cancellation · Status: published (system text set 3)_
+_Address: /policies/cancellation · Status: published (system text set 4)_
 
 This policy explains when and how an order can be cancelled.
 
@@ -437,7 +444,7 @@ Refunds are made as described in our [Billing and Payment Policy](/policies/bill
 
 ## Warranty and Product Care Policy
 
-_Address: /policies/warranty · Status: published (system text set 3)_
+_Address: /policies/warranty · Status: published (system text set 4)_
 
 This policy explains warranties on FLICKER products and how to make a claim. Your statutory rights as a consumer apply whether or not a product has a warranty.
 
@@ -469,7 +476,7 @@ Subject to the manufacturer's terms and your statutory rights, a manufacturer's 
 
 ## Customer Complaints and Dispute Resolution
 
-_Address: /policies/complaints · Status: published (system text set 3)_
+_Address: /policies/complaints · Status: published (system text set 4)_
 
 If something has gone wrong, we want to hear about it and put it right.
 
@@ -497,7 +504,7 @@ You may contact the Federal Competition and Consumer Protection Commission (FCCP
 
 ## Acceptable Use Policy
 
-_Address: /policies/acceptable-use · Status: published (system text set 3)_
+_Address: /policies/acceptable-use · Status: published (system text set 4)_
 
 This policy sets out how the FLICKER website, accounts, wishlists and reviews may be used. It forms part of our [Terms and Conditions](/policies/terms).
 
@@ -536,7 +543,7 @@ Report misuse, suspicious messages or inappropriate reviews to us:
 
 ## Frequently Asked Questions
 
-_Address: /policies/faq · Status: published (system text set 3)_
+_Address: /policies/faq · Status: published (system text set 4)_
 
 ### Ordering
 #### How do I place an order?
@@ -557,10 +564,10 @@ You chose to view prices in dollars, pounds or euros. These are estimates conver
 
 ### Delivery
 #### Where do you deliver?
-To all 36 states and the FCT. We also deliver abroad on quotation: choose your country at checkout and our team sends you a shipping quote before you pay.
+To all 36 states and the FCT. We also deliver abroad: choose your country at checkout to see the provisional international delivery fee and estimate before you order.
 
 #### How much is delivery?
-It depends on your delivery zone and the chargeable weight of your order: the zone's base fee (from ₦4,000 in Lagos) multiplied by the weight band (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg). Above 20 kg, and for international orders, our team quotes the fee before you pay. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
+It depends on your delivery zone and the chargeable weight of your order: the zone's base fee (from ₦4,000 in Lagos) multiplied by the weight band (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg). Above 20 kg within Nigeria, our team quotes the fee before you pay. International delivery is charged at a provisional rate of ₦42,000 for the first 2 kg plus ₦21,000 for each additional kg. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
 
 #### How long will delivery take?
 Each zone has an estimate, from 1–3 business days in Lagos to 5–10 business days in the Northwest and Northeast. It is shown on the product page and at checkout. Estimates start once your order is confirmed and paid, and are not guarantees.
@@ -569,7 +576,7 @@ Each zone has an estimate, from 1–3 business days in Lagos to 5–10 business 
 Not yet. Standard delivery is used for all orders.
 
 #### Will I pay customs duties on an international order?
-Import duties, taxes and customs fees set by the destination country are not included in our prices or delivery quote, and are paid by the recipient.
+Import duties, taxes and customs fees set by the destination country are not included in our prices or delivery fee, and are paid by the recipient.
 
 #### How do I track my order?
 Use [Track your order](/track) with your order number and email, or sign in to your account.

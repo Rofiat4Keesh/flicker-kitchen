@@ -101,7 +101,7 @@ docs/
   only** — supplier name, supplier SKU and exact stock quantity are never exposed publicly.
 - Add-to-cart is a visual prototype only. Persistent cart, customer accounts, checkout and payment
   verification are not implemented yet. **Live payments are disabled** pending management approval.
-- Never put secret keys in `NEXT_PUBLIC_` variables. Keep Paystack secret keys server-side.
+- Never put secret keys in `NEXT_PUBLIC_` variables. Keep payment credentials (MPGS merchant ID and API password) server-side.
 - Never mark an order paid based only on a browser redirect. Verify payment server-side using the
   payment provider and a signed webhook.
 

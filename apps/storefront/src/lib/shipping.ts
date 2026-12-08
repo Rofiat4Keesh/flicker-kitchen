@@ -44,7 +44,8 @@ export function internationalCouriers(db: Db = prisma) {
 /**
  * Delivery fee and estimate for a cart. Uses product weights and dimensions from the database, the
  * destination zone's staff-entered rates and estimate, and the store's weight bands. International
- * destinations without verified zone rates are quoted by staff ("quotation requested").
+ * destinations use the zone listing the country, else the "all other countries" zone (the provisional
+ * rate); with neither, staff send a quotation ("quotation requested").
  */
 export async function shippingForCart(items: { productId: string; quantity: number }[], dest: Destination, option: DeliveryOption = 'STANDARD', db: Db = prisma): Promise<CartShipping> {
   const country = dest.country || HOME_COUNTRY;
@@ -92,4 +93,4 @@ export async function shippingForCart(items: { productId: string; quantity: numb
 }
 
 /** Shown at checkout and on order pages for international deliveries. */
-export const CUSTOMS_NOTE = 'International parcels may be subject to import duties, taxes and customs fees set by the destination country. These are not included in our prices or delivery quotation and are payable by the recipient to the courier or customs authority. Our quotation tells you the courier, the estimated delivery time and any documents needed.';
+export const CUSTOMS_NOTE = 'International parcels may be subject to import duties, taxes and customs fees set by the destination country. These are not included in our prices or delivery fee and are payable by the recipient to the courier or customs authority. Where our team sends a delivery quotation, it tells you the courier, the estimated delivery time and any documents needed.';

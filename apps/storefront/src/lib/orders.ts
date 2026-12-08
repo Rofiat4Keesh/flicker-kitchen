@@ -86,7 +86,7 @@ export type OrderView = {
   shipments: { id: string; sequence: number; status: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; packageCount: number; shippedAt: string | null; deliveredAt: string | null; items: { productName: string; quantity: number }[] }[];
   items: { id: string; productName: string; unitPrice: number; quantity: number; lineTotal: number; slug: string | null; image: string | null; imageAlt: string }[];
   events: { id: string; type: string; message: string; createdAt: string }[];
-  /** Online payment (Paystack test mode): whether the customer can pay now, or why not. */
+  /** Online payment (MPGS test mode): whether the customer can pay now, or why not. */
   payment: { available: boolean; note: string | null; testMode: boolean; paidAt: string | null };
 };
 

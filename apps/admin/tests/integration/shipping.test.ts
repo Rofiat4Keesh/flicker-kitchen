@@ -162,7 +162,54 @@ describe('shipping: approved Nigerian zones, weight bands, international, parcel
     assert.equal(tracked.body.data.total, 52500);
   });
 
+  test('provisional international rate: created at start-up for all other countries, charged at checkout, overridable by staff', async () => {
+    const { PROVISIONAL_INTERNATIONAL } = await import('@flicker/db/shipping');
+    const zone = await prisma.shippingZone.findUniqueOrThrow({ where: { name: PROVISIONAL_INTERNATIONAL.name } });
+    assert.deepEqual([zone.kind, zone.countries, zone.rateMode, Number(zone.baseFee), Number(zone.perKgFee), Number(zone.includedKg), zone.estimate, zone.isActive, zone.expressEnabled],
+      ['INTERNATIONAL', [], 'PER_KG', 42000, 21000, 2, '10–20 business days (provisional rate)', true, false]);
+    assert.match(zone.description ?? '', /Jumia Global/);
+    assert.match(zone.description ?? '', /Not a verified courier rate/);
+    assert.ok(await prisma.adminAuditLog.findFirst({ where: { entityId: zone.id, action: 'shipping.zoneCreate', summary: { contains: 'Provisional' } } }));
+
+    // Every country gets the rate: 1.5 kg = first 2 kg; the bulky item is 12 kg volumetric = 42,000 + 10 × 21,000.
+    for (const country of ['GB', 'US', 'GH', 'ZA', 'AE', 'CA']) {
+      const q = await sf('/api/shipping/quote', { country, state: '', items: [{ productId: light.id, quantity: 1 }] });
+      assert.deepEqual([q.body.data.status, q.body.data.fee, q.body.data.currency, q.body.data.zoneName, q.body.data.estimate, q.body.data.international],
+        ['QUOTED', 42000, 'NGN', PROVISIONAL_INTERNATIONAL.name, '10–20 business days (provisional rate)', true], country);
+    }
+    assert.equal((await sf('/api/shipping/quote', { country: 'GB', state: '', items: [{ productId: bulky.id, quantity: 1 }] })).body.data.fee, 252000);
+    const noWeight = await sf('/api/shipping/quote', { country: 'GB', state: '', items: [{ productId: unweighed.id, quantity: 1 }] });
+    assert.deepEqual([noWeight.body.data.status, noWeight.body.data.reason], ['TO_BE_CONFIRMED', 'MISSING_WEIGHT']);
+
+    const intlGb = { fullName: 'Ada Obi', phone: '+447700900123', line1: '1 High Street', city: 'London', state: 'London', postalCode: 'SW1A 1AA', country: 'GB' };
+    const placed = await sf('/api/checkout', { ...buyer, email: email(), idempotencyKey: randomUUID(), address: intlGb, items: [{ productId: light.id, quantity: 2 }] });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const o = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber } });
+    // 2 × 1.5 kg = 3 kg → 42,000 + 1 × 21,000.
+    assert.deepEqual([o.shippingCountry, o.shippingMethod, Number(o.shippingAmount), Number(o.total), o.shippingEstimate], ['GB', 'ZONE_RATE', 63000, 83000, '10–20 business days (provisional rate)']);
+
+    // Only one "all other countries" zone; a zone listing a country takes priority over it.
+    assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name: `Rest ${uid()}`, kind: 'INTERNATIONAL', allOtherCountries: true, baseFee: '1' } })).status, 409);
+    assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name: `Empty ${uid()}`, kind: 'INTERNATIONAL', baseFee: '1' } })).status, 400, 'countries or all other countries required');
+    const za = await call('/api/shipping/zones', { cookie: admin, json: { name: `South Africa ${uid()}`, kind: 'INTERNATIONAL', countries: ['ZA'], rateMode: 'PER_KG', baseFee: '30000', estimate: '7–12 business days (test)' } });
+    assert.equal(za.status, 201, JSON.stringify(za.body));
+    zoneIds.push(za.body.data.id);
+    assert.equal((await sf('/api/shipping/quote', { country: 'ZA', state: '', items: [{ productId: light.id, quantity: 1 }] })).body.data.fee, 30000);
+    assert.equal((await sf('/api/shipping/quote', { country: 'GB', state: '', items: [{ productId: light.id, quantity: 1 }] })).body.data.fee, 42000);
+    await call(`/api/shipping/zones/${za.body.data.id}`, { cookie: admin, method: 'DELETE' });
+    const page = await call('/shipping', { cookie: admin });
+    assert.match(page.body, /International · all other countries/);
+
+    // Runs once: a deleted or edited provisional zone is never recreated or overwritten.
+    const { ensureProvisionalInternational } = await import('../../src/server/shipping');
+    assert.equal((await ensureProvisionalInternational()).applied, false);
+  });
+
   test('international: country selection, quotation by default, customs info, verified zone rates and express only when set', async () => {
+    // Without the provisional zone, countries with no zone get a staff quotation.
+    const provisional = await prisma.shippingZone.findUniqueOrThrow({ where: { name: 'International (provisional)' } });
+    await prisma.shippingZone.update({ where: { id: provisional.id }, data: { isActive: false } });
+    try {
     const intl = { fullName: 'Ama Mensah', phone: '+233201234567', line1: '5 Ring Road', city: 'Accra', state: 'Greater Accra', postalCode: '00233', country: 'GH' };
     const q = await sf('/api/shipping/quote', { country: 'GH', state: '', items: [{ productId: light.id, quantity: 1 }] });
     assert.equal(q.status, 200, JSON.stringify(q.body));
@@ -215,6 +262,9 @@ describe('shipping: approved Nigerian zones, weight bands, international, parcel
     const ngExp = await sf('/api/shipping/quote', { country: 'NG', state: 'Lagos', option: 'EXPRESS', items: [{ productId: light.id, quantity: 1 }] });
     assert.equal(ngExp.body.data.express.available, false);
     await call(`/api/shipping/zones/${z2.body.data.id}`, { cookie: admin, method: 'DELETE' });
+    } finally {
+      await prisma.shippingZone.update({ where: { id: provisional.id }, data: { isActive: true } });
+    }
   });
 
   test('suppliers, dispatch locations and multi-parcel shipments: allocation, payment gate, tracking, status sync', async () => {

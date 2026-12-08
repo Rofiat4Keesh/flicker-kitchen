@@ -45,7 +45,9 @@ describe('policies: drafts, approval and publishing', () => {
     assert.match(page.body, /FLICKER/);
     const ship = (await sf('/policies/shipping')).body as string;
     for (const t of ['Lagos', '₦4,000', 'Federal Capital Territory', '₦15,000', '5,000']) assert.ok(ship.includes(t), `shipping policy shows ${t}`);
-    assert.equal((ship.match(/data-testid="policy-table"/g) ?? []).length, 2, 'zones and weight bands render as tables');
+    assert.equal((ship.match(/data-testid="policy-table"/g) ?? []).length, 3, 'zones, weight bands and the international rate render as tables');
+    for (const t of ['provisional rate', '₦42,000', '₦21,000', '10–20 business days']) assert.ok(ship.includes(t), `shipping policy shows ${t}`);
+    assert.doesNotMatch(ship, /quoted individually: we do not show a price/);
     assert.doesNotMatch(ship, /\| --- \|/, 'no raw table markup');
     assert.match(ship, /data-label="Base fee"/);
     const audit = await prisma.adminAuditLog.findMany({ where: { entityType: 'Policy', action: 'policy.publish', adminName: { startsWith: 'System' } } });
@@ -82,6 +84,38 @@ describe('policies: drafts, approval and publishing', () => {
       assert.equal(await publishSystemPolicies(), 0, 'marker written: runs once');
     } finally {
       await prisma.storeSetting.upsert({ where: { key: SYSTEM_PUBLISHED_KEY }, update: { value: marker.value as object, updatedByName: marker.updatedByName }, create: { key: SYSTEM_PUBLISHED_KEY, value: marker.value as object, updatedByName: marker.updatedByName } });
+    }
+  });
+
+  test('a new system text set updates policies still on the system text, never a policy staff have worked on', async () => {
+    const { publishSystemPolicies, SYSTEM_PUBLISHED_KEY } = await import('../../src/server/policies');
+    const { POLICY_DRAFTS } = await import('../../src/server/policy-drafts');
+    const marker = await prisma.storeSetting.findUniqueOrThrow({ where: { key: SYSTEM_PUBLISHED_KEY } });
+    const load = (slug: string) => prisma.policy.findUniqueOrThrow({ where: { slug }, include: { publishedRevision: true, revisions: { orderBy: { version: 'desc' } } } });
+    const ship = await load('shipping');
+    const billing = await load('billing');
+    const oldText = 'We also deliver **outside Nigeria on quotation**. (older system text)';
+    // Simulate a database published with the previous set: both live versions hold older system text,
+    // and staff have started a new draft of the billing policy.
+    await prisma.policyRevision.update({ where: { id: ship.publishedRevisionId! }, data: { body: oldText } });
+    await prisma.policyRevision.update({ where: { id: billing.publishedRevisionId! }, data: { body: oldText } });
+    const staffDraft = await prisma.policyRevision.create({ data: { policyId: billing.id, version: billing.revisions[0].version + 1, title: billing.title, body: '## Staff draft', status: 'DRAFT', createdByName: 'Staff Member' } });
+    await prisma.storeSetting.update({ where: { key: SYSTEM_PUBLISHED_KEY }, data: { value: { set: 3 } } });
+    try {
+      assert.equal(await publishSystemPolicies(), 1, 'only the shipping policy is updated');
+      const shipAfter = await load('shipping');
+      assert.equal(shipAfter.publishedRevision!.version, ship.publishedRevision!.version + 1, 'a new version; the old one is kept');
+      assert.equal(shipAfter.publishedRevision!.body, POLICY_DRAFTS.find((d) => d.slug === 'shipping')!.body);
+      assert.match(shipAfter.publishedRevision!.changeNote ?? '', /provisional international delivery rate/);
+      assert.equal((await prisma.policyRevision.findUniqueOrThrow({ where: { id: ship.publishedRevisionId! } })).body, oldText, 'history kept');
+      const billingAfter = await load('billing');
+      assert.equal(billingAfter.publishedRevisionId, billing.publishedRevisionId, 'staff have a newer version: not replaced');
+      assert.equal(await publishSystemPolicies(), 0, 'runs once per set');
+      assert.ok(await prisma.adminAuditLog.findFirst({ where: { entityId: ship.id, action: 'policy.publish', summary: { contains: 'replacing system version' } } }));
+    } finally {
+      await prisma.policyRevision.delete({ where: { id: staffDraft.id } });
+      await prisma.policyRevision.update({ where: { id: billing.publishedRevisionId! }, data: { body: billing.publishedRevision!.body } });
+      await prisma.storeSetting.update({ where: { key: SYSTEM_PUBLISHED_KEY }, data: { value: marker.value as object } });
     }
   });
 

@@ -253,6 +253,8 @@ export const shippingZoneInput = z
     kind: z.enum(['DOMESTIC', 'INTERNATIONAL']).default('DOMESTIC'),
     states: z.array(z.enum(NIGERIAN_STATES, 'Unknown state.')).max(37).default([]),
     countries: z.array(z.string().trim().toUpperCase().refine((c) => isCountryCode(c) && c !== 'NG', 'Unknown country.')).max(250).default([]),
+    /** International only: the zone covers every country not listed in another active zone. */
+    allOtherCountries: z.boolean().default(false),
     rateMode: z.enum(['PER_KG', 'WEIGHT_BANDS']).default('PER_KG'),
     estimate: optionalText(120),
     baseFee: optionalMoney,
@@ -267,10 +269,10 @@ export const shippingZoneInput = z
   })
   .superRefine((v, ctx) => {
     if (v.kind === 'DOMESTIC' && v.states.length === 0) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Choose at least one state.' });
-    if (v.kind === 'INTERNATIONAL' && v.countries.length === 0) ctx.addIssue({ code: 'custom', path: ['countries'], message: 'Choose at least one country.' });
+    if (v.kind === 'INTERNATIONAL' && !v.allOtherCountries && v.countries.length === 0) ctx.addIssue({ code: 'custom', path: ['countries'], message: 'Choose at least one country.' });
     if (v.expressEnabled && v.expressBaseFee == null) ctx.addIssue({ code: 'custom', path: ['expressBaseFee'], message: 'Enter the confirmed express fee before switching express on.' });
   })
-  .transform((v) => ({ ...v, states: v.kind === 'DOMESTIC' ? [...new Set(v.states)] : [], countries: v.kind === 'INTERNATIONAL' ? [...new Set(v.countries)] : [] }));
+  .transform((v) => ({ ...v, states: v.kind === 'DOMESTIC' ? [...new Set(v.states)] : [], countries: v.kind === 'INTERNATIONAL' && !v.allOtherCountries ? [...new Set(v.countries)] : [], allOtherCountries: v.kind === 'INTERNATIONAL' && v.allOtherCountries }));
 export type ShippingZoneInput = z.infer<typeof shippingZoneInput>;
 
 // ---------------------------------------------------------------------------

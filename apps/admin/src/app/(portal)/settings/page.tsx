@@ -62,9 +62,9 @@ export default async function SettingsPage() {
           <dl className="divide-y divide-stone-100">
             <Row label="Low-stock threshold">{s.lowStockThreshold} units</Row>
             <Row label="Environment">{s.nodeEnv}</Row>
-            <Row label="Paystack sandbox"><span data-testid="paystack-status">{pay.enabled ? 'Ready: test key set. Customers see "Pay now" (test mode, no real money).' : `Not active. ${PAYMENT_DISABLED_TEXT[pay.reason]} To switch on: set PAYSTACK_SECRET_KEY to a Paystack test secret key (sk_test_…) on both services and add the webhook URL /api/payments/paystack/webhook in the Paystack dashboard.`}</span></Row>
-            <Row label="Dispatch rule">Parcels leave only after Paystack verifies the payment.{testDispatchAllowed() ? ' Test-mode payments may be dispatched (PAYMENTS_ALLOW_TEST_DISPATCH=true: staging only).' : ' Test-mode payments never unlock dispatch.'}</Row>
-            <Row label="Live payments">Disabled: live keys are refused until management approves live payments. MPGS is not enabled.</Row>
+            <Row label="MPGS card payments (test mode)"><span data-testid="mpgs-status">{pay.enabled ? `Ready: TEST merchant ${pay.merchantId} on ${new URL(pay.gatewayUrl).host} (API version ${pay.apiVersion}). Customers see "Pay now" (test mode, no real money).${pay.notificationSecret ? ' Notifications on.' : ' Notifications off (optional: set MPGS_NOTIFICATION_SECRET).'}` : `Not active. ${PAYMENT_DISABLED_TEXT[pay.reason]}${pay.detail ? ` ${pay.detail}` : ''} To switch on: set MPGS_MERCHANT_ID (a TEST… merchant ID) and MPGS_API_PASSWORD from your acquiring bank's MPGS test profile on both services (and MPGS_GATEWAY_URL if your bank uses its own …gateway.mastercard.com address). Optional: MPGS_NOTIFICATION_SECRET with the notification URL /api/payments/mpgs/notification.`}</span></Row>
+            <Row label="Dispatch rule">Parcels leave only after MPGS confirms the payment.{testDispatchAllowed() ? ' Test-mode payments may be dispatched (PAYMENTS_ALLOW_TEST_DISPATCH=true: staging only).' : ' Test-mode payments never unlock dispatch.'}</Row>
+            <Row label="Live payments">Disabled: only MPGS TEST merchant profiles are accepted until management approves live payments. MPGS is the only payment provider.</Row>
           </dl>
         </section>
         <div><Notice>Live payment keys, supplier integrations and international courier rates are not configured in this release.</Notice></div>
