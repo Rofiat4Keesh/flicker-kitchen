@@ -1,3 +1,4 @@
+import { catalogueSnapshot } from '@flicker/db/health';
 import { access, constants, mkdir } from 'node:fs/promises';
 import { prisma } from '@flicker/db';
 import { getMaxUploadBytes, getUploadDir, resolveUploadPath } from '@flicker/db/storage';
@@ -42,10 +43,11 @@ export async function getSystemStatus() {
  * products without images, and image records whose file is not on this server's disk.
  */
 export async function catalogueHealth() {
-  const [byStatus, activeWithoutImages, recentImages] = await Promise.all([
+  const [byStatus, activeWithoutImages, recentImages, snapshot] = await Promise.all([
     prisma.product.groupBy({ by: ['status'], _count: { _all: true } }),
     prisma.product.count({ where: { status: 'ACTIVE', images: { none: {} } } }),
     prisma.productImage.findMany({ where: { url: { startsWith: '/uploads/' } }, orderBy: { id: 'desc' }, take: 200, select: { url: true, product: { select: { id: true, name: true } } } }),
+    catalogueSnapshot(),
   ]);
   const missingFiles: { url: string; productId: string; productName: string }[] = [];
   for (const img of recentImages) {
@@ -57,6 +59,7 @@ export async function catalogueHealth() {
   return {
     active: count('ACTIVE'), draft: count('DRAFT'), archived: count('ARCHIVED'),
     activeWithoutImages,
+    snapshot,
     checkedImages: recentImages.length,
     missingFiles: missingFiles.slice(0, 20),
     missingFileCount: missingFiles.length,

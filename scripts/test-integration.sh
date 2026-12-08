@@ -55,7 +55,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for port in "$SF_PORT" "$ADMIN_PORT"; do
+for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT"; do
   if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
     echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
     exit 1

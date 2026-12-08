@@ -5,6 +5,11 @@ import { CartProvider } from '@/components/CartProvider';
 import CookieConsent from '@/components/CookieConsent';
 import { CurrencyProvider } from '@/components/CurrencyProvider';
 import { inter, manrope } from '@/fonts';
+// Every page shows live data from the shared database (header categories, products, policies).
+// Rendering per request means nothing is frozen at build time, when the database may be empty or
+// unreachable (for example during a Coolify build).
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'FLICKER | Smarter Kitchen & Home Essentials for Everyday Living',
   description: 'Discover stylish, practical and affordable kitchen and home essentials at FLICKER Kitchen Synergy Ltd.',

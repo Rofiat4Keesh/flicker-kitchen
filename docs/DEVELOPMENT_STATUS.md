@@ -168,6 +168,19 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Exchange rates in production | Blocked: needs production Admin access and the approved rate source | Steps in `docs/DEPLOYMENT.md` |
 | Production deployment and live verification | Blocked | No Coolify access from this environment; see final report |
 
+## Step 11: end-to-end audit and fixes
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Automated crawl of Storefront and Admin Portal (signed in) at 1366 px and 375 px: 302 page loads, status codes, console errors, broken images, horizontal overflow, one h1 per page | Completed and verified | No issues found by the crawler |
+| Defect 8: header category menu frozen at build time on prerendered pages (`/cart`, `/contact`, `/track`, `/wishlist`, account pages); empty after a Coolify build against an empty database | Fixed and verified | Storefront renders per request (root layout); integration test checks the live menu on 7 pages |
+| "New products are coming soon" diagnosis: shown only when the Storefront's query succeeds with zero Active products (a database error shows a different message). Causes: products still Draft (the default), or the Storefront on a different `DATABASE_URL` | Completed and verified | New `/api/health` (active count + one-way catalogue fingerprint); Admin dashboard explains the empty shop and runs a shop connection check; Settings shows the same check. Integration tests |
+| Defect 9: dashboard figures overflowed their cards on phones | Fixed and verified | Whole-naira summary figures, responsive size; screenshot at 375 px |
+| Defect 10: wide Admin tables gave no hint that they scroll on phones and could not be scrolled by keyboard | Fixed | Hint on small screens; table region focusable |
+| Audit log now covers categories (create/update/delete), image upload/reorder/delete and customer password links (the link itself is never logged) | Completed and verified | Integration tests |
+| Integration script refuses to start when the mock rate port is busy | Completed | Found when a local demo held port 3199 |
+| Full customer journey on the new builds (admin setup, shop, mobile register → wishlist → basket → checkout with delivery fee → Pending payment → tracking → account) | Completed and verified | Playwright, no page errors |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -175,7 +188,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 37 tests, 37 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 75 tests, 75 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 77 tests, 77 passed |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -201,8 +214,8 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
    containing block for the fixed drawer. The drawer is now rendered in a portal on `document.body`.
 
 ## Outstanding / known limitations
-- **Audit log** covers policies, cookie settings, admin users, products and order status (plus stock
-  movements and order events). Categories, images and customer reset links are not audited yet.
+- **Audit log** covers policies, cookie settings, admin users, products, images, categories, shipping
+  zones, exchange rates, customer password links and order status (plus stock movements and order events).
 - **Policies are not published**: all twelve are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).

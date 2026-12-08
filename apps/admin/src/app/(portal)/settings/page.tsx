@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import ShopConnectionCheck from '@/components/ShopConnectionCheck';
 import ShopImageCheck from '@/components/ShopImageCheck';
 import { Notice, PageHeader } from '@/components/ui';
 import { ROLE_LABELS, ROLES } from '@/lib/auth/permissions';
@@ -42,6 +43,7 @@ export default async function SettingsPage() {
             <Row label="Active without images">{s.catalogue.activeWithoutImages === 0 ? 'None' : <span className="text-[#9a4528]">{s.catalogue.activeWithoutImages} (shown with a “photo coming soon” tile)</span>}</Row>
             <Row label="Image files">{s.catalogue.missingFileCount === 0 ? `All ${s.catalogue.checkedImages} recent image files found` : <span className="text-[#9a4528]">{s.catalogue.missingFileCount} of {s.catalogue.checkedImages} image files are missing from this server&apos;s upload volume: {s.catalogue.missingFiles.map((m, i) => <span key={m.url}>{i > 0 && ', '}<Link className="fk-link" href={`/products/${m.productId}`}>{m.productName}</Link></span>)}. Re-upload them (Replace) on the product page.</span>}</Row>
           </dl>
+          <div className="mb-4"><ShopConnectionCheck admin={s.catalogue.snapshot} /></div>
           <ShopImageCheck url={s.catalogue.sampleImageUrl} />
         </section>
         <section className="fk-card" aria-labelledby="security">
