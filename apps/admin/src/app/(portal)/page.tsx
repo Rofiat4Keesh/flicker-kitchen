@@ -45,14 +45,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <h2 id="sales" className="text-sm font-semibold uppercase tracking-[.14em] text-stone-500">Sales, last {a.days} days</h2>
             <nav aria-label="Period" className="flex gap-1 text-sm">{PERIODS.map((p) => <Link key={p} href={`/?days=${p}`} aria-current={p === days ? 'page' : undefined} className={p === days ? 'fk-btn-primary py-1' : 'fk-btn-secondary py-1'}>{p} days</Link>)}</nav>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0">
             <StatCard label="Orders placed" value={placedCount} />
             <StatCard label="Value placed (unpaid included)" value={sum(a.placed)} />
             <StatCard label="Average order" value={avg} />
             <StatCard label="Paid revenue" value={sum(a.paid)} />
           </div>
           <p className="mt-2 text-xs text-stone-500">Excludes {a.cancelled} cancelled order{a.cancelled === 1 ? '' : 's'}. Paid revenue counts only orders with a confirmed payment; online payment is not enabled yet. Delivery fees agreed later are not included.</p>
-          <div className="mt-4 grid gap-6 xl:grid-cols-5">
+          <div className="mt-4 grid grid-cols-1 gap-6 xl:grid-cols-5 [&>*]:min-w-0">
             <div className="xl:col-span-3">
               <h3 className="mb-2 font-semibold text-flicker-indigo">Top products</h3>
               {a.topProducts.length === 0 ? <EmptyState title="No orders in this period" /> : (
@@ -93,7 +93,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <StatCard label="Customers" value={d.customerCount} href="/customers" />
       </div>
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-5">
+      <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-5 [&>*]:min-w-0">
         <section className="xl:col-span-3" aria-labelledby="recent-orders">
           <div className="mb-3 flex items-center justify-between">
             <h2 id="recent-orders" className="text-lg font-semibold text-flicker-indigo">Recent orders</h2>

@@ -79,7 +79,7 @@ export function TableWrap({ children, caption }: { children: ReactNode; caption:
     <div>
       <p className="mb-1 text-right text-[11px] text-stone-500 md:hidden" aria-hidden="true">Swipe the table sideways to see more columns →</p>
       {/* Focusable so keyboard users can scroll a wide table. */}
-      <div className="overflow-x-auto rounded-2xl bg-white shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-indigo" tabIndex={0} role="region" aria-label={caption}>
+      <div className="relative overflow-x-auto rounded-2xl bg-white shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-indigo" tabIndex={0} role="region" aria-label={caption}>
         <table className="fk-table">
           <caption className="sr-only">{caption}</caption>
           {children}
