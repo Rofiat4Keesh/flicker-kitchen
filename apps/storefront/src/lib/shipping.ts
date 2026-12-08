@@ -59,17 +59,14 @@ export async function shippingForCart(items: { productId: string; quantity: numb
   }
   const byId = new Map(products.map((p) => [p.id, p]));
   const shipItems: ShipItem[] = [];
-  const currencies = new Set<string>();
   for (const i of items) {
     const p = byId.get(i.productId);
     if (!p) continue;
-    currencies.add(p.priceCurrency);
     shipItems.push({ quantity: i.quantity, name: p.name, weightKg: n(p.weightKg), lengthCm: n(p.lengthCm), widthCm: n(p.widthCm), heightCm: n(p.heightCm) });
   }
-  const currency = currencies.size === 1 ? [...currencies][0] : currencies.size ? 'MIXED' : 'NGN';
   const zone = international ? zoneForCountry(zones, country) : zoneForState(zones, dest.state);
   const expressBase = zone && zone.expressEnabled && zone.expressBaseFee !== null ? n(zone.expressBaseFee) : null;
-  const opts = { currency, bands: settings.bands };
+  const opts = { bands: settings.bands };
 
   const standard = quoteShipping(shipItems, zone ? rates(zone, n(zone.baseFee)) : null, opts);
   const expressQuote = expressBase !== null && zone ? quoteShipping(shipItems, rates(zone, expressBase), opts) : null;

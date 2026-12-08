@@ -17,10 +17,9 @@ export const changePasswordInput = z.object({ currentPassword: z.string().min(1,
 export const resetPasswordInput = z.object({ token: z.string().min(20).max(200), password });
 
 export { NIGERIAN_STATES } from '@flicker/db/shipping';
-import { NIGERIAN_STATES } from '@flicker/db/shipping';
+import { canonicalState, NIGERIAN_STATES } from '@flicker/db/shipping';
 import { countryName, HOME_COUNTRY, toCountryCode } from '@flicker/db/countries';
 
-const STATES: readonly string[] = NIGERIAN_STATES;
 
 /**
  * Delivery address. `country` accepts an ISO code (NG, GB, …) or a country name and is stored as the
@@ -44,9 +43,13 @@ type RawAddress = { state: string; country: string };
 function checkAddress(a: RawAddress, ctx: z.RefinementCtx) {
   const code = toCountryCode(a.country);
   if (!code) ctx.addIssue({ code: 'custom', path: ['country'], message: 'Choose a country.' });
-  else if (code === HOME_COUNTRY && !STATES.includes(a.state)) ctx.addIssue({ code: 'custom', path: ['state'], message: 'Choose a state.' });
+  else if (code === HOME_COUNTRY && !canonicalState(a.state)) ctx.addIssue({ code: 'custom', path: ['state'], message: 'Choose a state.' });
 }
-const withCountryName = <T extends RawAddress>(a: T) => ({ ...a, country: countryName(toCountryCode(a.country)) });
+// Stores the English country name and, for Nigeria, the official state spelling (e.g. "FCT" → "Federal Capital Territory").
+const withCountryName = <T extends RawAddress>(a: T) => {
+  const code = toCountryCode(a.country);
+  return { ...a, state: code === HOME_COUNTRY ? canonicalState(a.state) ?? a.state : a.state, country: countryName(code) };
+};
 
 export const addressInput = z.object(addressShape).superRefine(checkAddress).transform(withCountryName);
 const { label: _label, isDefault: _isDefault, ...checkoutShape } = addressShape;

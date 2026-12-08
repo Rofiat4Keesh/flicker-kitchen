@@ -1,6 +1,6 @@
 import { prisma, Prisma } from '@flicker/db';
 import { countryName } from '@flicker/db/countries';
-import { APPROVED_NIGERIA_ZONES, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, NIGERIAN_STATES, quoteShipping, validateBands, type WeightBand } from '@flicker/db/shipping';
+import { APPROVED_NIGERIA_ZONES, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, NIGERIAN_STATES, quoteShipping, validateBands, zoneForState, type WeightBand } from '@flicker/db/shipping';
 import { INTERNATIONAL_KEY, shippingSettings, WEIGHT_BANDS_KEY } from '@flicker/db/shipping-settings';
 import type { CourierInput, ShippingSettingsInput, ShippingZoneInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
@@ -85,9 +85,23 @@ export async function deleteZone(id: string, actor: AuditActor) {
 
 /** States with no active zone (orders there get "delivery fee to be confirmed"). */
 export async function uncoveredStates() {
-  const zones = await prisma.shippingZone.findMany({ where: { isActive: true, kind: 'DOMESTIC' }, select: { states: true } });
-  const covered = new Set(zones.flatMap((z) => z.states));
-  return NIGERIAN_STATES.filter((s) => !covered.has(s));
+  return (await stateCoverage()).filter((r) => r.status !== 'OK').map((r) => r.state);
+}
+
+export type StateCoverage = { state: string; zone: string | null; fee: number | null; estimate: string | null; status: 'OK' | 'NO_ZONE' | 'NO_RATE' };
+
+/**
+ * Audit of all 36 states and the FCT exactly as checkout sees them: the zone that prices the state, its
+ * NGN base fee (for parcels up to the first weight band) and its estimate.
+ */
+export async function stateCoverage(): Promise<StateCoverage[]> {
+  const zones = await prisma.shippingZone.findMany({ where: { isActive: true, kind: 'DOMESTIC' }, select: { name: true, states: true, isActive: true, sortOrder: true, kind: true, baseFee: true, estimate: true } });
+  return NIGERIAN_STATES.map((state) => {
+    const z = zoneForState(zones, state);
+    if (!z) return { state, zone: null, fee: null, estimate: null, status: 'NO_ZONE' as const };
+    if (z.baseFee === null) return { state, zone: z.name, fee: null, estimate: z.estimate, status: 'NO_RATE' as const };
+    return { state, zone: z.name, fee: Number(z.baseFee.toString()), estimate: z.estimate, status: 'OK' as const };
+  });
 }
 
 /** Example fee for a parcel, so staff can check a zone's settings. */
@@ -126,7 +140,8 @@ export async function createStandardZones(actor: AuditActor) {
 // ---------------------------------------------------------------------------
 
 export const APPROVED_CONFIG_KEY = 'shipping.approvedConfig';
-export const APPROVED_CONFIG_VERSION = 1;
+/** 2: re-checks coverage once on databases where version 1 left states without a rate. */
+export const APPROVED_CONFIG_VERSION = 2;
 
 /**
  * Applies management's approved Nigerian configuration: seven active zones with standard base fees ×
@@ -169,16 +184,24 @@ export async function applyApprovedNigeriaZones(actor: AuditActor) {
 }
 
 /**
- * Runs at start-up. Applies the approved configuration once, and only when customers currently have no
- * active Nigerian zone (so a configuration staff are already using is never replaced automatically).
+ * Runs at start-up, once per configuration version. If every state and the FCT is already priced by an
+ * active zone, the configuration staff are using is kept untouched (only the marker is written). If any
+ * state would show "no delivery rate", the approved Nigerian zones are applied so every state is priced
+ * again (other zones are switched off, never deleted; everything is audit-logged).
  */
 export async function ensureShippingDefaults() {
   const marker = await prisma.storeSetting.findUnique({ where: { key: APPROVED_CONFIG_KEY } });
-  if (marker) return { applied: false, reason: 'already applied' as const };
-  const active = await prisma.shippingZone.count({ where: { kind: 'DOMESTIC', isActive: true } });
-  if (active > 0) return { applied: false, reason: 'active zones exist' as const };
-  const r = await applyApprovedNigeriaZones({ id: null, name: 'System (approved shipping configuration)' });
-  return { applied: true, ...r };
+  const version = Number((marker?.value as { version?: number } | null)?.version ?? 0);
+  if (version >= APPROVED_CONFIG_VERSION) return { applied: false, reason: 'already applied' as const };
+  const gaps = await uncoveredStates();
+  const actor = { id: null, name: 'System (approved shipping configuration)' };
+  if (gaps.length === 0) {
+    const value = { version: APPROVED_CONFIG_VERSION, checkedAt: new Date().toISOString(), by: actor.name, note: 'All states priced; existing zones kept.' };
+    await prisma.storeSetting.upsert({ where: { key: APPROVED_CONFIG_KEY }, create: { key: APPROVED_CONFIG_KEY, value, updatedByName: actor.name }, update: { value, updatedByName: actor.name } });
+    return { applied: false, reason: 'all states priced' as const };
+  }
+  const r = await applyApprovedNigeriaZones(actor);
+  return { applied: true, repairedStates: gaps, ...r };
 }
 
 export const getShippingSettings = () => shippingSettings(prisma);

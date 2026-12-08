@@ -48,18 +48,19 @@ export default async function HomePage() {
     <main id="main">
       <section id="home" aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-flicker-indigo">
         <FlameMark className="pointer-events-none absolute -left-24 bottom-[-6rem] -z-10 h-[420px] w-[420px] opacity-[.07]" />
-        {/* Brand photograph shown whole at every width (never cropped or covered), so the orange pot on the
-            left and the flowers on the right stay visible: a full-width banner on phones and tablets, and
-            the right-hand side of a split layout on large screens, bleeding to the right edge. */}
-        <div className="lg:grid lg:min-h-[480px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10 lg:py-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] xl:min-h-[540px]">
-          <div className="relative aspect-[1444/648] w-full overflow-hidden lg:order-last lg:rounded-l-[2rem] lg:shadow-2xl lg:ring-1 lg:ring-white/10" data-testid="hero-photo">
-            <Image src="/images/hero-kitchen.webp" alt="Smiling cook in a FLICKER apron leaning on a kitchen counter between an orange casserole pot and a vase of white flowers with wooden utensils and lemons" fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
+        {/* Brand photograph shown whole at every width (never cropped or covered), so the woman, the branded
+            apron, the orange pot and the flowers stay visible: a full-width banner above the text up to
+            1279 px, and from 1280 px a split layout sized so the photo and the text are about the same
+            height (no empty bands), with the photo bleeding to the right edge. */}
+        <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] xl:items-center xl:gap-10 xl:py-6 xl:pl-[max(2rem,calc((100vw-80rem)/2+2rem))]">
+          <div className="relative aspect-[1444/648] w-full overflow-hidden xl:order-last xl:rounded-l-[2rem] xl:shadow-2xl xl:ring-1 xl:ring-white/10" data-testid="hero-photo">
+            <Image src="/images/hero-kitchen.webp" alt="Smiling cook in a FLICKER apron leaning on a kitchen counter between an orange casserole pot and a vase of white flowers with wooden utensils and lemons" fill priority sizes="(min-width: 1280px) 60vw, 100vw" className="object-cover" />
           </div>
-          <div className="mx-auto max-w-7xl px-6 pb-12 pt-8 sm:pb-14 lg:mx-0 lg:max-w-none lg:px-0 lg:py-0">
-            <div className="max-w-xl text-white">
+          <div className="mx-auto max-w-7xl px-6 pb-10 pt-7 sm:pb-12 sm:pt-9 lg:px-8 xl:mx-0 xl:max-w-none xl:px-0 xl:py-4">
+            <div className="max-w-3xl text-white xl:max-w-xl">
               <p className="mb-4 text-xs font-semibold uppercase tracking-[.28em] text-[#FFB366]">Flicker Kitchen Synergy Ltd</p>
-              <h1 id="hero-title" className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl lg:text-[clamp(2.4rem,3.6vw,3.75rem)]">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
-              <p className="mt-5 max-w-lg text-base leading-7 text-white/85 sm:text-lg">Stylish, practical and affordable cookware, appliances, dining and storage essentials for modern homes.</p>
+              <h1 id="hero-title" className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl xl:text-[clamp(2.5rem,3.1vw,3.4rem)]">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
+              <p className="mt-5 max-w-2xl text-base leading-7 text-white/85 sm:text-lg xl:max-w-lg">Stylish, practical and affordable cookware, appliances, dining and storage essentials for modern homes.</p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/shop" className="inline-flex items-center gap-2 rounded-full bg-flicker-orange px-7 py-3.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26]">Shop now <Icon name="arrowRight" className="h-4 w-4" /></Link>
                 {deals.products.length > 0

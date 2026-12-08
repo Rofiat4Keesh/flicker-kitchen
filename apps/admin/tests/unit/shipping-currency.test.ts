@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APPROVED_NIGERIA_ZONES, bandMultiplier, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, validateBands, zoneForCountry, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
+import { APPROVED_NIGERIA_ZONES, bandMultiplier, canonicalState, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, validateBands, zoneForCountry, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
 import { destinationCountries, parseBands } from '@flicker/db/shipping-settings';
 import { toCountryCode } from '@flicker/db/countries';
 import { convertAmount, parseCurrencySetting, formatCurrency } from '@flicker/db/currency';
@@ -25,12 +25,12 @@ test('hybrid fee = base + per kg above included weight, rounded up', () => {
   assert.deepEqual(quoteShipping([item({ weightKg: 2.001 })], { ...zone, includedKg: 2 }), { status: 'QUOTED', fee: 2001, chargeableKg: 2.001 });
 });
 
-test('fee is never guessed: unknown zone, no rates, missing weight or non-NGN → to be confirmed', () => {
+test('fee is never guessed: unknown zone, no rates or missing weight → to be confirmed; product currency never blocks the NGN fee', () => {
   assert.equal((quoteShipping([item()], null) as { reason: string }).reason, 'NO_ZONE');
   assert.equal((quoteShipping([item()], { ...zone, baseFee: null, perKgFee: null }) as { reason: string }).reason, 'NO_RATES');
   const m = quoteShipping([item(), item({ weightKg: null, name: 'Pot' })], zone);
   assert.deepEqual(m, { status: 'TO_BE_CONFIRMED', reason: 'MISSING_WEIGHT', missing: ['Pot'] });
-  assert.equal((quoteShipping([item()], zone, { currency: 'USD' }) as { reason: string }).reason, 'CURRENCY');
+
 });
 
 test('zones: active zone with lowest sort order wins; only Nigerian states', () => {
@@ -42,6 +42,33 @@ test('zones: active zone with lowest sort order wins; only Nigerian states', () 
   assert.equal(zoneForState(zones, 'Lagos')?.id, 'b');
   assert.equal(zoneForState(zones, 'Oyo'), null);
   assert.equal(NIGERIAN_STATES.length, 37);
+});
+
+test('zones: state spelling variants match; a rate-less zone never hides a rated one', () => {
+  assert.equal(canonicalState('FCT'), 'Federal Capital Territory');
+  assert.equal(canonicalState('Abuja'), 'Federal Capital Territory');
+  assert.equal(canonicalState('akwa-ibom'), 'Akwa Ibom');
+  assert.equal(canonicalState('Cross River State'), 'Cross River');
+  assert.equal(canonicalState('Nassarawa'), 'Nasarawa');
+  assert.equal(canonicalState('London'), null);
+  for (const s of NIGERIAN_STATES) assert.equal(canonicalState(s), s);
+  const zones = [
+    { id: 'old', states: ['FCT'], isActive: true, sortOrder: 0, baseFee: null },
+    { id: 'rated', states: ['Federal Capital Territory'], isActive: true, sortOrder: 5, baseFee: 10000 },
+  ];
+  assert.equal(zoneForState(zones, 'Federal Capital Territory')?.id, 'rated');
+  assert.equal(zoneForState(zones, 'Abuja')?.id, 'rated');
+});
+
+test('approved zones: every state and the FCT gets a quoted NGN fee and the zone estimate', () => {
+  const zones = APPROVED_NIGERIA_ZONES.map((z, i) => ({ ...z, id: z.name, isActive: true, sortOrder: i, kind: 'DOMESTIC' }));
+  for (const s of NIGERIAN_STATES) {
+    const z = zoneForState(zones, s);
+    assert.ok(z, `${s} has a zone`);
+    const q = quoteShipping([item({ weightKg: 1 })], { rateMode: 'WEIGHT_BANDS', baseFee: z!.baseFee, perKgFee: null, includedKg: 0, volumetricDivisor: 5000 });
+    assert.equal(q.status, 'QUOTED', s);
+    assert.equal(q.status === 'QUOTED' && q.fee, z!.baseFee, s);
+  }
 });
 
 test('currency conversion uses naira per unit and never invents a rate', () => {

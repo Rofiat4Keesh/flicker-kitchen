@@ -227,14 +227,23 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Paystack sandbox readiness shown in Admin → Settings (key status, dispatch rule, live payments refused) with setup steps | Completed and verified | Integration test |
 | International shipping rates | Blocked | FedEx's official Nigeria export rate sheet (from 5 January 2026, priced in USD) exists, but this environment could not read it; no other verified source found. International orders stay on staff quotation |
 
+## Step 16 (PR #10): every state priced at checkout, balanced homepage hero
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Some states showed "delivery rate unavailable". Causes: (1) start-up skipped the approved zones when any active domestic zone existed, leaving states uncovered; (2) state names were matched exactly ("FCT", "Abuja", "Akwa-Ibom", "Cross River State" matched no zone); (3) a zone without a fee could shadow a priced zone listing the same state; (4) products priced in another currency were refused a zone quote | Fixed and verified | `canonicalState()` normalises names and aliases (stored canonically on orders); `zoneForState()` prefers a zone with a fee; the currency gate was removed (delivery is always charged in NGN); start-up repairs any unpriced state once (config v2). Integration test quotes all 37 states for both an NGN-priced and a USD-priced product: every one returns QUOTED with zone, fee, estimate and NGN. Checkout with "FCT" stores "Federal Capital Territory" at ₦10,000 and "3–6 business days". A repair test deactivates Ogun and removes the Lagos fee, then checks the admin page reports 2 gaps and start-up fixes exactly Lagos and Ogun |
+| Admin → Shipping "State check" table (zone, fee, estimate, status for all 37) | Completed and verified | Integration test: "State check: 37 of 37 priced at checkout" |
+| Homepage hero had a large empty indigo band beside a small photo | Fixed and verified | Split layout now starts at 1280 px with a wider photo column and no minimum height, so photo and text are about the same height (1440 px: section 404 px, photo 773×347, text 324). Below 1280 px the photo is a full-width banner above the text. Playwright at 1920, 1440, 1280, 1024, 768 px and iPhone 13: photo box ratio equals the image ratio (2.228), so the woman, apron, pot and flowers are not cropped; no overflow, no page errors |
+| Orders date-filter test failed after 23:00 UTC | Fixed (test only) | The filter correctly uses the Lagos (UTC+1) day; the test now does too |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 44 tests, 44 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 82 tests, 82 passed (Step 13, database `fk_test_p17`) |
+| `npm run test:unit` | 46 tests, 46 passed (Step 16) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 87 tests, 87 passed (Step 16, database `fk_test_p25`) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

@@ -4,11 +4,10 @@ import { HOME_COUNTRY, toCountryCode } from '@flicker/db/countries';
 import { MAX_QTY_PER_LINE } from '@/lib/cart';
 import { route } from '@/lib/http';
 import { shippingForCart } from '@/lib/shipping';
-import { NIGERIAN_STATES } from '@/lib/validation';
+import { canonicalState } from '@flicker/db/shipping';
 
 export const dynamic = 'force-dynamic';
 
-const STATES: readonly string[] = NIGERIAN_STATES;
 const input = z.object({
   country: z.string().trim().max(60).optional().default(HOME_COUNTRY),
   state: z.string().trim().max(80).optional().default(''),
@@ -17,7 +16,7 @@ const input = z.object({
 }).superRefine((v, ctx) => {
   const code = toCountryCode(v.country);
   if (!code) ctx.addIssue({ code: 'custom', path: ['country'], message: 'Choose a country.' });
-  else if (code === HOME_COUNTRY && !STATES.includes(v.state)) ctx.addIssue({ code: 'custom', path: ['state'], message: 'Choose a state.' });
+  else if (code === HOME_COUNTRY && !canonicalState(v.state)) ctx.addIssue({ code: 'custom', path: ['state'], message: 'Choose a state.' });
 });
 
 /**
