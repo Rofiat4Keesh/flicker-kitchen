@@ -14,6 +14,7 @@
  * Delivery quotations: international and oversized orders are placed as QUOTE_REQUESTED; staff enter
  * the agreed fee here before payment, which updates the order total once and records who set it.
  */
+import { dispatchBlockReason } from '@flicker/db/payments';
 import { prisma, Prisma, type ShipmentStatus } from '@flicker/db';
 import type { ShipmentCreateInput, ShipmentUpdateInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
@@ -32,7 +33,6 @@ export const SHIPMENT_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
 
 export const SHIPMENT_LABEL: Record<ShipmentStatus, string> = { PENDING: 'Being prepared', PACKED: 'Packed', SHIPPED: 'Shipped', DELIVERED: 'Delivered', RETURNED: 'Returned', CANCELLED: 'Cancelled' };
 
-const PAID_STATUSES = new Set(['PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED']);
 
 function trackingUrl(template: string | null | undefined, tracking: string | null | undefined) {
   if (!template || !tracking) return null;
@@ -102,13 +102,14 @@ export async function createShipment(orderId: string, input: ShipmentCreateInput
 export async function updateShipment(orderId: string, shipmentId: string, input: ShipmentUpdateInput, actor: AuditActor) {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
-    const sh = await tx.shipment.findFirst({ where: { id: shipmentId, orderId }, include: { order: { select: { orderNumber: true, status: true, paymentStatus: true } }, courier: true } });
+    const sh = await tx.shipment.findFirst({ where: { id: shipmentId, orderId }, include: { order: { select: { orderNumber: true, status: true, paymentStatus: true, paymentTestMode: true } }, courier: true } });
     if (!sh) throw notFound('Shipment');
     const to = input.status && input.status !== sh.status ? input.status : null;
     if (to) {
       if (!SHIPMENT_TRANSITIONS[sh.status].includes(to)) throw new ServiceError(409, `A parcel cannot move from ${SHIPMENT_LABEL[sh.status]} to ${SHIPMENT_LABEL[to]}.`);
-      if ((to === 'SHIPPED' || to === 'DELIVERED') && !PAID_STATUSES.has(sh.order.status) && sh.order.paymentStatus !== 'SUCCESSFUL') {
-        throw new ServiceError(409, 'Parcels can only be dispatched after the order\'s payment is confirmed.');
+      const blocked = to === 'SHIPPED' || to === 'DELIVERED' ? dispatchBlockReason(sh.order) : null;
+      if (blocked) {
+        throw new ServiceError(409, blocked);
       }
     }
     const courier = input.courierId !== undefined ? (input.courierId ? await tx.courier.findUnique({ where: { id: input.courierId } }) : null) : sh.courier;

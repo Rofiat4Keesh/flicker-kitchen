@@ -12,7 +12,7 @@ export default async function SiteHeader() {
   const categories = (await getActiveCategories()).slice(0, 8);
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-flicker-indigo focus:shadow">Skip to content</a>
+      <a href="#main" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-3 focus-visible:top-3 focus-visible:z-[70] focus-visible:rounded-full focus-visible:bg-white focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-flicker-indigo focus-visible:shadow">Skip to content</a>
       <div className="bg-flicker-indigo text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-center gap-6 px-4 py-2 text-[11px] font-medium sm:justify-between sm:px-6 lg:px-8">
           <p className="hidden items-center gap-2 sm:flex"><Icon name="truck" className="h-4 w-4 text-flicker-orange" /> Delivery across Nigeria · fee shown at checkout or confirmed by our team</p>

@@ -45,6 +45,9 @@ describe('policies: drafts, approval and publishing', () => {
     assert.match(page.body, /FLICKER/);
     const ship = (await sf('/policies/shipping')).body as string;
     for (const t of ['Lagos', '₦4,000', 'Federal Capital Territory', '₦15,000', '5,000']) assert.ok(ship.includes(t), `shipping policy shows ${t}`);
+    assert.equal((ship.match(/data-testid="policy-table"/g) ?? []).length, 2, 'zones and weight bands render as tables');
+    assert.doesNotMatch(ship, /\| --- \|/, 'no raw table markup');
+    assert.match(ship, /data-label="Base fee"/);
     const audit = await prisma.adminAuditLog.findMany({ where: { entityType: 'Policy', action: 'policy.publish', adminName: { startsWith: 'System' } } });
     assert.ok(audit.length >= REQUIRED.length);
     assert.ok(audit.every((a) => /not a legal review/.test(a.summary)));

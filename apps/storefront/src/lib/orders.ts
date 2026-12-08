@@ -1,6 +1,7 @@
 /** Order lookups for customers. Internal notes and supplier data are never returned. */
 import { sha256, type SessionCustomer } from './customer-auth';
 import type { CurrencyCode } from '@flicker/db/currency';
+import { payBlockReason, paymentsAvailable } from './payments';
 import { prisma } from './prisma';
 
 const publicOrder = {
@@ -8,7 +9,7 @@ const publicOrder = {
   discountAmount: true, total: true, shippingAddress: true, contactEmail: true, contactPhone: true, contactName: true,
   customerNote: true, shippingMethod: true, carrier: true, trackingNumber: true, createdAt: true, updatedAt: true, customerId: true,
   usdRateAtOrder: true, exchangeRateSource: true, exchangeRateObservedAt: true, displayCurrency: true, exchangeRatesAtOrder: true,
-  shippingZoneName: true, shippingEstimate: true, shippingCountry: true, deliveryOption: true,
+  shippingZoneName: true, shippingEstimate: true, shippingCountry: true, deliveryOption: true, paymentTestMode: true, paidAt: true,
   // Shipments: carrier, tracking and status only (supplier and dispatch details stay internal).
   shipments: {
     where: { status: { not: 'CANCELLED' as const } },
@@ -85,6 +86,8 @@ export type OrderView = {
   shipments: { id: string; sequence: number; status: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; packageCount: number; shippedAt: string | null; deliveredAt: string | null; items: { productName: string; quantity: number }[] }[];
   items: { id: string; productName: string; unitPrice: number; quantity: number; lineTotal: number; slug: string | null; image: string | null; imageAlt: string }[];
   events: { id: string; type: string; message: string; createdAt: string }[];
+  /** Online payment (Paystack test mode): whether the customer can pay now, or why not. */
+  payment: { available: boolean; note: string | null; testMode: boolean; paidAt: string | null };
 };
 
 export function toOrderView(o: PublicOrder): OrderView {
@@ -113,5 +116,17 @@ export function toOrderView(o: PublicOrder): OrderView {
       slug: i.product.status === 'ACTIVE' ? i.product.slug : null, image: i.product.images[0]?.url ?? null, imageAlt: i.product.images[0]?.alt ?? i.productName,
     })),
     events: o.events.map((e) => ({ id: e.id, type: e.type, message: e.message, createdAt: e.createdAt.toISOString() })),
+    payment: paymentView(o),
+  };
+}
+
+function paymentView(o: PublicOrder): OrderView['payment'] {
+  const blocked = payBlockReason(o);
+  const enabled = paymentsAvailable();
+  const unpaid = o.status === 'PENDING' && o.paymentStatus !== 'SUCCESSFUL';
+  return {
+    available: enabled && !blocked,
+    note: !unpaid ? null : blocked ?? (enabled ? null : 'Online payment is not available yet: our team will contact you to arrange payment.'),
+    testMode: o.paymentTestMode, paidAt: o.paidAt?.toISOString() ?? null,
   };
 }

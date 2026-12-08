@@ -25,6 +25,14 @@ export default function PolicyContent({ body }: { body: string }) {
           const Tag = b.ordered ? 'ol' : 'ul';
           return <Tag key={i} className={`space-y-1 pl-5 ${b.ordered ? 'list-decimal' : 'list-disc'}`}>{b.items.map((it, j) => <li key={j}><Inlines parts={it} /></li>)}</Tag>;
         }
+        if (b.type === 'table') return (
+          <div key={i} className="overflow-x-auto rounded-lg border border-stone-200">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-stone-50"><tr>{b.head.map((h, j) => <th key={j} scope="col" className="px-3 py-2 font-semibold text-flicker-indigo"><Inlines parts={h} /></th>)}</tr></thead>
+              <tbody>{b.rows.map((r, j) => <tr key={j} className="border-t border-stone-100 align-top">{r.map((c, k) => <td key={k} className="px-3 py-2"><Inlines parts={c} /></td>)}</tr>)}</tbody>
+            </table>
+          </div>
+        );
         return <p key={i}><Inlines parts={b.content} /></p>;
       })}
     </div>

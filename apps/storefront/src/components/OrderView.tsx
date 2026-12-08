@@ -3,6 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { OrderView as Order } from '@/lib/orders';
 import { formatPrice } from '@/lib/products';
+import PayButton from './PayButton';
 
 const STATUS: Record<string, { label: string; help: string }> = {
   PENDING: { label: 'Pending payment', help: 'We have your order. It is unpaid and nothing has been charged. Our team will contact you to confirm availability, the delivery fee and how to pay.' },
@@ -19,7 +20,7 @@ const STEPS = ['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED'];
 
 const date = (iso: string) => new Intl.DateTimeFormat('en-NG', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }).format(new Date(iso));
 
-export default function OrderView({ order }: { order: Order }) {
+export default function OrderView({ order, email }: { order: Order; email?: string }) {
   const s = STATUS[order.status] ?? { label: order.status, help: '' };
   const step = STEPS.indexOf(order.status);
   const a = order.shippingAddress;
@@ -88,7 +89,10 @@ export default function OrderView({ order }: { order: Order }) {
           Amounts are in {CURRENCY_META[order.currency].name}{order.currency === 'NGN' ? ' (₦)' : ''}, the currency of your order, as recorded when you placed it.
           {order.displayRate && order.displayCurrency !== order.currency && <> For reference, the rate then was 1 {order.displayRate.currency} = ₦{order.displayRate.ngnPer.toLocaleString('en-NG', { maximumFractionDigits: 2 })} ({order.displayRate.source}, {new Date(order.displayRate.observedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}).</>}
         </p>
-        <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Payment</p><p className="text-stone-600">{PAYMENT[order.paymentStatus] ?? order.paymentStatus}</p></div>
+        <div className="border-t border-stone-100 pt-4" data-testid="order-payment"><p className="font-semibold text-flicker-indigo">Payment</p><p className="text-stone-600">{PAYMENT[order.paymentStatus] ?? order.paymentStatus}{order.paymentStatus === 'SUCCESSFUL' && order.payment.testMode ? ' (test mode: no money was taken)' : ''}</p>
+          {order.payment.available && <PayButton orderNumber={order.orderNumber} email={email} total={formatPrice(order.total, order.currency)} />}
+          {order.payment.note && <p className="mt-2 text-xs leading-5 text-stone-500">{order.payment.note}</p>}
+        </div>
         <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Delivery to</p><p className="leading-6 text-stone-600">{a.fullName}<br />{a.phone}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ''}<br />{a.city}{a.state ? `, ${a.state}` : ''}{a.postalCode ? ` ${a.postalCode}` : ''}, {a.country ?? 'Nigeria'}</p></div>
         {order.international && <div className="border-t border-stone-100 pt-4 text-xs leading-5 text-stone-600"><p className="font-semibold text-flicker-indigo">Customs</p>Import duties, taxes and customs fees set by the destination country are not included and are payable by the recipient.</div>}
         {order.customerNote && <div className="border-t border-stone-100 pt-4"><p className="font-semibold text-flicker-indigo">Your note</p><p className="text-stone-600">{order.customerNote}</p></div>}

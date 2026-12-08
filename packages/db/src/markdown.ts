@@ -5,13 +5,15 @@
  *   ## Heading        ### Sub-heading
  *   - list item       1. numbered item
  *   **bold**          [link text](/policies/privacy)   (only /, https://, mailto: and tel: links)
+ *   | Head | Head |    a table: header row, a | --- | --- | separator row, then one row per line
  *   A blank line separates paragraphs.
  */
 export type Inline = { type: 'text'; text: string } | { type: 'bold'; text: string } | { type: 'link'; text: string; href: string };
 export type Block =
   | { type: 'heading'; level: 2 | 3; text: string; id: string }
   | { type: 'paragraph'; content: Inline[] }
-  | { type: 'list'; ordered: boolean; items: Inline[][] };
+  | { type: 'list'; ordered: boolean; items: Inline[][] }
+  | { type: 'table'; head: Inline[][]; rows: Inline[][][] };
 
 export function safeHref(href: string): string | null {
   const h = href.trim();
@@ -41,6 +43,10 @@ export function parseInline(text: string): Inline[] {
   return out;
 }
 
+const TABLE_ROW = /^\|.*\|$/;
+const TABLE_SEPARATOR = /^\|(\s*:?-{3,}:?\s*\|)+$/;
+const cells = (line: string) => line.slice(1, -1).split('|').map((c) => c.trim());
+
 export function parseBlocks(source: string): Block[] {
   const blocks: Block[] = [];
   const used = new Map<string, number>();
@@ -49,8 +55,24 @@ export function parseBlocks(source: string): Block[] {
   const flushPara = () => { if (para.length) blocks.push({ type: 'paragraph', content: parseInline(para.join(' ')) }); para = []; };
   const flushList = () => { if (list) blocks.push({ type: 'list', ...list }); list = null; };
 
-  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.trim();
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    // Table: a header row followed by a separator row; rows continue while lines look like rows.
+    if (TABLE_ROW.test(line) && TABLE_SEPARATOR.test((lines[i + 1] ?? '').trim().replace(/\s+/g, ' '))) {
+      flushPara(); flushList();
+      const head = cells(line);
+      const rows: Inline[][][] = [];
+      i += 2;
+      while (i < lines.length && TABLE_ROW.test(lines[i].trim())) {
+        const r = cells(lines[i].trim());
+        rows.push(head.map((_, c) => parseInline(r[c] ?? '')));
+        i++;
+      }
+      i--;
+      blocks.push({ type: 'table', head: head.map(parseInline), rows });
+      continue;
+    }
     const heading = /^(#{2,3})\s+(.+)$/.exec(line);
     const bullet = /^[-*]\s+(.+)$/.exec(line);
     const numbered = /^\d+[.)]\s+(.+)$/.exec(line);

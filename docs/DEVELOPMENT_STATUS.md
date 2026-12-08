@@ -205,14 +205,27 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Multiple parcels per order: items allocated once, supplier/location per parcel, tracking number and link, parcel statuses, order status synced, delivery fee charged once; customers see parcels and tracking (no supplier details) | Completed and verified | Integration test; Playwright admin order page |
 | Dispatch of parcels requires a confirmed payment | Implemented and verified (blocked in practice) | No payment can be confirmed while payments are disabled, so parcels can be packed but not shipped |
 
+## Step 14 (PR #8): sandbox payments, dispatch gate, policy tables
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Paystack sandbox payments: "Pay now" on unpaid orders (order page and tracking page), Paystack checkout, return page and signed webhook; result always verified server-side with Paystack; amount and currency must match exactly; idempotent; failed and mismatched payments never mark an order paid | Implemented and verified against a local Paystack mock | Integration tests (`payments.test.ts`), unit tests. **Not tested against real Paystack:** no test key was provided |
+| Only `sk_test_` keys are accepted; live keys are refused | Completed and verified | Unit test |
+| Orders awaiting a delivery quotation cannot be paid until staff set the fee | Completed and verified | Integration test |
+| Dispatch (parcel shipped/delivered, order Processing/Shipped/Delivered) requires a verified payment; test-mode payments do not unlock dispatch unless `PAYMENTS_ALLOW_TEST_DISPATCH=true` | Completed and verified | Integration + unit tests |
+| Admin order page: test-payment banner, dispatch rule, payment attempts | Completed and verified | Integration test |
+| Policy pages: tables (shipping zones, weight bands, privacy data table) render as responsive tables (cards on phones); refreshed policy page styling; "Skip to content" link only appears for keyboard focus | Completed and verified | Unit + integration tests; Playwright 1280 px and iPhone 13, no horizontal overflow |
+| International shipping rates | Not implemented (blocked) | No verified rate source could be read from this environment; international orders stay on staff quotation (no invented prices) |
+| High-resolution hero photo | Blocked | Only the 1536×1024 brand moodboard exists; the hero is cropped from it. The original photo file is needed |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 40 tests, 40 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 9 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 82 tests, 82 passed (Step 13, database `fk_test_p17`) |
+| `npm run test:unit` | 44 tests, 44 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 82 tests, 82 passed (Step 13, database `fk_test_p17`) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -253,7 +266,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - **Not deployed**; Dockerfiles, Coolify services, the `/admin` proxy rule and the upload volume are waiting on DevOps.
 
 ## Requires management approval
-- **How payments are confirmed.** Orders stay Pending because no one can mark them paid: either approve Paystack (sandbox first) or approve a manual “payment received” step for staff (for example bank transfer confirmation, with Finance Manager role and audit). Until then orders cannot be processed, shipped or delivered in the Admin Portal, and customers cannot write reviews.
+- **Paystack test key** to switch on sandbox payments (`PAYSTACK_SECRET_KEY=sk_test_…` in Coolify), then approval and keys for **live** payments. Until live payments are approved, no order can be dispatched in production.
 - Live payments (MPGS or Paystack, once credentials are issued) and any action that marks orders paid or refunded.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.

@@ -6,6 +6,7 @@
  * integration (not yet approved), never manually from the Admin Portal.
  */
 import type { OrderStatus, PaymentStatus } from '@flicker/db';
+import { dispatchBlockReason } from '@flicker/db/payments';
 
 export const ADMIN_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ['CANCELLED'],
@@ -18,16 +19,20 @@ export const ADMIN_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /** Returns null when allowed, otherwise a human-readable reason. */
-export function checkTransition(from: OrderStatus, to: OrderStatus, paymentStatus: PaymentStatus): string | null {
-  if (to === 'PAID' || to === 'REFUNDED') return 'Payment statuses can only be set by verified payment processing, which is not enabled.';
+export function checkTransition(from: OrderStatus, to: OrderStatus, paymentStatus: PaymentStatus, paymentTestMode = false): string | null {
+  if (to === 'PAID' || to === 'REFUNDED') return 'Payment statuses can only be set by verified payment processing (Paystack), never by hand.';
   if (from === to) return 'The order already has this status.';
   if (!ADMIN_TRANSITIONS[from].includes(to)) return `An order cannot move from ${from} to ${to}.`;
   if (to === 'CANCELLED' && (paymentStatus === 'SUCCESSFUL' || paymentStatus === 'PENDING')) {
     return 'This order has a payment in progress or completed. Cancelling it requires a refund decision, which is not enabled.';
   }
+  if ((to === 'PROCESSING' || to === 'SHIPPED' || to === 'DELIVERED')) {
+    const blocked = dispatchBlockReason({ paymentStatus, paymentTestMode });
+    if (blocked) return blocked;
+  }
   return null;
 }
 
-export function allowedNextStatuses(from: OrderStatus, paymentStatus: PaymentStatus): OrderStatus[] {
-  return ADMIN_TRANSITIONS[from].filter((to) => checkTransition(from, to, paymentStatus) === null);
+export function allowedNextStatuses(from: OrderStatus, paymentStatus: PaymentStatus, paymentTestMode = false): OrderStatus[] {
+  return ADMIN_TRANSITIONS[from].filter((to) => checkTransition(from, to, paymentStatus, paymentTestMode) === null);
 }
