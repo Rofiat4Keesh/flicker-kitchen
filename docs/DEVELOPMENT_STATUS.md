@@ -218,6 +218,15 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | International shipping rates | Not implemented (blocked) | No verified rate source could be read from this environment; international orders stay on staff quotation (no invented prices) |
 | High-resolution hero photo | Blocked | Only the 1536×1024 brand moodboard exists; the hero is cropped from it. The original photo file is needed |
 
+## Step 15 (PR #9): hero photo, Paystack readiness
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Hero photo re-cropped from the brand moodboard so the orange pot (left) and flowers (right) are fully in frame; shown whole at every width (banner on phones/tablets, split layout with the photo bleeding to the right edge on large screens) | Completed and verified | Playwright at 1440, 1024, 768 px and iPhone 13: photo box ratio equals the image ratio (2.228), so nothing is cropped or covered; integration test checks the hero renders. Source is still the 1536×1024 moodboard (photo region about 720×324 px, upscaled 2×) |
+| Footer email overflowed the page at 1024 px | Fixed and verified | No horizontal overflow at any tested width |
+| Paystack sandbox readiness shown in Admin → Settings (key status, dispatch rule, live payments refused) with setup steps | Completed and verified | Integration test |
+| International shipping rates | Blocked | FedEx's official Nigeria export rate sheet (from 5 January 2026, priced in USD) exists, but this environment could not read it; no other verified source found. International orders stay on staff quotation |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |

@@ -82,6 +82,10 @@ describe('storefront: products, search and cart', () => {
     for (const path of ['/', '/shop', '/shop?search=1', '/cart', '/wishlist', '/account', '/contact', '/shipping', '/returns', '/faq']) {
       assert.equal((await storefront(path)).status, 200, path);
     }
+    const home = await (await storefront('/')).text();
+    assert.match(home, /data-testid="hero-photo"/, 'hero photograph shown');
+    assert.match(home, /hero-kitchen\.webp/);
+    assert.match(home, /orange casserole pot and a vase of white flowers/);
   });
 });
 

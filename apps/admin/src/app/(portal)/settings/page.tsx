@@ -7,6 +7,7 @@ import { ROLE_LABELS, ROLES } from '@/lib/auth/permissions';
 import { cookieSecureFor } from '@/lib/config';
 import { requireAdmin } from '@/lib/auth/current';
 import { getSystemStatus } from '@/server/system';
+import { PAYMENT_DISABLED_TEXT, paymentConfig, testDispatchAllowed } from '@flicker/db/payments';
 
 export const metadata = { title: 'Settings' };
 
@@ -22,6 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default async function SettingsPage() {
   await requireAdmin('settings:view');
   const s = await getSystemStatus();
+  const pay = paymentConfig();
   const secure = cookieSecureFor({ headers: await headers() });
   const count = (role: string, active: boolean) => s.admins.find((a) => a.role === role && a.isActive === active)?._count._all ?? 0;
   return (
@@ -60,10 +62,12 @@ export default async function SettingsPage() {
           <dl className="divide-y divide-stone-100">
             <Row label="Low-stock threshold">{s.lowStockThreshold} units</Row>
             <Row label="Environment">{s.nodeEnv}</Row>
-            <Row label="Live payments">Disabled (test-only). Orders are saved as Pending payment / Unpaid. MPGS is not enabled; it needs merchant credentials and management approval</Row>
+            <Row label="Paystack sandbox"><span data-testid="paystack-status">{pay.enabled ? 'Ready: test key set. Customers see "Pay now" (test mode, no real money).' : `Not active. ${PAYMENT_DISABLED_TEXT[pay.reason]} To switch on: set PAYSTACK_SECRET_KEY to a Paystack test secret key (sk_test_…) on both services and add the webhook URL /api/payments/paystack/webhook in the Paystack dashboard.`}</span></Row>
+            <Row label="Dispatch rule">Parcels leave only after Paystack verifies the payment.{testDispatchAllowed() ? ' Test-mode payments may be dispatched (PAYMENTS_ALLOW_TEST_DISPATCH=true: staging only).' : ' Test-mode payments never unlock dispatch.'}</Row>
+            <Row label="Live payments">Disabled: live keys are refused until management approves live payments. MPGS is not enabled.</Row>
           </dl>
         </section>
-        <div><Notice>Payment provider keys, supplier integrations and shipping rates are not configured in this release.</Notice></div>
+        <div><Notice>Live payment keys, supplier integrations and international courier rates are not configured in this release.</Notice></div>
       </div>
     </>
   );
