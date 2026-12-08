@@ -126,7 +126,7 @@ export default function NavShell({ items, user, children }: { items: NavItem[]; 
 
   return (
     <div className="min-h-screen lg:flex">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-flicker-indigo">
+      <a href="#main" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-3 focus-visible:top-3 focus-visible:z-50 focus-visible:rounded-full focus-visible:bg-white focus-visible:px-4 focus-visible:py-2 focus-visible:text-flicker-indigo">
         Skip to content
       </a>
       {/* Desktop: full-height sidebar; only the link list scrolls, so the account box is always visible. */}

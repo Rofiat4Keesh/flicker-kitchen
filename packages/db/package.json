@@ -16,7 +16,8 @@
     "./shipping": "./src/shipping.ts",
     "./health": "./src/health.ts",
     "./countries": "./src/countries.ts",
-    "./shipping-settings": "./src/shipping-settings.ts"
+    "./shipping-settings": "./src/shipping-settings.ts",
+    "./payments": "./src/payments.ts"
   },
   "engines": {
     "node": ">=20.9.0"

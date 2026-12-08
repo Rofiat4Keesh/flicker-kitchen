@@ -72,7 +72,9 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `DATABASE_URL` | yes | PostgreSQL connection string (secret) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
-| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | no | **Leave empty.** Live payments are not approved. Nothing in the code reads them yet. |
+| `PAYSTACK_SECRET_KEY` | no (enables sandbox payments) | A Paystack **test** secret key (`sk_test_…`, secret). Enables the "Pay now" button on unpaid orders; payments are verified server-side with Paystack. A live key (`sk_live_…`) is **refused** and payments stay off: live payments are not approved. Set the same value on the Admin service. In the Paystack dashboard set the webhook URL to `https://<shop>/api/payments/paystack/webhook` |
+| `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address Paystack returns customers to (default: the address of the request) |
+| `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Staging only. `true` lets staff dispatch parcels for orders paid in test mode. Leave unset in production: test payments move no money, so they never unlock dispatch |
 | MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
 | `FX_AUTO_SOURCE_URL` | no | Automatic exchange-rate provider (ExchangeRate-API format, base NGN). Default `https://open.er-api.com/v6/latest/NGN`. Only contacted when staff switch on automatic rates in `/admin/currency` (off by default; needs approval). Set the same value on both services |
@@ -93,6 +95,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | first deploy | Same, for the initial **Admin** |
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
 | `FX_AUTO_SOURCE_URL` | no | Same as the Storefront |
+| `PAYSTACK_SECRET_KEY`, `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Same as the Storefront (the Admin uses them to show payment state and enforce the dispatch rule) |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
@@ -140,6 +143,7 @@ Further admin users are created at `/admin/users`.
   origin) and Order (country, delivery option, courier, quotation), and new tables Courier, Supplier,
   DispatchLocation, Shipment and ShipmentItem. Its only data step creates a Supplier row for each
   distinct existing `Product.supplierName` and links the products; no row is changed otherwise.
+- `20261211000000_payments_sandbox` is **additive only**: payment provider, test-mode flag and paid time on Order, and a `PaymentTransaction` table (one row per payment attempt).
 - Back up the database before applying migrations in production.
 
 ## After deploying this version

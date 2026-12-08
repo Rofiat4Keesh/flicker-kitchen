@@ -64,9 +64,9 @@ type Actor = { id: string; name: string };
  * (guarded by the stockDeducted flag) and records the stock movements.
  */
 export async function updateOrderStatus(id: string, to: OrderStatus, actor: Actor, extra: { carrier?: string; trackingNumber?: string; note?: string } = {}) {
-  const order = await prisma.order.findUnique({ where: { id }, select: { id: true, status: true, paymentStatus: true } });
+  const order = await prisma.order.findUnique({ where: { id }, select: { id: true, status: true, paymentStatus: true, paymentTestMode: true } });
   if (!order) throw notFound('Order');
-  const problem = checkTransition(order.status, to, order.paymentStatus);
+  const problem = checkTransition(order.status, to, order.paymentStatus, order.paymentTestMode);
   if (problem) throw new ServiceError(409, problem);
   return prisma.$transaction(async (tx) => {
     const data: Prisma.OrderUpdateManyMutationInput = { status: to };

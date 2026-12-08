@@ -40,3 +40,15 @@ test('consent cookie round trip, tampering and re-prompt rules', () => {
   assert.equal(needsConsentPrompt(state, 3, now), true, 'material change');
   assert.equal(needsConsentPrompt(state, 2, new Date('2027-07-01T00:00:00Z')), true, 'expired');
 });
+
+test('policy text: tables (header, separator, rows) become table blocks with inline formatting', () => {
+  const b = parseBlocks('Intro\n\n| Zone | Fee |\n| --- | --- |\n| Lagos | **₦4,000** |\n| Ogun | ₦5,000 |\n\nAfter');
+  assert.deepEqual(b.map((x) => x.type), ['paragraph', 'table', 'paragraph']);
+  const t = b[1];
+  assert.ok(t.type === 'table');
+  assert.deepEqual(t.head, [[{ type: 'text', text: 'Zone' }], [{ type: 'text', text: 'Fee' }]]);
+  assert.equal(t.rows.length, 2);
+  assert.deepEqual(t.rows[0][1], [{ type: 'bold', text: '₦4,000' }]);
+  // A lone pipe line without a separator stays a paragraph.
+  assert.deepEqual(parseBlocks('| not a table |').map((x) => x.type), ['paragraph']);
+});

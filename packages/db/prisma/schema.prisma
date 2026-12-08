@@ -199,6 +199,11 @@ model Order {
   exchangeRatesAtOrder   Json?
   shippingAddress        Json
   paymentReference       String?         @unique
+  /// Verified payment: provider (e.g. PAYSTACK), whether it was a sandbox/test transaction, and when it was confirmed.
+  paymentProvider        String?
+  paymentTestMode        Boolean         @default(false)
+  paidAt                 DateTime?
+  payments               PaymentTransaction[]
   // Checkout details (snapshot at the time of the order).
   contactEmail           String?
   contactPhone           String?
@@ -658,4 +663,26 @@ model ShipmentItem {
   quantity    Int
 
   @@unique([shipmentId, orderItemId])
+}
+
+/// One attempt to pay an order through a payment provider. Only server-side verification with the
+/// provider marks an attempt SUCCESSFUL; the amount and currency must match the order exactly.
+model PaymentTransaction {
+  id               String        @id @default(cuid())
+  orderId          String
+  order            Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider         String
+  reference        String        @unique
+  status           PaymentStatus @default(PENDING)
+  amountMinor      Int
+  currency         Currency      @default(NGN)
+  testMode         Boolean       @default(true)
+  authorizationUrl String?
+  gatewayResponse  String?
+  channel          String?
+  verifiedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([orderId])
 }

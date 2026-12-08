@@ -35,6 +35,10 @@ export STOREFRONT_URL="http://127.0.0.1:${SF_PORT}"
 export FX_MOCK_PORT="${FX_MOCK_PORT:-3199}"
 export FX_AUTO_SOURCE_URL="http://127.0.0.1:${FX_MOCK_PORT}/fx"
 export ADMIN_URL="${STOREFRONT_URL}/admin"
+# Paystack sandbox flow against a local mock (tests/integration/payments.test.ts). Test key format only.
+export PAYSTACK_MOCK_PORT="${PAYSTACK_MOCK_PORT:-3198}"
+export PAYSTACK_BASE_URL="http://127.0.0.1:${PAYSTACK_MOCK_PORT}"
+export PAYSTACK_SECRET_KEY="sk_test_integration_mock_key"
 
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
@@ -55,7 +59,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT"; do
+for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$PAYSTACK_MOCK_PORT"; do
   if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
     echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
     exit 1
