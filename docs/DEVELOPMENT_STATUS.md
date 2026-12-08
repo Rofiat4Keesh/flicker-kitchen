@@ -181,6 +181,15 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Integration script refuses to start when the mock rate port is busy | Completed | Found when a local demo held port 3199 |
 | Full customer journey on the new builds (admin setup, shop, mobile register → wishlist → basket → checkout with delivery fee → Pending payment → tracking → account) | Completed and verified | Playwright, no page errors |
 
+## Step 12 (PR #6): Admin sidebar and mobile layout
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Defect 11: on laptop screens 680 px tall or less, the sidebar's account box and Sign out were pushed off-screen and unreachable | Fixed and verified | Sidebar link list scrolls on its own; Sign out visible at 1366×680 and 1280×600 |
+| Sidebar redesign: sections (Overview, Sales, Catalogue, Store setup, Administration) shown per role, icons, active state, avatar, "View shop" link | Completed and verified | Integration test (Product Manager sees only Catalogue; Super Admin sees all five) |
+| Mobile Admin menu: slide-in drawer over the page, Escape and backdrop close it, page scroll locked, closes on navigation | Completed and verified | Playwright at 375×700 |
+| Defect 12: several Admin pages (dashboard, inventory, order and customer details, users, policies, categories, currency) were wider than a phone screen, so the browser zoomed out | Fixed and verified | Grid items may shrink; table scroll boxes contain their hidden labels. Crawler now compares the layout width with the device width: 0 issues on 308 page loads |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -188,7 +197,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 37 tests, 37 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 77 tests, 77 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 78 tests, 78 passed |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

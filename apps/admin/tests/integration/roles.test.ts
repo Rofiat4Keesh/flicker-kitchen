@@ -17,6 +17,20 @@ describe('role enforcement (server-side)', () => {
     }
   });
 
+  test('sidebar shows each role only its own sections, grouped, with the account box', async () => {
+    const pm = await loginAs('PRODUCT_MANAGER');
+    const html = (await call('/products', { cookie: pm.cookie })).body as string;
+    const sidebar = html.slice(html.indexOf('data-testid="admin-sidebar"'));
+    assert.match(sidebar, />Catalogue</);
+    assert.match(sidebar, /href="\/admin\/products"/);
+    assert.doesNotMatch(sidebar, /href="\/admin\/users"|href="\/admin\/orders"|>Administration</);
+    assert.match(sidebar, /aria-current="page"/);
+    assert.match(sidebar, /Sign out/);
+    const sa = await loginAs('SUPER_ADMIN');
+    const all = (await call('/', { cookie: sa.cookie })).body as string;
+    for (const g of ['Overview', 'Sales', 'Catalogue', 'Store setup', 'Administration']) assert.match(all, new RegExp(`>${g}<`), g);
+  });
+
   test('specialist roles are limited to their own area (API 403, pages -> /forbidden)', async () => {
     const pm = await loginAs('PRODUCT_MANAGER');
     assert.equal((await call('/api/products', { cookie: pm.cookie })).status, 200);

@@ -5,6 +5,10 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #FFF6ED; color: #1C2730; }
 ::selection { background: #E6E8EB; color: #0F2D3A; }
+/* Grid and flex children may shrink below their content width, so a wide table or a long email
+   scrolls or wraps inside its own box instead of widening the whole page on phones. */
+.grid > *, .flex-1 { min-width: 0; }
+dd { overflow-wrap: anywhere; }
 
 @layer components {
   .fk-input { @apply block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 shadow-sm placeholder:text-stone-400 focus:border-flicker-indigo focus:outline-none focus:ring-2 focus:ring-flicker-indigo/30 disabled:bg-stone-100 aria-[invalid=true]:border-flicker-orange; }
