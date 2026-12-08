@@ -58,6 +58,61 @@ describe('shipping: approved Nigerian zones, weight bands, international, parcel
     assert.match(page.body, /data-testid="approved-zones"/);
   });
 
+  test('audit: all 36 states and the FCT get their zone fee, estimate and NGN currency; variants and USD-priced products too', async () => {
+    const { APPROVED_NIGERIA_ZONES, NIGERIAN_STATES } = await import('@flicker/db/shipping');
+    const usd = (await call('/api/products', { cookie: admin, json: { name: `USD Kettle ${uid()}`, priceAmount: '25', priceCurrency: 'USD', status: 'ACTIVE', stockQuantity: 5, weightKg: '1' } })).body.data;
+    assert.ok(usd?.id);
+    let checked = 0;
+    for (const z of APPROVED_NIGERIA_ZONES) {
+      for (const state of z.states) {
+        for (const productId of [light.id, usd.id]) {
+          const q = await sf('/api/shipping/quote', { country: 'NG', state, items: [{ productId, quantity: 1 }] });
+          assert.equal(q.status, 200, `${state}: ${JSON.stringify(q.body)}`);
+          assert.deepEqual([q.body.data.status, q.body.data.fee, q.body.data.estimate, q.body.data.zoneName, q.body.data.currency], ['QUOTED', z.baseFee, z.estimate, z.name, 'NGN'], state);
+        }
+        checked++;
+      }
+    }
+    assert.equal(checked, NIGERIAN_STATES.length);
+    assert.equal(checked, 37);
+    for (const v of ['FCT', 'Abuja', 'akwa-ibom', 'Cross River State']) {
+      const q = await sf('/api/shipping/quote', { country: 'NG', state: v, items: [{ productId: light.id, quantity: 1 }] });
+      assert.equal(q.body.data.status, 'QUOTED', v);
+    }
+    const page = await call('/shipping', { cookie: admin });
+    assert.match(page.body, /State check: 37 of 37 priced at checkout/);
+    // A saved "FCT" address is stored with the official spelling and priced.
+    const placed = await sf('/api/checkout', { displayCurrency: 'USD', email: `fct-${uid()}@example.test`, firstName: 'Ada', lastName: 'Obi', phone: '+2348012345672', acceptTerms: true, idempotencyKey: randomUUID(), address: { fullName: 'Ada Obi', phone: '+2348012345672', line1: '2 Close', city: 'Kubwa', state: 'FCT', country: 'NG' }, items: [{ productId: usd.id, quantity: 1 }] });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const o = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber } });
+    assert.equal((o.shippingAddress as { state: string }).state, 'Federal Capital Territory');
+    assert.deepEqual([o.shippingMethod, Number(o.shippingAmount), o.shippingEstimate], ['ZONE_RATE', 10000, '3–6 business days']);
+  });
+
+  test('start-up repair: a database left with unpriced states gets the approved zones back once; complete setups are kept', async () => {
+    const { ensureShippingDefaults, APPROVED_CONFIG_KEY } = await import('../../src/server/shipping');
+    const ogun = await prisma.shippingZone.findFirstOrThrow({ where: { name: 'Ogun' } });
+    const lagos = await prisma.shippingZone.findFirstOrThrow({ where: { name: 'Lagos' } });
+    // Older database: version 1 marker, Ogun switched off, Lagos without a fee.
+    await prisma.storeSetting.update({ where: { key: APPROVED_CONFIG_KEY }, data: { value: { version: 1 } } });
+    await prisma.shippingZone.update({ where: { id: ogun.id }, data: { isActive: false } });
+    await prisma.shippingZone.update({ where: { id: lagos.id }, data: { baseFee: null } });
+    assert.equal((await sf('/api/shipping/quote', { country: 'NG', state: 'Ogun', items: [{ productId: light.id, quantity: 1 }] })).body.data.reason, 'NO_ZONE');
+    assert.match((await call('/shipping', { cookie: admin })).body, /2 without a rate/);
+    const r = await ensureShippingDefaults();
+    assert.equal(r.applied, true);
+    assert.deepEqual((r as { repairedStates: string[] }).repairedStates, ['Lagos', 'Ogun']);
+    assert.equal((await sf('/api/shipping/quote', { country: 'NG', state: 'Ogun', items: [{ productId: light.id, quantity: 1 }] })).body.data.fee, 5000);
+    assert.equal((await sf('/api/shipping/quote', { country: 'NG', state: 'Lagos', items: [{ productId: light.id, quantity: 1 }] })).body.data.fee, 4000);
+    assert.equal((await ensureShippingDefaults()).applied, false, 'runs once');
+    // A complete staff configuration on an older marker is kept (only the marker is updated).
+    await prisma.storeSetting.update({ where: { key: APPROVED_CONFIG_KEY }, data: { value: { version: 1 } } });
+    await prisma.shippingZone.update({ where: { id: lagos.id }, data: { baseFee: 4500 } });
+    assert.deepEqual(await ensureShippingDefaults(), { applied: false, reason: 'all states priced' });
+    assert.equal(Number((await prisma.shippingZone.findUniqueOrThrow({ where: { id: lagos.id } })).baseFee), 4500);
+    await prisma.shippingZone.update({ where: { id: lagos.id }, data: { baseFee: 4000 } });
+  });
+
   test('quotes: base × band multiplier on chargeable weight; oversize and missing weight are quoted by staff', async () => {
     const quote = (state: string, items: { productId: string; quantity: number }[]) => sf('/api/shipping/quote', { country: 'NG', state, items });
     const a = await quote('Lagos', [{ productId: light.id, quantity: 1 }]); // 1.5 kg → ×1

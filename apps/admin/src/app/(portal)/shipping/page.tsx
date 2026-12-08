@@ -7,13 +7,14 @@ import { Badge, Notice, PageHeader, TableWrap } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { can } from '@/lib/auth/permissions';
 import { formatDate, formatMoney } from '@/lib/format';
-import { exampleFee, getShippingSettings, listCouriers, listZones, productsMissingWeight, uncoveredStates } from '@/server/shipping';
+import { exampleFee, getShippingSettings, listCouriers, listZones, productsMissingWeight, stateCoverage } from '@/server/shipping';
 
 export const metadata = { title: 'Shipping' };
 
 export default async function ShippingPage() {
   const admin = await requireAdmin('shipping:manage');
-  const [zones, uncovered, missing, settings, couriers] = await Promise.all([listZones(), uncoveredStates(), productsMissingWeight(), getShippingSettings(), listCouriers()]);
+  const [zones, coverage, missing, settings, couriers] = await Promise.all([listZones(), stateCoverage(), productsMissingWeight(), getShippingSettings(), listCouriers()]);
+  const uncovered = coverage.filter((c) => c.status !== 'OK').map((c) => c.state);
   const taken = (exceptId?: string) => Object.fromEntries(zones.filter((z) => z.isActive && z.id !== exceptId).flatMap((z) => z.states.map((s) => [s, z.name])));
   const takenCountries = (exceptId?: string) => Object.fromEntries(zones.filter((z) => z.isActive && z.id !== exceptId).flatMap((z) => z.countries.map((c) => [c, z.name])));
   const approvedActive = APPROVED_NIGERIA_ZONES.every((a) => zones.some((z) => z.isActive && z.name.toLowerCase() === a.name.toLowerCase() && z.rateMode === 'WEIGHT_BANDS' && z.baseFee?.toString() === String(a.baseFee) && z.estimate === a.estimate));
@@ -33,8 +34,18 @@ export default async function ShippingPage() {
               {APPROVED_NIGERIA_ZONES.map((z) => <tr key={z.name}><td className="font-medium">{z.name}</td><td className="text-xs">{z.states.map((s) => (s === 'Federal Capital Territory' ? 'FCT' : s)).join(', ')}</td><td className="text-right tabular-nums">{formatMoney(z.baseFee)}</td><td>{z.estimate}</td></tr>)}
             </tbody>
           </TableWrap>
-          {approvedActive ? <p className="text-sm font-medium text-green-800">These zones are active at checkout. Express delivery stays off until it is confirmed.</p> : <ApplyApprovedZonesButton />}
+          {approvedActive && uncovered.length === 0 ? <p className="text-sm font-medium text-green-800">These zones are active at checkout. Express delivery stays off until it is confirmed.</p> : <ApplyApprovedZonesButton />}
         </div>
+        <details className="fk-card" data-testid="state-coverage" open={uncovered.length > 0}>
+          <summary className="cursor-pointer text-lg font-semibold text-flicker-indigo">{`State check: ${coverage.length - uncovered.length} of ${coverage.length} priced at checkout${uncovered.length ? ` · ${uncovered.length} without a rate` : ''}`}</summary>
+          <p className="mt-2 text-sm text-stone-600">What checkout uses for each of the 36 states and the FCT (fee for a parcel up to {settings.bands[0]?.upToKg ?? 2} kg, in NGN).</p>
+          <TableWrap caption="Delivery rate for each state">
+            <thead><tr><th scope="col">State</th><th scope="col">Zone</th><th scope="col" className="text-right">Fee (NGN)</th><th scope="col">Estimate</th><th scope="col">Status</th></tr></thead>
+            <tbody className="divide-y divide-stone-100">
+              {coverage.map((c) => <tr key={c.state} data-status={c.status}><td className="font-medium">{c.state}</td><td>{c.zone ?? '—'}</td><td className="text-right tabular-nums">{c.fee !== null ? formatMoney(c.fee) : '—'}</td><td>{c.estimate ?? '—'}</td><td>{c.status === 'OK' ? <span className="text-green-800">Priced</span> : <span className="font-semibold text-red-700">{c.status === 'NO_ZONE' ? 'No active zone' : 'Zone has no fee'}</span>}</td></tr>)}
+            </tbody>
+          </TableWrap>
+        </details>
         {missing.length > 0 && (
           <Notice tone="warn">
             {missing.length >= 20 ? 'At least 20' : missing.length} active product(s) have no weight, so their delivery fee is confirmed by hand:{' '}

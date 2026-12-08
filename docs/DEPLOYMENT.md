@@ -159,10 +159,13 @@ Further admin users are created at `/admin/users`.
 - Check **Settings → Shop visibility check**: it lists Active products without images and image
   files missing from `UPLOAD_DIR` (a sign the two services do not share the volume).
 - On start the Admin Portal (once per database):
-  - applies the **seven approved Nigerian zones** if no active domestic zone exists yet (other active
-    domestic zones are deactivated, never deleted; recorded in the audit log), with the approved
-    weight bands. Staff can change zones and bands in `/admin/shipping` afterwards and the start-up step
-    will not overwrite them;
+  - checks that **all 36 states and the FCT** resolve to an active zone with a delivery fee. If any
+    state has no rate (for example a zone was deactivated, or a zone covering it has no fee), it
+    applies the **seven approved Nigerian zones** and weight bands (other active domestic zones are
+    deactivated, never deleted; recorded in the audit log). If every state already has a rate, it
+    changes nothing. This check runs once per configuration version (marker `shipping.approvedConfig`,
+    version 2). After that, staff changes in `/admin/shipping` are never overwritten. The
+    **State check** table on that page lists the zone, fee, estimate and status for each state;
   - **publishes the 12 system policies** that have no published version (marked "not a legal
     review"). A policy staff already published, or unpublish later, is never replaced.
 

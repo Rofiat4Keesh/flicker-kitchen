@@ -36,6 +36,7 @@ export type WeightBand = { upToKg: number; multiplier: number };
 export type RateMode = 'PER_KG' | 'WEIGHT_BANDS';
 export type ZoneRates = { rateMode?: RateMode; baseFee: number | null; perKgFee: number | null; includedKg: number; volumetricDivisor: number };
 export type ShippingReason = 'NO_ZONE' | 'NO_RATES' | 'MISSING_WEIGHT' | 'CURRENCY' | 'OVERSIZE' | 'INTERNATIONAL';
+// CURRENCY is kept only so older order records still have a readable reason; it is no longer produced.
 export type ShippingQuote =
   | { status: 'QUOTED'; fee: number; chargeableKg: number; multiplier?: number }
   | { status: 'TO_BE_CONFIRMED'; reason: ShippingReason; missing?: string[]; chargeableKg?: number };
@@ -96,8 +97,11 @@ export function unitChargeableKg(item: Pick<ShipItem, 'weightKg' | 'lengthCm' | 
   return round3(Math.max(item.weightKg, volumetric));
 }
 
-export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: { currency?: string; bands?: WeightBand[] } = {}): ShippingQuote {
-  if (opts.currency && opts.currency !== 'NGN') return { status: 'TO_BE_CONFIRMED', reason: 'CURRENCY' };
+/**
+ * Delivery fee in naira. Zone fees are always set in NGN and depend only on the destination and the
+ * chargeable weight, so the currency a product is priced or displayed in never changes the fee.
+ */
+export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: { bands?: WeightBand[] } = {}): ShippingQuote {
   if (!zone) return { status: 'TO_BE_CONFIRMED', reason: 'NO_ZONE' };
   const bandsMode = zone.rateMode === 'WEIGHT_BANDS';
   if (bandsMode ? zone.baseFee === null : zone.baseFee === null && zone.perKgFee === null) return { status: 'TO_BE_CONFIRMED', reason: 'NO_RATES' };
@@ -122,8 +126,31 @@ export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: {
 }
 
 /** Picks the active zone covering a state (lowest sort order first). */
-export function zoneForState<T extends { states: string[]; isActive: boolean; sortOrder: number; kind?: string }>(zones: T[], state: string): T | null {
-  return zones.filter((z) => z.isActive && (z.kind ?? 'DOMESTIC') === 'DOMESTIC' && z.states.includes(state)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
+export function zoneForState<T extends { states: string[]; isActive: boolean; sortOrder: number; kind?: string; baseFee?: unknown }>(zones: T[], state: string): T | null {
+  const wanted = canonicalState(state);
+  if (!wanted) return null;
+  const covering = zones
+    .filter((z) => z.isActive && (z.kind ?? 'DOMESTIC') === 'DOMESTIC' && z.states.some((s) => canonicalState(s) === wanted))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  // Prefer a zone that actually has a rate, so a rate-less zone can never hide a configured one.
+  return covering.find((z) => z.baseFee !== null && z.baseFee !== undefined) ?? covering[0] ?? null;
+}
+
+const STATE_ALIASES: Record<string, (typeof NIGERIAN_STATES)[number]> = {
+  fct: 'Federal Capital Territory', abuja: 'Federal Capital Territory', abujafct: 'Federal Capital Territory', fctabuja: 'Federal Capital Territory',
+  federalcapitalterritoryabuja: 'Federal Capital Territory', nassarawa: 'Nasarawa', lagosstate: 'Lagos',
+};
+const STATE_KEYS = new Map(NIGERIAN_STATES.map((s) => [s.toLowerCase().replace(/[^a-z]/g, ''), s]));
+
+/**
+ * The official spelling of a Nigerian state from common variants ("FCT", "Abuja", "akwa-ibom",
+ * "Cross River State", extra spaces or different capitals). Returns null when it is not a state.
+ */
+export function canonicalState(input: string | null | undefined): (typeof NIGERIAN_STATES)[number] | null {
+  if (!input) return null;
+  let key = input.toLowerCase().replace(/[^a-z]/g, '');
+  if (key.endsWith('state') && key !== 'state') key = key.slice(0, -5);
+  return STATE_KEYS.get(key) ?? STATE_ALIASES[key] ?? null;
 }
 
 /** Picks the active international zone covering a country code (lowest sort order first). */

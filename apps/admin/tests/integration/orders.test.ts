@@ -82,7 +82,7 @@ describe('orders', () => {
     const byStatus = await call('/api/orders?status=PAID&paymentStatus=SUCCESSFUL', { cookie });
     assert.ok(byStatus.body.data.items.every((i: any) => i.status === 'PAID' && i.paymentStatus === 'SUCCESSFUL'));
     assert.ok(byStatus.body.data.items.some((i: any) => i.id === o.id));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 10); // Lagos (UTC+1) calendar day, as the filter uses
     const byDate = await call(`/api/orders?q=${o.orderNumber}&from=${today}&to=${today}`, { cookie });
     assert.equal(byDate.body.data.total, 1);
     const detail = await call(`/api/orders/${o.id}`, { cookie });
