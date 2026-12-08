@@ -14,8 +14,9 @@ export const PATCH = withAdmin<P>('products:manage', async ({ req, params }) => 
   return NextResponse.json({ data: await updateProductImage(params.id, params.imageId, alt) });
 });
 
-export const DELETE = withAdmin<P>('products:manage', async ({ params }) => {
+export const DELETE = withAdmin<P>('products:manage', async ({ params, admin }) => {
   await deleteProductImage(params.id, params.imageId);
+  await recordAudit(prisma, admin, { action: 'product.imageDelete', entityType: 'Product', entityId: params.id, summary: 'Deleted a product image.' });
   return NextResponse.json({ data: { deleted: true } });
 });
 

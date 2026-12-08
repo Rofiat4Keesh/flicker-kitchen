@@ -13,7 +13,8 @@
     "./consent": "./src/consent.ts",
     "./currency": "./src/currency.ts",
     "./rates": "./src/rates.ts",
-    "./shipping": "./src/shipping.ts"
+    "./shipping": "./src/shipping.ts",
+    "./health": "./src/health.ts"
   },
   "engines": {
     "node": ">=20.9.0"

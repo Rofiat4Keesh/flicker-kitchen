@@ -48,6 +48,8 @@ describe('categories CRUD', () => {
     assert.equal((await call(`/api/products/${p.body.data.id}`, { cookie, method: 'DELETE' })).status, 200);
     assert.equal((await call(`/api/categories/${id}`, { cookie, method: 'DELETE' })).status, 200);
     assert.equal((await call(`/api/categories/${id}`, { cookie })).status, 404);
+    const actions = (await prisma.adminAuditLog.findMany({ where: { entityType: 'Category', entityId: id }, select: { action: true } })).map((a) => a.action).sort();
+    assert.deepEqual(actions, ['category.create', 'category.delete', 'category.update'], 'category changes are audited');
     assert.equal((await call(`/categories/${id}`, { cookie })).status, 404);
   });
 });

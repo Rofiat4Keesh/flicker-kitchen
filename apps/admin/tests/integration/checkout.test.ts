@@ -227,6 +227,9 @@ describe('customer accounts', () => {
     const link = await call(`/api/customers/${c.id}/reset-link`, { cookie: support.cookie, method: 'POST' });
     assert.equal(link.status, 201);
     const token = new URL(link.body.data.path, STOREFRONT_URL).searchParams.get('token')!;
+    const entry = await prisma.adminAuditLog.findFirst({ where: { entityType: 'Customer', entityId: c.id, action: 'customer.resetLink' } });
+    assert.ok(entry, 'reset links are audited');
+    assert.ok(!entry.summary.includes(token), 'the link is never logged');
     assert.equal((await sf('/api/account/reset', { json: { token, password: 'brand-new-pass-2' } })).status, 200);
     assert.equal((await sf('/api/account/reset', { json: { token, password: 'another-pass-3' } })).status, 400);
     assert.equal((await sf('/api/account/login', { json: { email, password: 'original-pass-1' } })).status, 401);

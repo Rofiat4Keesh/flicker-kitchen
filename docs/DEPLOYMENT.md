@@ -152,8 +152,11 @@ Further admin users are created at `/admin/users`.
   nothing is published.
 
 ## Health checks
-- Storefront: `GET /` should return 200. `GET /api/products` returns 200 with data when the
-  database is reachable, or 503 with a setup message when it is not.
+- Storefront: `GET /api/health` returns 200 `{ ok: true, activeProducts, totalProducts, fingerprint }`
+  when the database is reachable, or 503. Use it as the Coolify health check. `GET /` should return 200.
+- If the shop says "New products are coming soon": open the Admin dashboard. It explains whether no
+  product is Active yet (use Publish) or the Storefront uses a different `DATABASE_URL` from the
+  Admin Portal (the shop connection check compares both).
 - Admin: `GET /admin/login` should return 200.
 
 ## Known operational limits

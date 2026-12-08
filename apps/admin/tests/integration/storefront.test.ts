@@ -116,8 +116,39 @@ describe('storefront: publishing from the Admin Portal', () => {
       const home = await (await storefront('/')).text();
       assert.match(home, /New products are coming soon/);
       assert.doesNotMatch(home, /unsplash|Shop by category/i);
+      // Staff are told why, and the shop health check reports zero Active products.
+      const health = await (await storefront('/api/health')).json();
+      assert.equal(health.ok, true);
+      assert.equal(health.activeProducts, 0);
+      const { cookie } = await loginAs('ADMIN');
+      const dash = await call('/', { cookie });
+      assert.equal(dash.status, 200);
+      assert.match(dash.body, /New products are coming soon/);
+      assert.match(dash.body, /data-testid="shop-empty-notice"/);
     } finally {
       await prisma.product.updateMany({ where: { id: { in: activeIds } }, data: { status: 'ACTIVE' } });
+    }
+  });
+
+  test('health check: the shop and Admin Portal see the same catalogue (same database fingerprint)', async () => {
+    const { catalogueSnapshot } = await import('@flicker/db/health');
+    const res = await storefront('/api/health');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const body = await res.json();
+    const mine = await catalogueSnapshot();
+    assert.equal(body.ok, true);
+    assert.equal(body.activeProducts, await prisma.product.count({ where: { status: 'ACTIVE' } }));
+    assert.equal(body.fingerprint, mine.fingerprint);
+    assert.match(body.fingerprint, /^[0-9a-f]{16}$/);
+    const { cookie } = await loginAs('ADMIN');
+    assert.doesNotMatch((await call('/', { cookie })).body, /data-testid="shop-empty-notice"/, 'no warning while products are Active');
+  });
+
+  test('header category menu is live on every page (nothing frozen at build time)', async () => {
+    for (const path of ['/', '/cart', '/contact', '/faq', '/track', '/wishlist', '/account/login']) {
+      const html = await (await storefront(path)).text();
+      assert.ok(html.includes(`href="/shop?category=${categorySlug}"`), `${path} header lists the active category`);
     }
   });
 

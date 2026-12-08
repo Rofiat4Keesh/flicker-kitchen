@@ -62,6 +62,7 @@ describe('product image upload, reorder and delete', () => {
     assert.equal((await storefront('/uploads/products/x/00000000-0000-0000-0000-000000000000.png')).status, 404);
     const ad = await call(img1.url);
     assert.equal(ad.status, 200);
+    assert.ok(await prisma.adminAuditLog.findFirst({ where: { entityType: 'Product', entityId: productId, action: 'product.imageAdd' } }), 'uploads are audited');
     assert.equal((await storefront('/uploads/../package.json')).status, 404);
     assert.equal((await storefront('/uploads/products/x/..%2F..%2Fsecret.png')).status, 404);
 

@@ -6,7 +6,7 @@ import { listAudit } from '@/server/audit';
 
 export const metadata = { title: 'Audit log' };
 
-const TYPES = ['Policy', 'CookieSettings', 'AdminUser', 'Product', 'Order', 'ExchangeRate', 'Review'];
+const TYPES = ['Policy', 'CookieSettings', 'AdminUser', 'Product', 'Category', 'Order', 'ExchangeRate', 'ShippingZone', 'Review', 'Customer'];
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdmin('audit:view');

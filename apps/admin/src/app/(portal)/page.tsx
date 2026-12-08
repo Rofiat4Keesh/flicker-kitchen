@@ -4,6 +4,8 @@ import { requireAdmin } from '@/lib/auth/current';
 import { formatDate, formatMoney, STATUS_LABEL } from '@/lib/format';
 import { getAnalytics, getDashboard, ORDER_STATUSES } from '@/server/dashboard';
 import { can } from '@/lib/auth/permissions';
+import ShopConnectionCheck from '@/components/ShopConnectionCheck';
+import { catalogueSnapshot } from '@flicker/db/health';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -14,16 +16,28 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const days = PERIODS.find((p) => String(p) === sp.days) ?? 30;
   const showSales = can(admin.role, 'orders:view');
-  const [d, a] = await Promise.all([getDashboard(), showSales ? getAnalytics(days) : null]);
-  const sum = (rows: { currency: import('@flicker/db/currency').CurrencyCode; total: number }[]) => (rows.length ? rows.map((r) => formatMoney(r.total, r.currency)).join(' + ') : formatMoney(0, 'NGN'));
+  const [d, a, shop] = await Promise.all([getDashboard(), showSales ? getAnalytics(days) : null, catalogueSnapshot()]);
+  const sum = (rows: { currency: import('@flicker/db/currency').CurrencyCode; total: number }[]) => (rows.length ? rows.map((r) => formatMoney(r.total, r.currency, { whole: true })).join(' + ') : formatMoney(0, 'NGN', { whole: true }));
   const placedCount = a ? a.placed.reduce((n, r) => n + r.count, 0) : 0;
-  const avg = a && a.placed.length === 1 && a.placed[0].count ? formatMoney(a.placed[0].total / a.placed[0].count, a.placed[0].currency) : '—';
+  const avg = a && a.placed.length === 1 && a.placed[0].count ? formatMoney(a.placed[0].total / a.placed[0].count, a.placed[0].currency, { whole: true }) : '—';
   return (
     <>
       <PageHeader title={`Welcome, ${admin.name.split(' ')[0]}`} description="Live figures from the shared Flicker Kitchen database." />
       <div className="mb-6">
         <Notice tone="warn">Live payments are disabled. Orders cannot be marked as paid or refunded from the Admin Portal.</Notice>
       </div>
+      {shop.activeProducts === 0 && (
+        <section className="fk-card mb-6 space-y-2" aria-labelledby="shop-empty" data-testid="shop-empty-notice">
+          <h2 id="shop-empty" className="text-base font-semibold text-flicker-indigo">The shop shows &ldquo;New products are coming soon&rdquo;</h2>
+          <p className="text-sm text-stone-700">
+            {shop.totalProducts === 0
+              ? 'There are no products yet. '
+              : `None of the ${shop.totalProducts} product${shop.totalProducts === 1 ? ' is' : 's are'} Active, and only Active products appear in the shop. `}
+            {can(admin.role, 'products:manage') && <Link className="fk-link" href={shop.totalProducts === 0 ? '/products/new' : '/products'}>{shop.totalProducts === 0 ? 'Add a product' : 'Publish products'}</Link>}
+          </p>
+          <ShopConnectionCheck admin={shop} />
+        </section>
+      )}
 
       {a && (
         <section aria-labelledby="sales" className="mb-8">
