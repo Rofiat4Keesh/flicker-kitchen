@@ -1,6 +1,6 @@
 /**
- * Writes docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md: every draft policy text (exactly as the
- * Admin Portal creates it), the open business decisions and the questions for the reviewing lawyer.
+ * Writes docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md: every policy text exactly as the Admin Portal
+ * publishes it, the operational decisions taken for publication, and the remaining legal questions.
  *
  *   npm run policies:export -w flicker-kitchen-admin
  *
@@ -14,49 +14,55 @@ import { POLICY_DRAFTS, POLICY_DRAFT_SET, TO_CONFIRM_MARKER } from '../src/serve
 const root = path.resolve(__dirname, '../../..');
 const out = path.join(root, 'docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md');
 
-const items = (body: string) => [...body.matchAll(/\[TO CONFIRM:?\s*([^\]]*)\]/g)].map((m) => m[1].trim()).filter(Boolean);
 const drafts = [...POLICY_DRAFTS].sort((a, b) => a.sortOrder - b.sortOrder);
 
 const lines: string[] = [];
 lines.push(`# FLICKER KITCHEN SYNERGY LTD. — customer policies for legal review`, '');
-lines.push(`_Draft set ${POLICY_DRAFT_SET}. Generated from the code; do not edit by hand. None of these texts is published in the shop._`, '');
+lines.push(`_Text set ${POLICY_DRAFT_SET}. Generated from the code; do not edit by hand. These texts are published in the shop on management's instruction; publication is not a legal review._`, '');
 lines.push('## Purpose of this pack', '');
-lines.push('These are the 12 customer-facing policies prepared for the FLICKER online shop. They are **drafts**. Before any is published, FLICKER asks a qualified Nigerian lawyer to review them and management to decide the items marked `[TO CONFIRM: …]`. The shop software will not let a text containing such a marker be approved or published.', '');
+lines.push('These are the 12 customer-facing policies of the FLICKER online shop, exactly as published. Management instructed publication in December 2026 so that customers have complete terms; FLICKER still asks a qualified Nigerian lawyer to review them. Changes are made in the Admin Portal (Policies), where every version is kept.', '');
 lines.push('### How the business currently works (facts the texts rely on)', '');
 for (const f of [
-  'Online orders from customers in Nigeria only; no international delivery.',
+  'Delivery to all 36 states and the FCT through seven approved zones (Lagos ₦4,000; Ogun ₦5,000; Southwest ₦7,500; Abuja/FCT ₦10,000; South-South & Southeast ₦12,500; North Central ₦12,500; Northwest & Northeast ₦15,000) with approved estimates from 1–3 to 5–10 business days.',
+  'Delivery fee = zone base fee × weight multiplier (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg); above 20 kg quoted manually. Chargeable weight is the greater of actual and volumetric weight (L × W × H ÷ 5,000). Express delivery is not offered.',
+  'International delivery can be requested for any listed country; it is always quoted by staff from a courier rate before payment. Customs duties are payable by the recipient.',
+  'Orders may ship in several parcels (for example from different suppliers); the delivery fee is charged once per order.',
   'No online payment yet: nothing is charged when an order is placed. Orders are saved as "Pending payment"; staff contact the customer to confirm availability, any delivery fee not shown, and how to pay.',
   'Prices are set and charged in Nigerian Naira. Prices can be displayed as estimates in USD, GBP or EUR, using a rate entered by staff or (if management switches it on) fetched from a published rate provider; a staff-entered rate takes priority.',
-  'Delivery fees are calculated from the delivery zone (state) and the parcel\'s chargeable weight (greater of actual and volumetric weight) where staff have entered fees; otherwise the fee is confirmed by staff before payment. Delivery estimates are shown only where staff have approved one, and are stated as not guaranteed.',
   'Some products are sent out by suppliers on FLICKER\'s behalf; FLICKER remains the seller.',
-  'Customer accounts, wishlists and moderated reviews (verified purchasers only). Cookie consent banner; no analytics or marketing cookies in use.',
+  'Customer accounts, wishlists and moderated reviews (verified purchasers only). Cookie consent banner; no analytics or marketing cookies in use. No marketing messages, order emails or SMS are sent.',
 ]) lines.push(`- ${f}`);
-lines.push('', '### Questions for the reviewing lawyer', '');
+lines.push('', '### Operational decisions taken for publication (please confirm)', '');
 for (const q of [
-  'Are the texts consistent with the Federal Competition and Consumer Protection Act 2018 and FCCPC guidance, in particular the returns, refunds, warranty, "was" price and liability wording?',
-  'Is the Privacy Policy sufficient under the Nigeria Data Protection Act 2023 (lawful bases, data subject rights, retention, international transfers, breach notification, any DPO / registration duty)?',
-  'Is the contract-formation wording (order = offer; contract on confirmation and payment) appropriate, and which courts should have jurisdiction?',
-  'What limitation of liability, if any, may lawfully be added to the Terms?',
-  'Minimum age for placing orders, and any statements needed about children\'s data.',
+  'Terms: customers under 18 must order through a parent or guardian; disputes go to the courts of Nigeria; no limitation of liability beyond foreseeable loss.',
+  'Returns: items that are not faulty may be returned within 7 days of delivery if unused and in original packaging (reflecting FCCPA s.122, as online buyers cannot examine goods first); the customer pays return delivery unless the law requires otherwise; the original delivery fee is refunded only for damaged, faulty or wrong items.',
+  'Damaged or faulty items: no fixed reporting deadline is stated ("as soon as you notice"), so statutory rights are not shortened.',
+  'Cancellation: no cancellation charge before shipping; unpaid orders may be cancelled after trying to contact the customer (no fixed hold period).',
+  'Refunds, complaint handling and inspection: no fixed number of days is promised; customers are told when a refund is approved and sent.',
+  'Privacy: no fixed retention periods (tied to purpose and tax/accounting rules); breach notification to the NDPC within 72 hours as NDPA s.40 requires; transfers abroad only as the NDPA permits.',
+  'Billing: no VAT statement is made, because the VAT treatment has not been confirmed.',
+  'Warranty: FLICKER covers transport for items faulty on delivery; manufacturer warranty exclusions are described in general terms.',
+]) lines.push(`- ${q}`);
+lines.push('', '### Remaining legal risks and questions for the reviewing lawyer', '');
+for (const q of [
+  'Company identification: the RC number and registered office address are not stated anywhere (only "Kubwa, Abuja"). Confirm what must appear under CAMA 2020 and consumer law, and supply the details.',
+  'Are the texts consistent with the Federal Competition and Consumer Protection Act 2018 and FCCPC guidance, in particular the 7-day return window, return delivery cost, refunds, warranty, "was" price and liability wording?',
+  'Is the Privacy Policy sufficient under the Nigeria Data Protection Act 2023 and the NDPC General Application and Implementation Directive (lawful bases, retention, international transfers, any DPO appointment or registration as a controller of major importance)?',
+  'Is the contract-formation wording (order = offer; contract on confirmation and payment) appropriate, and is the choice of Nigerian courts sufficient?',
+  'International delivery: customs, export and import wording, and whether any destination should be excluded.',
+  'VAT: whether prices must be stated as VAT-inclusive and how VAT is shown on orders and receipts.',
   'Whether the escalation routes in the Complaints policy (FCCPC, NDPC) are correctly described, and whether any mediation or ADR should be offered.',
-  'Any mandatory company information (RC number, registered office) or VAT statements that must appear.',
 ]) lines.push(`1. ${q}`);
-lines.push('', '## Open business decisions (by policy)', '');
+lines.push('', '## Full texts', '');
+lines.push('Each policy appears at `/policies/<slug>`. Links between policies use those addresses.', '');
 for (const d of drafts) {
-  const list = [...new Set(items(d.body))];
-  lines.push(`### ${d.title}`, '');
-  for (const i of list) lines.push(`- [ ] ${i}`);
-  lines.push('');
-}
-lines.push('## Full texts', '');
-lines.push('Each policy appears at `/policies/<slug>` once published. Links between policies use those addresses.', '');
-for (const d of drafts) {
-  lines.push('---', '', `## ${d.title}`, '', `_Address: /policies/${d.slug} · Status: draft · Contains ${items(d.body).length} item(s) to confirm_`, '');
+  lines.push('---', '', `## ${d.title}`, '', `_Address: /policies/${d.slug} · Status: published (system text set ${POLICY_DRAFT_SET})_`, '');
   // Policy headings shift down one level inside this pack.
   lines.push(d.body.replace(/^(#{2,5}) /gm, '#$1 '), '');
 }
 const text = `${lines.join('\n').trim()}\n`;
-if (!text.includes(TO_CONFIRM_MARKER)) throw new Error('No [TO CONFIRM] items found: check the drafts.');
+const open = drafts.filter((d) => d.body.includes(TO_CONFIRM_MARKER)).map((d) => d.slug);
+if (open.length) throw new Error(`Policies still contain [TO CONFIRM] items: ${open.join(', ')}.`);
 
 if (process.argv.includes('--check')) {
   const current = existsSync(out) ? readFileSync(out, 'utf8') : '';

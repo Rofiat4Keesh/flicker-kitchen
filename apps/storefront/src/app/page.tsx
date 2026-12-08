@@ -1,12 +1,11 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/Icons';
 import { FlameMark } from '@/components/Logo';
-import ProductImage from '@/components/ProductImage';
 import ProductRail from '@/components/ProductRail';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
-import { Price } from '@/components/CurrencyProvider';
-import { getHomeCategories, getStoreProducts, type StoreProduct } from '@/lib/products';
+import { getHomeCategories, getStoreProducts } from '@/lib/products';
 import { jsonLd, SITE_URL } from '@/lib/site';
 
 // Rendered per request so changes made in the Admin Portal appear immediately.
@@ -14,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { alternates: { canonical: '/' } };
 
 const TRUST: [IconName, string, string][] = [
-  ['truck', 'Delivery across Nigeria', 'Fee shown at checkout, or confirmed by our team'],
+  ['truck', 'Delivery across Nigeria', 'From ₦4,000 in Lagos, shown at checkout. Abroad on quotation'],
   ['shield', 'Nothing charged online', 'Your order is confirmed with you before you pay'],
   ['phone', 'Real people to help', '+234 907 129 1351 · contact@flickerkitchensyn.com'],
   ['tag', 'Clear naira prices', 'Other currencies shown as estimates'],
@@ -35,7 +34,6 @@ export default async function HomePage() {
   const more = await getStoreProducts({ sort: 'newest', limit: 8, excludeIds: [...shown] });
   const unavailable = featured.source === 'unavailable';
   const hasProducts = shown.size + more.products.length > 0;
-  const spotlight: StoreProduct | undefined = [...featured.products, ...fresh.products, ...more.products].find((p) => p.image);
   const topCategories = categories.slice(0, 3);
   const categoryRails = await Promise.all(topCategories.map(async (c) => ({ c, products: (await getStoreProducts({ categorySlug: c.slug, limit: 4 })).products })));
 
@@ -48,13 +46,18 @@ export default async function HomePage() {
     <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(orgLd)} />
     <SiteHeader />
     <main id="main">
-      <section id="home" className="relative isolate overflow-hidden bg-flicker-indigo">
-        <div aria-hidden className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_85%_20%,rgba(255,122,0,.30),transparent_42%),linear-gradient(120deg,#0A2230,#0F2D3A_55%,#163E55)]" />
+      <section id="home" aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-flicker-indigo">
+        {/* Brand photograph: full-bleed on the right on large screens, a banner above the text on phones. */}
+        <div className="relative aspect-[16/10] w-full sm:aspect-[2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[66%]">
+          <Image src="/images/hero-kitchen.webp" alt="Smiling cook in a FLICKER apron leaning on a kitchen counter beside an orange casserole pot, wooden utensils, lemons and white flowers" fill priority sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover object-[40%_30%] lg:object-[35%_30%]" />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-flicker-indigo to-transparent lg:hidden" />
+          <div aria-hidden className="absolute inset-y-0 left-0 hidden w-2/5 bg-gradient-to-r from-flicker-indigo via-flicker-indigo/80 to-transparent lg:block" />
+        </div>
         <FlameMark className="pointer-events-none absolute -left-24 bottom-[-6rem] -z-10 h-[420px] w-[420px] opacity-[.07]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-14 sm:py-16 lg:grid-cols-[1.15fr_.85fr] lg:px-8 lg:py-20">
-          <div className="text-white">
+        <div className="relative mx-auto max-w-7xl px-6 pb-12 pt-2 sm:pb-14 lg:flex lg:min-h-[560px] lg:items-center lg:px-8 lg:py-20">
+          <div className="max-w-xl text-white lg:max-w-[30rem] xl:max-w-xl">
             <p className="mb-4 text-xs font-semibold uppercase tracking-[.28em] text-[#FFB366]">Flicker Kitchen Synergy Ltd</p>
-            <h1 className="max-w-xl text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
+            <h1 id="hero-title" className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
             <p className="mt-5 max-w-lg text-base leading-7 text-white/85 sm:text-lg">Stylish, practical and affordable cookware, appliances, dining and storage essentials for modern homes.</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/shop" className="inline-flex items-center gap-2 rounded-full bg-flicker-orange px-7 py-3.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26]">Shop now <Icon name="arrowRight" className="h-4 w-4" /></Link>
@@ -63,15 +66,6 @@ export default async function HomePage() {
                 : categories.length > 0 && <Link href="#categories" className="rounded-full border border-white/70 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">Explore categories</Link>}
             </div>
           </div>
-          {spotlight?.slug && (
-            <Link href={`/products/${spotlight.slug}`} className="group relative mx-auto block w-full max-w-sm overflow-hidden rounded-[28px] bg-white shadow-2xl ring-1 ring-white/20" aria-label={`Spotlight: ${spotlight.name}`}>
-              <div className="relative aspect-[4/3.6] bg-flicker-cream"><ProductImage src={spotlight.image} alt={spotlight.imageAlt ?? spotlight.name} priority sizes="(max-width: 1024px) 90vw, 380px" className="transition duration-500 group-hover:scale-105" /></div>
-              <div className="flex items-center justify-between gap-3 p-4">
-                <div><p className="text-[11px] font-semibold uppercase tracking-[.16em] text-flicker-orange-deep">Spotlight</p><p className="line-clamp-1 font-semibold text-flicker-indigo">{spotlight.name}</p></div>
-                <p className="shrink-0 font-bold text-flicker-indigo"><Price amount={spotlight.price} currency={spotlight.currency} /></p>
-              </div>
-            </Link>
-          )}
         </div>
       </section>
 

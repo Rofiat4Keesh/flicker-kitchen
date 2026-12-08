@@ -190,14 +190,29 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Mobile Admin menu: slide-in drawer over the page, Escape and backdrop close it, page scroll locked, closes on navigation | Completed and verified | Playwright at 375×700 |
 | Defect 12: several Admin pages (dashboard, inventory, order and customer details, users, policies, categories, currency) were wider than a phone screen, so the browser zoomed out | Fixed and verified | Grid items may shrink; table scroll boxes contain their hidden labels. Crawler now compares the layout width with the device width: 0 issues on 308 page loads |
 
+## Step 13 (PR #7): hero, published policies, approved shipping, international, parcels
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Homepage hero restored: full-width photo (woman in FLICKER apron, kitchen), indigo gradient behind the unchanged headline and CTAs; image banner above the text on phones | Completed and verified | Playwright 1440×900 and iPhone 13: image loads, no horizontal overflow, no page errors. Image is `public/images/hero-kitchen.webp`, cropped from the repository's brand moodboard (low-resolution source, upscaled 2×: replace with the original photo file when available) |
+| 12 policies published (system text set 3, no `[TO CONFIRM]` markers) on management instruction; recorded as "not a legal review" | Completed and verified | Integration tests: all 12 have an APPROVED published version; shop shows the text; system publishing runs once and never replaces a staff version |
+| Seven approved Nigerian zones applied automatically on start (Lagos ₦4,000 … Northwest & Northeast ₦15,000), every state exactly once | Completed and verified | Integration + unit tests (37 states, 7 zones) |
+| Fee = zone base × weight-band multiplier (≤2 kg ×1, ≤5 ×1.5, ≤10 ×2, ≤20 ×3, above 20 kg manual quotation); chargeable weight = max(actual, L×W×H ÷ 5000) | Completed and verified | Unit tests; integration: 1.5 kg Lagos ₦4,000, 3 kg ₦6,000, 6 kg FCT ₦20,000, 13.5 kg Kano ₦45,000, 21 kg → quotation |
+| Bands editable in Admin; Express exists per zone but is off on every approved zone | Completed and verified | Integration test |
+| International: country selection at checkout, allowed-countries setting, quotation by default (no rates invented), customs notice, preferred courier, international zones with staff-entered verified rates and optional express | Completed and verified | Integration test (Ghana quotation, restriction refused server-side, verified zone rate charged, express) + Playwright checkout |
+| Staff delivery quotation on an order (updates fee and total, audited) | Completed and verified | Integration test |
+| Suppliers, dispatch locations, couriers (tracking link template) | Completed and verified | Integration test |
+| Multiple parcels per order: items allocated once, supplier/location per parcel, tracking number and link, parcel statuses, order status synced, delivery fee charged once; customers see parcels and tracking (no supplier details) | Completed and verified | Integration test; Playwright admin order page |
+| Dispatch of parcels requires a confirmed payment | Implemented and verified (blocked in practice) | No payment can be confirmed while payments are disabled, so parcels can be packed but not shipped |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 37 tests, 37 passed |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 8 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 78 tests, 78 passed |
+| `npm run test:unit` | 40 tests, 40 passed |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 9 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 82 tests, 82 passed (Step 13, database `fk_test_p17`) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -225,11 +240,11 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 ## Outstanding / known limitations
 - **Audit log** covers policies, cookie settings, admin users, products, images, categories, shipping
   zones, exchange rates, customer password links and order status (plus stock movements and order events).
-- **Policies are not published**: all twelve are drafts awaiting the decisions in `docs/POLICY_REVIEW.md` and legal review.
+- **Policies are published but not legally reviewed**: see `docs/POLICY_REVIEW.md` and `docs/legal-review/` for the operational decisions taken and the questions for a lawyer (RC number, VAT, NDPA registration, ADR, customs).
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
-- **Delivery fees** are calculated only once staff enter zones, fees and estimates in `/admin/shipping` and products have weights; until then checkout shows "to be confirmed". Products without weight are listed on the Shipping page.
+- **Delivery fees** use the approved zones and bands; products without a weight are still "to be confirmed" (listed on the Shipping page). No international courier rates are entered: every international order is quoted by staff.
 - **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
@@ -246,5 +261,6 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - Which exchange-rate source finance staff should use, and whether to switch on automatic rates (provider, attribution and terms of use).
 - Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
 - An email provider for order and account emails.
-- Delivery zones, fees, carriers and approved delivery estimates to enter in `/admin/shipping`.
+- Couriers to use (domestic and international) and any verified international rates to enter in `/admin/shipping`.
+- Legal review of the published policies (they were published on management instruction, not after legal review).
 - No ESLint configuration exists in the repository; adding one (Next.js plugin) needs a decision.

@@ -3,11 +3,13 @@
  *
  * Destination zone + product weight/dimensions:
  *   item chargeable weight = max(actual weight, L x W x H / volumetric divisor), times quantity
- *   fee = base fee + per-kg fee x max(0, total chargeable weight - weight included in the base fee)
- * Fees and delivery estimates are entered by staff per zone. When anything needed is missing
- * (no zone for the state, no fees on the zone, a product without a weight, or a non-naira order)
- * the result is "to be confirmed" and staff confirm the fee with the customer, as before.
- * Nothing here contains a price or a delivery time.
+ *   WEIGHT_BANDS zones: fee = zone base fee x multiplier of the chargeable-weight band
+ *                       (above the last band the fee is quoted by staff)
+ *   PER_KG zones:       fee = base fee + per-kg fee x max(0, chargeable weight - weight included)
+ * Fees, bands and delivery estimates are entered by staff (the approved Nigerian configuration
+ * below is management's decision of December 2026). When anything needed is missing (no zone,
+ * no fees, a product without a weight, a non-naira order, or a parcel above the last band) the
+ * result is "to be confirmed" and staff send the customer a quotation before payment.
  */
 /** The 36 states and the Federal Capital Territory, exactly as used in delivery addresses. */
 export const NIGERIAN_STATES = [
@@ -30,20 +32,61 @@ export const GEOPOLITICAL_ZONES: { name: string; states: (typeof NIGERIAN_STATES
 ];
 
 export type ShipItem = { quantity: number; weightKg: number | null; lengthCm: number | null; widthCm: number | null; heightCm: number | null; name?: string };
-export type ZoneRates = { baseFee: number | null; perKgFee: number | null; includedKg: number; volumetricDivisor: number };
-export type ShippingReason = 'NO_ZONE' | 'NO_RATES' | 'MISSING_WEIGHT' | 'CURRENCY';
+export type WeightBand = { upToKg: number; multiplier: number };
+export type RateMode = 'PER_KG' | 'WEIGHT_BANDS';
+export type ZoneRates = { rateMode?: RateMode; baseFee: number | null; perKgFee: number | null; includedKg: number; volumetricDivisor: number };
+export type ShippingReason = 'NO_ZONE' | 'NO_RATES' | 'MISSING_WEIGHT' | 'CURRENCY' | 'OVERSIZE' | 'INTERNATIONAL';
 export type ShippingQuote =
-  | { status: 'QUOTED'; fee: number; chargeableKg: number }
-  | { status: 'TO_BE_CONFIRMED'; reason: ShippingReason; missing?: string[] };
+  | { status: 'QUOTED'; fee: number; chargeableKg: number; multiplier?: number }
+  | { status: 'TO_BE_CONFIRMED'; reason: ShippingReason; missing?: string[]; chargeableKg?: number };
 
 export const SHIPPING_REASON_TEXT: Record<ShippingReason, string> = {
-  NO_ZONE: 'We do not have a delivery rate for this state yet. Our team will confirm the delivery fee before you pay.',
-  NO_RATES: 'Our team will confirm the delivery fee for this area before you pay.',
+  NO_ZONE: 'We do not have a delivery rate for this area yet. Our team will send you a delivery quotation before you pay.',
+  NO_RATES: 'Our team will send you a delivery quotation for this area before you pay.',
   MISSING_WEIGHT: 'Our team will confirm the delivery fee for these items before you pay.',
   CURRENCY: 'Our team will confirm the delivery fee before you pay.',
+  OVERSIZE: 'Your order is above 20 kg chargeable weight, so delivery is quoted individually. Our team will send you a quotation before you pay.',
+  INTERNATIONAL: 'International delivery is quoted individually. Our team will send you a shipping quotation, including the courier and estimated delivery time, before you pay.',
 };
 
+/** Approved weight bands (management decision): above 20 kg the delivery fee is quoted manually. */
+export const DEFAULT_WEIGHT_BANDS: WeightBand[] = [
+  { upToKg: 2, multiplier: 1 },
+  { upToKg: 5, multiplier: 1.5 },
+  { upToKg: 10, multiplier: 2 },
+  { upToKg: 20, multiplier: 3 },
+];
+
+/** Approved Nigerian delivery zones, standard base fees (₦) and delivery estimates (management decision). */
+export const APPROVED_NIGERIA_ZONES: { name: string; states: (typeof NIGERIAN_STATES)[number][]; baseFee: number; estimate: string }[] = [
+  { name: 'Lagos', states: ['Lagos'], baseFee: 4000, estimate: '1–3 business days' },
+  { name: 'Ogun', states: ['Ogun'], baseFee: 5000, estimate: '2–4 business days' },
+  { name: 'Southwest', states: ['Ekiti', 'Ondo', 'Osun', 'Oyo'], baseFee: 7500, estimate: '2–5 business days' },
+  { name: 'Abuja/FCT', states: ['Federal Capital Territory'], baseFee: 10000, estimate: '3–6 business days' },
+  { name: 'South-South & Southeast', states: ['Abia', 'Akwa Ibom', 'Anambra', 'Bayelsa', 'Cross River', 'Delta', 'Ebonyi', 'Edo', 'Enugu', 'Imo', 'Rivers'], baseFee: 12500, estimate: '4–7 business days' },
+  { name: 'North Central', states: ['Benue', 'Kogi', 'Kwara', 'Nasarawa', 'Niger', 'Plateau'], baseFee: 12500, estimate: '4–7 business days' },
+  { name: 'Northwest & Northeast', states: ['Adamawa', 'Bauchi', 'Borno', 'Gombe', 'Jigawa', 'Kaduna', 'Kano', 'Katsina', 'Kebbi', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara'], baseFee: 15000, estimate: '5–10 business days' },
+];
+
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Bands must be sorted, positive and strictly increasing. Returns an error message or null. */
+export function validateBands(bands: WeightBand[]): string | null {
+  if (!bands.length) return 'Add at least one weight band.';
+  let prev = 0;
+  for (const b of bands) {
+    if (!(b.upToKg > prev)) return 'Each band must end above the previous one.';
+    if (!(b.multiplier > 0)) return 'Each multiplier must be above zero.';
+    prev = b.upToKg;
+  }
+  return null;
+}
+
+/** Multiplier for a chargeable weight, or null above the last band (manual quotation). Band upper limits are inclusive. */
+export function bandMultiplier(kg: number, bands: WeightBand[]): number | null {
+  for (const b of bands) if (kg <= b.upToKg) return b.multiplier;
+  return null;
+}
 
 /** Chargeable weight of one unit, or null when the product has no weight. */
 export function unitChargeableKg(item: Pick<ShipItem, 'weightKg' | 'lengthCm' | 'widthCm' | 'heightCm'>, divisor: number): number | null {
@@ -53,10 +96,11 @@ export function unitChargeableKg(item: Pick<ShipItem, 'weightKg' | 'lengthCm' | 
   return round3(Math.max(item.weightKg, volumetric));
 }
 
-export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: { currency?: string } = {}): ShippingQuote {
+export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: { currency?: string; bands?: WeightBand[] } = {}): ShippingQuote {
   if (opts.currency && opts.currency !== 'NGN') return { status: 'TO_BE_CONFIRMED', reason: 'CURRENCY' };
   if (!zone) return { status: 'TO_BE_CONFIRMED', reason: 'NO_ZONE' };
-  if (zone.baseFee === null && zone.perKgFee === null) return { status: 'TO_BE_CONFIRMED', reason: 'NO_RATES' };
+  const bandsMode = zone.rateMode === 'WEIGHT_BANDS';
+  if (bandsMode ? zone.baseFee === null : zone.baseFee === null && zone.perKgFee === null) return { status: 'TO_BE_CONFIRMED', reason: 'NO_RATES' };
   let total = 0;
   const missing: string[] = [];
   for (const it of items) {
@@ -66,6 +110,11 @@ export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: {
   }
   if (missing.length) return { status: 'TO_BE_CONFIRMED', reason: 'MISSING_WEIGHT', missing };
   const chargeableKg = round3(total);
+  if (bandsMode) {
+    const multiplier = bandMultiplier(chargeableKg, opts.bands ?? DEFAULT_WEIGHT_BANDS);
+    if (multiplier === null) return { status: 'TO_BE_CONFIRMED', reason: 'OVERSIZE', chargeableKg };
+    return { status: 'QUOTED', fee: Math.ceil((zone.baseFee ?? 0) * multiplier), chargeableKg, multiplier };
+  }
   const extraKg = Math.max(0, chargeableKg - (zone.includedKg || 0));
   // Whole naira, rounded up so the quote is never below the zone's rate.
   const fee = Math.ceil((zone.baseFee ?? 0) + (zone.perKgFee ?? 0) * extraKg);
@@ -73,6 +122,11 @@ export function quoteShipping(items: ShipItem[], zone: ZoneRates | null, opts: {
 }
 
 /** Picks the active zone covering a state (lowest sort order first). */
-export function zoneForState<T extends { states: string[]; isActive: boolean; sortOrder: number }>(zones: T[], state: string): T | null {
-  return zones.filter((z) => z.isActive && z.states.includes(state)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
+export function zoneForState<T extends { states: string[]; isActive: boolean; sortOrder: number; kind?: string }>(zones: T[], state: string): T | null {
+  return zones.filter((z) => z.isActive && (z.kind ?? 'DOMESTIC') === 'DOMESTIC' && z.states.includes(state)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
+}
+
+/** Picks the active international zone covering a country code (lowest sort order first). */
+export function zoneForCountry<T extends { countries: string[]; isActive: boolean; sortOrder: number; kind: string }>(zones: T[], country: string): T | null {
+  return zones.filter((z) => z.isActive && z.kind === 'INTERNATIONAL' && z.countries.includes(country)).sort((a, b) => a.sortOrder - b.sortOrder)[0] ?? null;
 }

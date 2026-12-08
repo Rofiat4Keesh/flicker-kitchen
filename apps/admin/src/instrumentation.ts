@@ -1,6 +1,7 @@
 /**
  * Runs once when the Admin Portal server starts: provisions the initial admin accounts if configured,
- * and creates the initial DRAFT policies and cookie settings if they do not exist (never changes existing ones).
+ * creates the policies and cookie settings if they do not exist, publishes the system policy texts once
+ * for policies with no published version, and applies the approved delivery zones once (see each service).
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
@@ -14,8 +15,16 @@ export async function register() {
     const { ensurePolicyDefaults } = await import('./server/policies');
     const r = await ensurePolicyDefaults();
     if (r.policiesCreated) console.log(`[policies] Created ${r.policiesCreated} draft policies for review (not published).`);
-    if (r.policiesRefreshed) console.log(`[policies] Refreshed ${r.policiesRefreshed} untouched system drafts to the latest draft text (not published).`);
+    if (r.policiesRefreshed) console.log(`[policies] Refreshed ${r.policiesRefreshed} untouched system drafts to the latest text.`);
+    if (r.policiesPublished) console.log(`[policies] Published ${r.policiesPublished} policies that had no published version (system text, management instruction).`);
   } catch (err) {
-    console.error(`[policies] Could not create initial drafts: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
+    console.error(`[policies] Could not set up policies: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
+  }
+  try {
+    const { ensureShippingDefaults } = await import('./server/shipping');
+    const r = await ensureShippingDefaults();
+    if ('created' in r) console.log(`[shipping] Applied the approved Nigerian delivery zones (${r.created.length} created, ${r.updated.length} updated).`);
+  } catch (err) {
+    console.error(`[shipping] Could not apply the approved delivery zones: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
   }
 }

@@ -23,130 +23,243 @@ after(async () => {
   await prisma.$disconnect();
 });
 
-describe('shipping: hybrid zone + weight delivery fees', () => {
+describe('shipping: approved Nigerian zones, weight bands, international, parcels', () => {
+  const email = () => `ship-${uid()}@example.test`;
+  const buyer = { displayCurrency: 'NGN', firstName: 'Ngozi', lastName: 'Eze', phone: '+2348012345670', acceptTerms: true };
+  const ng = (state: string, city = 'Town') => ({ fullName: 'Ngozi Eze', phone: '+2348012345670', line1: '3 Road', city, state, country: 'NG' });
+  let light: { id: string }; let bulky: { id: string }; let heavy: { id: string }; let unweighed: { id: string };
+
+  before(async () => {
+    const mk = async (json: object) => (await call('/api/products', { cookie: admin, json: { status: 'ACTIVE', stockQuantity: 50, ...json } })).body.data;
+    light = await mk({ name: `Ship Light ${uid()}`, priceAmount: '10000', weightKg: '1.5' });
+    bulky = await mk({ name: `Ship Bulky ${uid()}`, priceAmount: '20000', weightKg: '1', lengthCm: '50', widthCm: '40', heightCm: '30' });
+    heavy = await mk({ name: `Ship Heavy ${uid()}`, priceAmount: '30000', weightKg: '21' });
+    unweighed = await mk({ name: `Ship NoWeight ${uid()}`, priceAmount: '5000' });
+    assert.ok(light?.id && bulky?.id && heavy?.id && unweighed?.id);
+  });
+
+  test('start-up applies the seven approved zones: every state exactly once, fees and estimates as approved', async () => {
+    const zones = await prisma.shippingZone.findMany({ where: { kind: 'DOMESTIC', isActive: true }, orderBy: { sortOrder: 'asc' } });
+    const expected: [string, number, string][] = [
+      ['Lagos', 4000, '1–3 business days'], ['Ogun', 5000, '2–4 business days'], ['Southwest', 7500, '2–5 business days'],
+      ['Abuja/FCT', 10000, '3–6 business days'], ['South-South & Southeast', 12500, '4–7 business days'],
+      ['North Central', 12500, '4–7 business days'], ['Northwest & Northeast', 15000, '5–10 business days'],
+    ];
+    assert.deepEqual(zones.map((z) => [z.name, Number(z.baseFee), z.estimate]), expected);
+    const states = zones.flatMap((z) => z.states);
+    assert.equal(states.length, 37);
+    assert.equal(new Set(states).size, 37, 'no state in two zones');
+    assert.ok(zones.every((z) => z.rateMode === 'WEIGHT_BANDS' && z.volumetricDivisor === 5000 && !z.expressEnabled));
+    assert.ok(await prisma.storeSetting.findUnique({ where: { key: 'shipping.approvedConfig' } }));
+    const settings = await call('/api/shipping/settings', { cookie: admin });
+    assert.deepEqual(settings.body.data.bands, [{ upToKg: 2, multiplier: 1 }, { upToKg: 5, multiplier: 1.5 }, { upToKg: 10, multiplier: 2 }, { upToKg: 20, multiplier: 3 }]);
+    const page = await call('/shipping', { cookie: admin });
+    assert.equal(page.status, 200);
+    assert.match(page.body, /data-testid="approved-zones"/);
+  });
+
+  test('quotes: base × band multiplier on chargeable weight; oversize and missing weight are quoted by staff', async () => {
+    const quote = (state: string, items: { productId: string; quantity: number }[]) => sf('/api/shipping/quote', { country: 'NG', state, items });
+    const a = await quote('Lagos', [{ productId: light.id, quantity: 1 }]); // 1.5 kg → ×1
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    assert.deepEqual([a.body.data.status, a.body.data.fee, a.body.data.estimate, a.body.data.zoneName], ['QUOTED', 4000, '1–3 business days', 'Lagos']);
+    assert.equal((await quote('Lagos', [{ productId: light.id, quantity: 2 }])).body.data.fee, 6000, '3 kg → ×1.5');
+    // 1.5 + max(1, 50×40×30/5000 = 12) = 13.5 kg → ×3 in Kano (₦15,000)
+    const b = await quote('Kano', [{ productId: light.id, quantity: 1 }, { productId: bulky.id, quantity: 1 }]);
+    assert.equal(b.body.data.chargeableKg, 13.5);
+    assert.equal(b.body.data.fee, 45000);
+    assert.equal(b.body.data.estimate, '5–10 business days');
+    assert.equal((await quote('Federal Capital Territory', [{ productId: light.id, quantity: 4 }])).body.data.fee, 20000, '6 kg → ×2');
+    const over = await quote('Oyo', [{ productId: heavy.id, quantity: 1 }]);
+    assert.deepEqual([over.body.data.status, over.body.data.reason], ['TO_BE_CONFIRMED', 'OVERSIZE']);
+    assert.equal(over.body.data.fee ?? null, null);
+    const noWeight = await quote('Oyo', [{ productId: unweighed.id, quantity: 1 }]);
+    assert.equal(noWeight.body.data.reason, 'MISSING_WEIGHT');
+    assert.equal((await sf('/api/shipping/quote', { country: 'NG', state: 'London', items: [{ productId: light.id, quantity: 1 }] })).status, 400);
+  });
+
+  test('checkout charges the quoted fee once; oversize orders await a staff quotation that updates the total', async () => {
+    const e1 = email();
+    const placed = await sf('/api/checkout', { ...buyer, email: e1, idempotencyKey: randomUUID(), address: ng('Kano', 'Kano'), items: [{ productId: light.id, quantity: 1 }, { productId: bulky.id, quantity: 1 }] });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber } });
+    assert.deepEqual([Number(order.subtotal), Number(order.shippingAmount), Number(order.total)], [30000, 45000, 75000]);
+    assert.deepEqual([order.shippingMethod, order.shippingEstimate, order.shippingCountry, order.deliveryOption], ['ZONE_RATE', '5–10 business days', 'NG', 'STANDARD']);
+    assert.equal(Number(order.shippingChargeableKg), 13.5);
+    assert.deepEqual([order.status, order.paymentStatus], ['PENDING', 'UNPAID']);
+    assert.equal((await call(`/api/orders/${order.id}/shipping-quote`, { cookie: admin, json: { amount: '1000' } })).status, 409, 'a zone-rated fee is not re-quoted');
+
+    const e2 = email();
+    const big = await sf('/api/checkout', { ...buyer, email: e2, idempotencyKey: randomUUID(), address: ng('Oyo', 'Ibadan'), items: [{ productId: heavy.id, quantity: 1 }] });
+    assert.equal(big.status, 201, JSON.stringify(big.body));
+    const o2 = await prisma.order.findUniqueOrThrow({ where: { orderNumber: big.body.data.orderNumber } });
+    assert.deepEqual([o2.shippingMethod, Number(o2.shippingAmount), Number(o2.total)], ['QUOTE_REQUESTED', 0, 30000]);
+    const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call(`/api/orders/${o2.id}/shipping-quote`, { cookie: pm, json: { amount: '9000' } })).status, 403);
+    assert.equal((await call(`/api/orders/${o2.id}/shipping-quote`, { cookie: admin, json: { amount: '-5' } })).status, 400);
+    const q = await call(`/api/orders/${o2.id}/shipping-quote`, { cookie: admin, json: { amount: '22,500', note: 'Courier quote for 21 kg' } });
+    assert.equal(q.status, 200, JSON.stringify(q.body));
+    const o2b = await prisma.order.findUniqueOrThrow({ where: { id: o2.id } });
+    assert.deepEqual([o2b.shippingMethod, Number(o2b.shippingAmount), Number(o2b.total)], ['STAFF_QUOTED', 22500, 52500]);
+    assert.ok(o2b.shippingQuotedAt && o2b.shippingQuotedByName);
+    assert.ok(await prisma.adminAuditLog.findFirst({ where: { action: 'order.shippingQuote', entityId: o2.id } }));
+    const tracked = await sf('/api/track', { orderNumber: o2.orderNumber, email: e2 });
+    assert.equal(tracked.body.data.total, 52500);
+  });
+
+  test('international: country selection, quotation by default, customs info, verified zone rates and express only when set', async () => {
+    const intl = { fullName: 'Ama Mensah', phone: '+233201234567', line1: '5 Ring Road', city: 'Accra', state: 'Greater Accra', postalCode: '00233', country: 'GH' };
+    const q = await sf('/api/shipping/quote', { country: 'GH', state: '', items: [{ productId: light.id, quantity: 1 }] });
+    assert.equal(q.status, 200, JSON.stringify(q.body));
+    assert.deepEqual([q.body.data.status, q.body.data.reason, q.body.data.international, q.body.data.countryName], ['TO_BE_CONFIRMED', 'INTERNATIONAL', true, 'Ghana']);
+    assert.equal(q.body.data.fee ?? null, null, 'no international rate is invented');
+    assert.equal((await sf('/api/shipping/quote', { country: 'ZZ', state: '', items: [{ productId: light.id, quantity: 1 }] })).status, 400);
+
+    const courier = await call('/api/shipping/couriers', { cookie: admin, json: { name: `Intl Courier ${uid()}`, scope: 'INTERNATIONAL', trackingUrlTemplate: 'https://track.example.test/{tracking}' } });
+    assert.equal(courier.status, 201, JSON.stringify(courier.body));
+    assert.equal((await call('/api/shipping/couriers', { cookie: admin, json: { name: `Bad ${uid()}`, trackingUrlTemplate: 'http://x.test/{tracking}' } })).status, 400);
+    const checkoutPage = await sf('/checkout');
+    assert.equal(checkoutPage.status, 200);
+
+    const e = email();
+    const placed = await sf('/api/checkout', { ...buyer, email: e, idempotencyKey: randomUUID(), address: intl, preferredCourier: courier.body.data.name, items: [{ productId: light.id, quantity: 1 }] });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const o = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber } });
+    assert.deepEqual([o.shippingCountry, o.shippingMethod, Number(o.shippingAmount), o.preferredCourier], ['GH', 'QUOTE_REQUESTED', 0, courier.body.data.name]);
+    assert.equal((o.shippingAddress as { country: string }).country, 'Ghana');
+    const adminPage = await call(`/orders/${o.id}`, { cookie: admin });
+    assert.match(adminPage.body, /data-testid="customs-info"/);
+    assert.match(adminPage.body, /data-testid="shipping-quote-form"/);
+
+    // Restricting destinations: Ghana not allowed any more → refused server-side.
+    assert.equal((await call('/api/shipping/settings', { cookie: admin, method: 'PUT', json: { bands: [{ upToKg: 2, multiplier: 1 }], international: { enabled: true, countries: ['NG'] } } })).status, 400);
+    const original = (await call('/api/shipping/settings', { cookie: admin })).body.data;
+    try {
+      assert.equal((await call('/api/shipping/settings', { cookie: admin, method: 'PUT', json: { bands: original.bands, international: { enabled: true, countries: ['GB'] } } })).status, 200);
+      assert.equal((await sf('/api/shipping/quote', { country: 'GH', state: '', items: [{ productId: light.id, quantity: 1 }] })).status, 400);
+      assert.equal((await sf('/api/checkout', { ...buyer, email: email(), idempotencyKey: randomUUID(), address: intl, items: [{ productId: light.id, quantity: 1 }] })).status, 400);
+      assert.equal((await sf('/api/shipping/quote', { country: 'GB', state: 'London', items: [{ productId: light.id, quantity: 1 }] })).status, 200);
+    } finally {
+      await call('/api/shipping/settings', { cookie: admin, method: 'PUT', json: original });
+    }
+
+    // A verified international zone rate (entered by staff) is charged; express only when switched on with a fee.
+    const zone = await call('/api/shipping/zones', { cookie: admin, json: { name: `West Africa ${uid()}`, kind: 'INTERNATIONAL', countries: ['GH'], rateMode: 'WEIGHT_BANDS', baseFee: '30000', estimate: '7–14 business days (test)', expressEnabled: true } });
+    assert.equal(zone.status, 400, 'express needs a fee');
+    const z2 = await call('/api/shipping/zones', { cookie: admin, json: { name: `West Africa ${uid()}`, kind: 'INTERNATIONAL', countries: ['GH'], rateMode: 'WEIGHT_BANDS', baseFee: '30000', estimate: '7–14 business days (test)', expressEnabled: true, expressBaseFee: '50000', expressEstimate: '3–5 business days (test)' } });
+    assert.equal(z2.status, 201, JSON.stringify(z2.body));
+    zoneIds.push(z2.body.data.id);
+    assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name: `Clash ${uid()}`, kind: 'INTERNATIONAL', countries: ['GH'], baseFee: '1' } })).status, 409);
+    const rated = await sf('/api/shipping/quote', { country: 'GH', state: '', items: [{ productId: light.id, quantity: 1 }] });
+    assert.deepEqual([rated.body.data.status, rated.body.data.fee, rated.body.data.express.available, rated.body.data.express.fee], ['QUOTED', 30000, true, 50000]);
+    const exp = await sf('/api/checkout', { ...buyer, email: email(), idempotencyKey: randomUUID(), address: intl, deliveryOption: 'EXPRESS', items: [{ productId: light.id, quantity: 1 }] });
+    assert.equal(exp.status, 201, JSON.stringify(exp.body));
+    const oe = await prisma.order.findUniqueOrThrow({ where: { orderNumber: exp.body.data.orderNumber } });
+    assert.deepEqual([oe.deliveryOption, Number(oe.shippingAmount), oe.shippingEstimate], ['EXPRESS', 50000, '3–5 business days (test)']);
+    // Express is not offered on the approved Nigerian zones.
+    const ngExp = await sf('/api/shipping/quote', { country: 'NG', state: 'Lagos', option: 'EXPRESS', items: [{ productId: light.id, quantity: 1 }] });
+    assert.equal(ngExp.body.data.express.available, false);
+    await call(`/api/shipping/zones/${z2.body.data.id}`, { cookie: admin, method: 'DELETE' });
+  });
+
+  test('suppliers, dispatch locations and multi-parcel shipments: allocation, payment gate, tracking, status sync', async () => {
+    const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call('/api/suppliers', { cookie: pm })).status, 403);
+    const s1 = await call('/api/suppliers', { cookie: admin, json: { name: `Supplier A ${uid()}`, email: 'a@supplier.test' } });
+    const s2 = await call('/api/suppliers', { cookie: admin, json: { name: `Supplier B ${uid()}` } });
+    assert.equal(s1.status, 201, JSON.stringify(s1.body));
+    assert.equal((await call('/api/suppliers', { cookie: admin, json: { name: s1.body.data.name } })).status, 409, 'unique supplier name');
+    const loc = await call('/api/dispatch-locations', { cookie: admin, json: { name: `Lagos Hub ${uid()}`, supplierId: s1.body.data.id, city: 'Ikeja', state: 'Lagos' } });
+    assert.equal(loc.status, 201, JSON.stringify(loc.body));
+    const courier = await call('/api/shipping/couriers', { cookie: admin, json: { name: `Local Courier ${uid()}`, scope: 'DOMESTIC', trackingUrlTemplate: 'https://courier.example.test/t/{tracking}' } });
+
+    const mk = async (name: string, supplierId: string, dispatchLocationId?: string) => {
+      const r = await call('/api/products', { cookie: admin, json: { name, priceAmount: '8000', status: 'ACTIVE', stockQuantity: 20, weightKg: '1', supplierId, dispatchLocationId } });
+      assert.equal(r.status, 201, JSON.stringify(r.body));
+      return r.body.data;
+    };
+    const pa = await mk(`From A ${uid()}`, s1.body.data.id, loc.body.data.id);
+    const pb = await mk(`From B ${uid()}`, s2.body.data.id);
+    assert.equal((await prisma.product.findUniqueOrThrow({ where: { id: pa.id } })).supplierName, s1.body.data.name);
+
+    const e = email();
+    const placed = await sf('/api/checkout', { ...buyer, email: e, idempotencyKey: randomUUID(), address: ng('Lagos', 'Ikeja'), items: [{ productId: pa.id, quantity: 2 }, { productId: pb.id, quantity: 1 }] });
+    assert.equal(placed.status, 201, JSON.stringify(placed.body));
+    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber }, include: { items: true } });
+    assert.equal(Number(order.shippingAmount), 6000, '3 kg in Lagos → ₦4,000 × 1.5, charged once for the whole order');
+    const itemA = order.items.find((i) => i.productId === pa.id)!;
+    const itemB = order.items.find((i) => i.productId === pb.id)!;
+
+    const p1 = await call(`/api/orders/${order.id}/shipments`, { cookie: admin, json: { items: [{ orderItemId: itemA.id, quantity: 2 }], courierId: courier.body.data.id, trackingNumber: 'AB 123' } });
+    assert.equal(p1.status, 201, JSON.stringify(p1.body));
+    const sh1 = await prisma.shipment.findUniqueOrThrow({ where: { id: p1.body.data.id } });
+    assert.deepEqual([sh1.sequence, sh1.supplierId, sh1.dispatchLocationId, sh1.trackingUrl], [1, s1.body.data.id, loc.body.data.id, 'https://courier.example.test/t/AB%20123']);
+    assert.equal((await call(`/api/orders/${order.id}/shipments`, { cookie: admin, json: { items: [{ orderItemId: itemA.id, quantity: 1 }] } })).status, 409, 'cannot ship more than ordered');
+    const p2 = await call(`/api/orders/${order.id}/shipments`, { cookie: admin, json: { items: [{ orderItemId: itemB.id, quantity: 1 }], carrierName: 'Supplier own van', trackingNumber: 'B-77' } });
+    assert.equal(p2.status, 201);
+    assert.equal(p2.body.data.sequence, 2);
+    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).shippingAmount.toString(), order.shippingAmount.toString(), 'parcels never add delivery charges');
+
+    const ship = (id: string, status: string) => call(`/api/orders/${order.id}/shipments/${id}`, { cookie: admin, method: 'PATCH', json: { status } });
+    assert.equal((await ship(sh1.id, 'SHIPPED')).status, 409, 'not dispatched before payment is confirmed');
+    assert.equal((await ship(sh1.id, 'DELIVERED')).status, 409, 'PENDING → DELIVERED is not a valid step');
+    assert.equal((await ship(sh1.id, 'PACKED')).status, 200);
+    // Payments are disabled, so simulate a confirmed payment directly in the database.
+    await prisma.order.update({ where: { id: order.id }, data: { status: 'PAID', paymentStatus: 'SUCCESSFUL' } });
+    assert.equal((await ship(sh1.id, 'SHIPPED')).status, 200);
+    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status, 'PAID', 'not all parcels shipped yet');
+    assert.equal((await ship(p2.body.data.id, 'SHIPPED')).status, 200);
+    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status, 'SHIPPED');
+    await ship(sh1.id, 'DELIVERED');
+    await ship(p2.body.data.id, 'DELIVERED');
+    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status, 'DELIVERED');
+    assert.ok(await prisma.adminAuditLog.findFirst({ where: { action: 'shipment.create', entityId: order.id } }));
+
+    const tracked = await sf('/api/track', { orderNumber: order.orderNumber, email: e });
+    assert.equal(tracked.status, 200);
+    const parcels = tracked.body.data.shipments;
+    assert.equal(parcels.length, 2);
+    assert.equal(parcels[0].trackingNumber, 'AB 123');
+    assert.equal(parcels[0].trackingUrl, 'https://courier.example.test/t/AB%20123');
+    assert.doesNotMatch(JSON.stringify(tracked.body), /Supplier A|supplier\.test/, 'supplier details stay internal');
+    const page = await call(`/orders/${order.id}`, { cookie: admin });
+    assert.match(page.body, /data-testid="shipment"/);
+
+    // Suppliers in use are deactivated rather than deleted.
+    assert.equal((await call(`/api/suppliers/${s1.body.data.id}`, { cookie: admin, method: 'DELETE' })).status, 200);
+    assert.equal((await prisma.supplier.findUniqueOrThrow({ where: { id: s1.body.data.id } })).isActive, false);
+    assert.equal((await call('/suppliers', { cookie: admin })).status, 200);
+  });
+
+  test('zone template no longer creates names that already exist; template zones stay inactive and unused', async () => {
+    const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call('/api/shipping/zones/template', { cookie: pm, json: {} })).status, 403);
+    const r = await call('/api/shipping/zones/template', { cookie: admin, json: {} });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.ok(!r.body.data.created.includes('North Central'), 'approved zone of that name exists');
+    const zones = await prisma.shippingZone.findMany({ where: { name: { in: r.body.data.created } } });
+    zoneIds.push(...zones.map((z) => z.id));
+    assert.ok(zones.every((z) => !z.isActive && z.baseFee === null));
+    assert.deepEqual((await call('/api/shipping/zones/template', { cookie: admin, json: {} })).body.data.created, [], 'idempotent');
+    assert.equal((await sf('/api/shipping/quote', { country: 'NG', state: 'Oyo', items: [{ productId: light.id, quantity: 1 }] })).body.data.zoneName, 'Southwest');
+  });
+
   test('zone management: validation, permissions, one active zone per state, audit', async () => {
     const name = `Test Zone ${uid()}`;
     assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name, states: ['Atlantis'] } })).status, 400, 'only Nigerian states');
     assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name, states: [] } })).status, 400);
     const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
     assert.equal((await call('/api/shipping/zones', { cookie: pm })).status, 403);
-    assert.equal((await call('/api/shipping/zones', { cookie: pm, json: { name, states: ['Kwara'] } })).status, 403);
-
-    const { cookie: om } = await loginAs('ORDER_MANAGER');
-    const created = await call('/api/shipping/zones', {
-      cookie: om,
-      json: { name, states: ['Kwara', 'Ekiti'], estimate: '3–5 working days (test)', baseFee: '2,500', perKgFee: '400', includedKg: '2', volumetricDivisor: 5000 },
-    });
-    assert.equal(created.status, 201, JSON.stringify(created.body));
-    zoneIds.push(created.body.data.id);
-    assert.equal(Number(created.body.data.baseFee), 2500);
-    assert.ok(await prisma.adminAuditLog.findFirst({ where: { action: 'shipping.zoneCreate', entityId: created.body.data.id } }));
-
-    const clash = await call('/api/shipping/zones', { cookie: admin, json: { name: `Other ${uid()}`, states: ['Ekiti', 'Bayelsa'] } });
-    assert.equal(clash.status, 409);
+    const clash = await call('/api/shipping/zones', { cookie: admin, json: { name, states: ['Ekiti', 'Bayelsa'], baseFee: '1' } });
+    assert.equal(clash.status, 409, 'approved zones already cover every state');
     assert.match(clash.body.error, /Ekiti/);
-    assert.equal((await call('/api/shipping/zones', { cookie: admin, json: { name, states: ['Bayelsa'] } })).status, 409, 'unique name');
-
-    // Inactive zones may overlap; activating one that overlaps is refused.
-    const inactive = await call('/api/shipping/zones', { cookie: admin, json: { name: `Inactive ${uid()}`, states: ['Ekiti'], isActive: false, baseFee: '1' } });
-    assert.equal(inactive.status, 201);
+    const { cookie: om } = await loginAs('ORDER_MANAGER');
+    const inactive = await call('/api/shipping/zones', { cookie: om, json: { name, states: ['Ekiti'], isActive: false, baseFee: '1' } });
+    assert.equal(inactive.status, 201, JSON.stringify(inactive.body));
     zoneIds.push(inactive.body.data.id);
-    assert.equal((await call(`/api/shipping/zones/${inactive.body.data.id}`, { cookie: admin, method: 'PATCH', json: { name: inactive.body.data.name, states: ['Ekiti'], isActive: true, baseFee: '1' } })).status, 409);
-
-    const page = await call('/shipping', { cookie: admin });
-    assert.equal(page.status, 200);
-    assert.match(typeof page.body === 'string' ? page.body : '', new RegExp(name));
-  });
-
-  test('quote API and checkout: fee from zone + chargeable weight, estimate shown exactly as entered, order stays Pending/Unpaid', async () => {
-    const light = (await call('/api/products', { cookie: admin, json: { name: `Ship Light ${uid()}`, priceAmount: '10000', status: 'ACTIVE', stockQuantity: 10, weightKg: '1.5' } })).body.data;
-    const bulky = (await call('/api/products', { cookie: admin, json: { name: `Ship Bulky ${uid()}`, priceAmount: '20000', status: 'ACTIVE', stockQuantity: 10, weightKg: '1', lengthCm: '50', widthCm: '40', heightCm: '30' } })).body.data;
-    const unweighed = (await call('/api/products', { cookie: admin, json: { name: `Ship NoWeight ${uid()}`, priceAmount: '5000', status: 'ACTIVE', stockQuantity: 10 } })).body.data;
-    assert.ok(light?.id && bulky?.id && unweighed?.id);
-    assert.equal(Number((await prisma.product.findUniqueOrThrow({ where: { id: bulky.id } })).lengthCm), 50);
-    // Dimensions are all-or-none.
-    assert.equal((await call('/api/products', { cookie: admin, json: { name: `Bad dims ${uid()}`, priceAmount: '100', lengthCm: '10' } })).status, 400);
-
-    // 1.5 + 12 (volumetric 50×40×30/5000) = 13.5 kg; 2500 + 400 × 11.5 = 7100
-    const q = await sf('/api/shipping/quote', { state: 'Kwara', items: [{ productId: light.id, quantity: 1 }, { productId: bulky.id, quantity: 1 }] });
-    assert.equal(q.status, 200, JSON.stringify(q.body));
-    assert.equal(q.body.data.status, 'QUOTED');
-    assert.equal(q.body.data.fee, 7100);
-    assert.equal(q.body.data.chargeableKg, 13.5);
-    assert.equal(q.body.data.estimate, '3–5 working days (test)');
-
-    const tbcWeight = await sf('/api/shipping/quote', { state: 'Kwara', items: [{ productId: unweighed.id, quantity: 1 }] });
-    assert.equal(tbcWeight.body.data.status, 'TO_BE_CONFIRMED');
-    assert.equal(tbcWeight.body.data.reason, 'MISSING_WEIGHT');
-    const tbcZone = await sf('/api/shipping/quote', { state: 'Zamfara', items: [{ productId: light.id, quantity: 1 }] });
-    assert.equal(tbcZone.body.data.reason, 'NO_ZONE');
-    assert.equal(tbcZone.body.data.estimate, null, 'no estimate is invented');
-    assert.equal((await sf('/api/shipping/quote', { state: 'London', items: [{ productId: light.id, quantity: 1 }] })).status, 400);
-
-    const email = `ship-${uid()}@example.test`;
-    const base = { displayCurrency: 'NGN', email, firstName: 'Ngozi', lastName: 'Eze', phone: '+2348012345670', acceptTerms: true };
-    const placed = await sf('/api/checkout', {
-      ...base, idempotencyKey: randomUUID(),
-      address: { fullName: 'Ngozi Eze', phone: '+2348012345670', line1: '3 Road', city: 'Ilorin', state: 'Kwara', country: 'Nigeria' },
-      items: [{ productId: light.id, quantity: 1 }, { productId: bulky.id, quantity: 1 }],
-    });
-    assert.equal(placed.status, 201, JSON.stringify(placed.body));
-    const order = await prisma.order.findUniqueOrThrow({ where: { orderNumber: placed.body.data.orderNumber } });
-    assert.equal(Number(order.subtotal), 30000);
-    assert.equal(Number(order.shippingAmount), 7100);
-    assert.equal(Number(order.total), 37100);
-    assert.equal(order.shippingMethod, 'ZONE_RATE');
-    assert.equal(order.shippingEstimate, '3–5 working days (test)');
-    assert.equal(Number(order.shippingChargeableKg), 13.5);
-    assert.equal(order.status, 'PENDING');
-    assert.equal(order.paymentStatus, 'UNPAID');
-
-    const tracked = await sf('/api/track', { orderNumber: order.orderNumber, email });
-    assert.equal(tracked.status, 200);
-    assert.equal(tracked.body.data.shippingEstimate, '3–5 working days (test)');
-    assert.equal(tracked.body.data.total, 37100);
-
-    const tbc = await sf('/api/checkout', {
-      ...base, idempotencyKey: randomUUID(),
-      address: { fullName: 'Ngozi Eze', phone: '+2348012345670', line1: '3 Road', city: 'Gusau', state: 'Zamfara', country: 'Nigeria' },
-      items: [{ productId: light.id, quantity: 2 }],
-    });
-    assert.equal(tbc.status, 201, JSON.stringify(tbc.body));
-    const o2 = await prisma.order.findUniqueOrThrow({ where: { orderNumber: tbc.body.data.orderNumber } });
-    assert.equal(Number(o2.shippingAmount), 0);
-    assert.equal(Number(o2.total), 20000);
-    assert.equal(o2.shippingMethod, 'TO_BE_CONFIRMED');
-    assert.equal(o2.shippingEstimate, null);
-
-    const adminOrder = await call(`/orders/${order.id}`, { cookie: admin });
-    assert.equal(adminOrder.status, 200);
-
-    // Product page offers the delivery check; the admin can delete the zone (orders keep their snapshot).
-    const del = await call(`/api/shipping/zones/${zoneIds[0]}`, { cookie: admin, method: 'DELETE' });
-    assert.equal(del.status, 200);
-    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).shippingEstimate, '3–5 working days (test)');
-    assert.equal((await sf('/api/shipping/quote', { state: 'Kwara', items: [{ productId: light.id, quantity: 1 }] })).body.data.reason, 'NO_ZONE');
-  });
-
-  test('zone template: six inactive zones without fees, idempotent, customers unaffected', async () => {
-    const { cookie: pm } = await loginAs('PRODUCT_MANAGER');
-    assert.equal((await call('/api/shipping/zones/template', { cookie: pm, json: {} })).status, 403);
-    const r = await call('/api/shipping/zones/template', { cookie: admin, json: {} });
-    assert.equal(r.status, 201, JSON.stringify(r.body));
-    assert.deepEqual(r.body.data.created, ['North Central', 'North East', 'North West', 'South East', 'South South', 'South West']);
-    const zones = await prisma.shippingZone.findMany({ where: { name: { in: r.body.data.created } } });
-    zoneIds.push(...zones.map((z) => z.id));
-    assert.equal(zones.length, 6);
-    for (const z of zones) {
-      assert.equal(z.isActive, false);
-      assert.equal(z.baseFee, null);
-      assert.equal(z.perKgFee, null);
-      assert.equal(z.estimate, null);
-    }
-    assert.equal(zones.reduce((n, z) => n + z.states.length, 0), 37);
-    assert.deepEqual((await call('/api/shipping/zones/template', { cookie: admin, json: {} })).body.data.created, [], 'idempotent');
-    const p = (await call('/api/products', { cookie: admin, json: { name: `Tpl ${uid()}`, priceAmount: '1000', status: 'ACTIVE', stockQuantity: 1, weightKg: '1' } })).body.data;
-    assert.equal((await sf('/api/shipping/quote', { state: 'Oyo', items: [{ productId: p.id, quantity: 1 }] })).body.data.reason, 'NO_ZONE', 'inactive template zones are not used');
+    assert.ok(await prisma.adminAuditLog.findFirst({ where: { action: 'shipping.zoneCreate', entityId: inactive.body.data.id } }));
+    assert.equal((await call(`/api/shipping/zones/${inactive.body.data.id}`, { cookie: admin, method: 'PATCH', json: { name, states: ['Ekiti'], isActive: true, baseFee: '1' } })).status, 409);
+    assert.match((await call('/shipping', { cookie: admin })).body, new RegExp(name));
   });
 
   test('admin products: publish toggle shows/hides a product in the shop', async () => {

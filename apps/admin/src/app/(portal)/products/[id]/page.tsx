@@ -8,6 +8,7 @@ import { Badge, Notice, PageHeader } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatDate } from '@/lib/format';
 import { listCategories } from '@/server/categories';
+import { productSupplierOptions } from '@/server/suppliers';
 import { ServiceError } from '@/server/errors';
 import { getProduct, MAX_IMAGES_PER_PRODUCT } from '@/server/products';
 
@@ -21,7 +22,7 @@ export default async function EditProductPage({ params, searchParams }: { params
     if (e instanceof ServiceError && e.status === 404) notFound();
     throw e;
   });
-  const categories = await listCategories();
+  const [categories, supplierOptions] = await Promise.all([listCategories(), productSupplierOptions()]);
   return (
     <>
       <p className="mb-2 text-sm"><Link href="/products" className="fk-link">← Products</Link></p>
@@ -42,7 +43,12 @@ export default async function EditProductPage({ params, searchParams }: { params
         <ProductForm
           productId={product.id}
           categories={categories}
+          supplierOptions={supplierOptions}
           initial={{
+            supplierId: product.supplierId ?? '',
+            dispatchLocationId: product.dispatchLocationId ?? '',
+            hsCode: product.hsCode ?? '',
+            originCountry: product.originCountry ?? '',
             name: product.name,
             slug: product.slug,
             shortDescription: product.shortDescription ?? '',

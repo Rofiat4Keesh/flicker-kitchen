@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { policyCreateInput, policyDraftInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
 import { notFound, ServiceError } from './errors';
-import { DEFAULT_COOKIE_SETTINGS, POLICY_DRAFTS, POLICY_DRAFT_SET, SYSTEM_DRAFT_AUTHOR, TO_CONFIRM_MARKER } from './policy-drafts';
+import { DEFAULT_COOKIE_SETTINGS, POLICY_DRAFTS, POLICY_DRAFT_SET, SYSTEM_DRAFT_AUTHOR, SYSTEM_PUBLISHER, TO_CONFIRM_MARKER } from './policy-drafts';
 
 /**
  * Policy workflow: DRAFT (editable) -> APPROVED (locked) -> published (the policy points at it).
@@ -25,7 +25,7 @@ const revisionSummary = {
 export async function ensurePolicyDefaults() {
   let created = 0;
   let refreshed = 0;
-  const changeNote = `Initial draft for review (draft set ${POLICY_DRAFT_SET}). Contains [TO CONFIRM] items.`;
+  const changeNote = `System text (set ${POLICY_DRAFT_SET}).`;
   for (const d of POLICY_DRAFTS) {
     const existing = await prisma.policy.findUnique({
       where: { slug: d.slug },
@@ -68,7 +68,48 @@ export async function ensurePolicyDefaults() {
       if (!(err instanceof Error && 'code' in err && (err as { code?: string }).code === 'P2002')) throw err;
     }
   }
-  return { policiesCreated: created, policiesRefreshed: refreshed };
+  const published = await publishSystemPolicies();
+  return { policiesCreated: created, policiesRefreshed: refreshed, policiesPublished: published };
+}
+
+export const SYSTEM_PUBLISHED_KEY = 'policies.systemPublishedSet';
+
+/**
+ * Publishes the current system texts once (management instruction, December 2026), only for policies
+ * that have NO published version: anything staff have published is never replaced, and a policy staff
+ * unpublish later is not re-published (the store setting records that this set was already applied).
+ * An untouched system draft is approved and published in place; otherwise a new approved version is
+ * added and published, leaving any staff draft open. Texts with "[TO CONFIRM" are never published.
+ * Publication is recorded as a system action, not as a legal review.
+ */
+export async function publishSystemPolicies() {
+  const done = await prisma.storeSetting.findUnique({ where: { key: SYSTEM_PUBLISHED_KEY } });
+  if (done && Number((done.value as { set?: number } | null)?.set ?? 0) >= POLICY_DRAFT_SET) return 0;
+  let published = 0;
+  const now = new Date();
+  const effectiveDate = new Date(now.toISOString().slice(0, 10) + 'T00:00:00.000Z');
+  const note = `Published on management instruction (system text set ${POLICY_DRAFT_SET}). Not a legal review: see docs/legal-review.`;
+  const actor = { id: null, name: SYSTEM_PUBLISHER };
+  for (const d of POLICY_DRAFTS) {
+    if (countToConfirm(d.body) + countToConfirm(d.title) > 0) continue;
+    await prisma.$transaction(async (tx) => {
+      const policy = await tx.policy.findUnique({ where: { slug: d.slug }, select: { id: true, publishedRevisionId: true, revisions: { orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, createdByName: true, updatedByName: true, body: true } } } });
+      if (!policy || policy.publishedRevisionId) return;
+      const untouched = policy.revisions.length === 1 && policy.revisions[0].status === 'DRAFT' && policy.revisions[0].createdByName === SYSTEM_DRAFT_AUTHOR && !policy.revisions[0].updatedByName ? policy.revisions[0] : null;
+      const data = { title: d.title, body: d.body, status: 'APPROVED' as const, changeNote: note, effectiveDate, approvedByName: SYSTEM_PUBLISHER, approvedAt: now, firstPublishedAt: now };
+      const rev = untouched
+        ? await tx.policyRevision.update({ where: { id: untouched.id }, data })
+        : await tx.policyRevision.create({ data: { ...data, policyId: policy.id, version: (policy.revisions[0]?.version ?? 0) + 1, createdByName: SYSTEM_PUBLISHER } });
+      // Conditional: never overwrite a version staff published at the same moment.
+      const r = await tx.policy.updateMany({ where: { id: policy.id, publishedRevisionId: null }, data: { publishedRevisionId: rev.id, publishedAt: now, title: d.title, sortOrder: d.sortOrder } });
+      if (r.count === 0) throw new Error('concurrent publish');
+      await recordAudit(tx, actor, { action: 'policy.publish', entityType: 'Policy', entityId: policy.id, summary: `Published version ${rev.version} of "${d.title}" at /policies/${d.slug} (system text set ${POLICY_DRAFT_SET}, management instruction; not a legal review).` });
+      published++;
+    }).catch((e) => { if (!(e instanceof Error && e.message === 'concurrent publish')) throw e; });
+  }
+  const value = { set: POLICY_DRAFT_SET, at: now.toISOString(), published };
+  await prisma.storeSetting.upsert({ where: { key: SYSTEM_PUBLISHED_KEY }, create: { key: SYSTEM_PUBLISHED_KEY, value, updatedByName: SYSTEM_PUBLISHER }, update: { value, updatedByName: SYSTEM_PUBLISHER } });
+  return published;
 }
 
 export async function listPolicies() {

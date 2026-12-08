@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
+import { APPROVED_NIGERIA_ZONES, bandMultiplier, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, validateBands, zoneForCountry, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
+import { destinationCountries, parseBands } from '@flicker/db/shipping-settings';
+import { toCountryCode } from '@flicker/db/countries';
 import { convertAmount, parseCurrencySetting, formatCurrency } from '@flicker/db/currency';
 import { parseProviderResponse } from '@flicker/db/rates';
 import { POLICY_DRAFTS, TO_CONFIRM_MARKER } from '../../src/server/policy-drafts';
@@ -71,12 +73,77 @@ test('provider response parsing: NGN base only, inverted to naira per unit', () 
   assert.throws(() => parseProviderResponse({ base_code: 'NGN', rates: { USD: 0 } }));
 });
 
-test('policies: 12 unique drafts, each with undecided rules marked for approval', () => {
+test('policies: 12 unique publishable texts with no open items and no invented company facts', () => {
   assert.equal(POLICY_DRAFTS.length, 12);
   assert.equal(new Set(POLICY_DRAFTS.map((d) => d.slug)).size, 12);
-  for (const d of POLICY_DRAFTS) assert.ok(d.body.includes(TO_CONFIRM_MARKER), d.slug);
-  // never promise a delivery time or refund timeline in the drafts
-  for (const d of POLICY_DRAFTS) assert.doesNotMatch(d.body, /within \d+ (working )?days/i, d.slug);
+  for (const d of POLICY_DRAFTS) {
+    assert.ok(!d.body.includes(TO_CONFIRM_MARKER) && !d.title.includes(TO_CONFIRM_MARKER), d.slug);
+    // no refund timeline or guaranteed delivery is promised
+    assert.doesNotMatch(d.body, /refund(s|ed)? (is |are )?(made |sent |processed )?within \d+/i, d.slug);
+    assert.doesNotMatch(d.body, /guaranteed delivery|delivery is guaranteed/i, d.slug);
+    // no company registration number is made up
+    assert.doesNotMatch(d.body, /\bRC\s*(no\.?|number)?\s*:?\s*\d/i, d.slug);
+  }
+  const shipping = POLICY_DRAFTS.find((d) => d.slug === 'shipping')!.body;
+  for (const z of APPROVED_NIGERIA_ZONES) {
+    assert.ok(shipping.includes(`| ${z.name} |`), z.name);
+    assert.ok(shipping.includes(`₦${z.baseFee.toLocaleString('en-NG')}`), z.name);
+    assert.ok(shipping.includes(z.estimate), z.name);
+  }
+  assert.match(shipping, /quoted individually/i);
+  assert.match(shipping, /÷ 5,000/);
+});
+
+test('approved Nigerian zones: every state and the FCT exactly once, with the approved fees and estimates', () => {
+  const all = APPROVED_NIGERIA_ZONES.flatMap((z) => z.states);
+  assert.equal(APPROVED_NIGERIA_ZONES.length, 7);
+  assert.equal(all.length, 37);
+  assert.deepEqual([...all].sort(), [...NIGERIAN_STATES].sort());
+  assert.deepEqual(APPROVED_NIGERIA_ZONES.map((z) => [z.name, z.baseFee, z.estimate]), [
+    ['Lagos', 4000, '1–3 business days'], ['Ogun', 5000, '2–4 business days'], ['Southwest', 7500, '2–5 business days'],
+    ['Abuja/FCT', 10000, '3–6 business days'], ['South-South & Southeast', 12500, '4–7 business days'],
+    ['North Central', 12500, '4–7 business days'], ['Northwest & Northeast', 15000, '5–10 business days'],
+  ]);
+});
+
+test('weight bands: fee = base × multiplier, band limits inclusive, above 20 kg quoted manually', () => {
+  const lagos = { rateMode: 'WEIGHT_BANDS' as const, baseFee: 4000, perKgFee: null, includedKg: 0, volumetricDivisor: 5000 };
+  const fee = (kg: number) => quoteShipping([item({ weightKg: kg, lengthCm: null, widthCm: null, heightCm: null })], lagos);
+  assert.deepEqual(fee(0.4), { status: 'QUOTED', fee: 4000, chargeableKg: 0.4, multiplier: 1 });
+  assert.equal((fee(2) as { fee: number }).fee, 4000);
+  assert.equal((fee(2.001) as { fee: number }).fee, 6000);
+  assert.equal((fee(5) as { fee: number }).fee, 6000);
+  assert.equal((fee(5.5) as { fee: number }).fee, 8000);
+  assert.equal((fee(10) as { fee: number }).fee, 8000);
+  assert.equal((fee(10.5) as { fee: number }).fee, 12000);
+  assert.equal((fee(20) as { fee: number }).fee, 12000);
+  assert.deepEqual(fee(20.5), { status: 'TO_BE_CONFIRMED', reason: 'OVERSIZE', chargeableKg: 20.5 });
+  // volumetric weight decides for a bulky light parcel: 50×40×30/5000 = 12 kg → 3× of ₦15,000
+  const north = { ...lagos, baseFee: 15000 };
+  assert.equal((quoteShipping([item({ weightKg: 2, lengthCm: 50, widthCm: 40, heightCm: 30 })], north) as { fee: number }).fee, 45000);
+  // quantities add up before the band is chosen: 3 × 1 kg = 3 kg → 1.5×
+  assert.equal((quoteShipping([item({ weightKg: 1, quantity: 3, lengthCm: null, widthCm: null, heightCm: null })], lagos) as { fee: number }).fee, 6000);
+  assert.equal(bandMultiplier(2, DEFAULT_WEIGHT_BANDS), 1);
+  assert.equal(validateBands([{ upToKg: 5, multiplier: 1 }, { upToKg: 2, multiplier: 2 }]) !== null, true);
+  // no base fee → never guessed
+  assert.equal((quoteShipping([item()], { ...lagos, baseFee: null }) as { reason: string }).reason, 'NO_RATES');
+});
+
+test('international zones: matched by country only; domestic zones by state only', () => {
+  const zones = [
+    { name: 'NG', kind: 'DOMESTIC', states: ['Lagos'], countries: [], isActive: true, sortOrder: 1 },
+    { name: 'UK', kind: 'INTERNATIONAL', states: [], countries: ['GB'], isActive: true, sortOrder: 1 },
+  ];
+  assert.equal(zoneForCountry(zones, 'GB')?.name, 'UK');
+  assert.equal(zoneForCountry(zones, 'US'), null);
+  assert.equal(zoneForState(zones, 'Lagos')?.name, 'NG');
+  assert.equal(toCountryCode('Nigeria'), 'NG');
+  assert.equal(toCountryCode('gb'), 'GB');
+  assert.equal(toCountryCode('Atlantis'), null);
+  assert.equal(destinationCountries({ enabled: false, countries: [] }).length, 1);
+  assert.deepEqual(destinationCountries({ enabled: true, countries: ['GB'] }).map((c) => c.code), ['NG', 'GB']);
+  assert.ok(destinationCountries({ enabled: true, countries: [] }).length > 150);
+  assert.deepEqual(parseBands([{ upToKg: 3, multiplier: 1 }, { upToKg: 1, multiplier: 2 }]), DEFAULT_WEIGHT_BANDS);
 });
 
 test('shipping:manage permission', () => {

@@ -1,7 +1,10 @@
 # Policy review: assumptions and decisions required
 
-_Status: drafts only. Nothing below is published in the shop. Each policy must be completed, approved and
-published by authorised staff in the Admin Portal (`/admin/policies`)._
+_Status (8 December 2026): **all 12 policies are published** (system text set 3) on management
+instruction. Every `[TO CONFIRM]` item was resolved with a conservative wording that invents no
+facts (see "Operational decisions taken for publication" in the legal review pack). **Publication is
+not a legal review**: the texts still need review by a Nigerian lawyer. The sections below describing
+draft set 2 and its open decisions are kept as history._
 
 ## Legal review pack
 `docs/legal-review/POLICIES_FOR_LEGAL_REVIEW.md` holds all 12 draft texts, the facts they rely on,

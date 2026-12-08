@@ -27,50 +27,59 @@ before(async () => {
 after(() => prisma.$disconnect());
 
 describe('policies: drafts, approval and publishing', () => {
-  test('the 12 required policies exist as unpublished drafts; the shop shows a "being prepared" notice', async () => {
+  test('the 12 required policies are published from the system text, with no open markers', async () => {
     const list = await call('/api/policies', { cookie: admin });
     assert.equal(list.status, 200);
     const slugs = list.body.data.map((p: { slug: string }) => p.slug);
     for (const s of REQUIRED) assert.ok(slugs.includes(s), `missing ${s}`);
-    const terms = await prisma.policy.findUniqueOrThrow({ where: { slug: 'terms' }, include: { revisions: true } });
-    assert.equal(terms.revisions[0].status, 'DRAFT');
-    assert.match(terms.revisions[0].body, /\[TO CONFIRM/);
-
+    for (const s of REQUIRED) {
+      const p = await prisma.policy.findUniqueOrThrow({ where: { slug: s }, include: { publishedRevision: true } });
+      assert.ok(p.publishedRevision, `${s} is published`);
+      assert.equal(p.publishedRevision!.status, 'APPROVED');
+      assert.doesNotMatch(p.publishedRevision!.body, /\[TO CONFIRM/, `${s} has no open markers`);
+      assert.match(p.publishedRevision!.changeNote ?? '', /Not a legal review/);
+    }
     const page = await sf('/policies/terms');
     assert.equal(page.status, 200);
-    assert.match(page.body, /being prepared/);
-    for (const s of REQUIRED) {
-      const p = await prisma.policy.findUniqueOrThrow({ where: { slug: s }, include: { revisions: true } });
-      assert.equal(p.publishedRevisionId, null, `${s} must not be published`);
-      assert.ok(p.revisions.every((r) => r.status === 'DRAFT'), `${s} is draft only`);
-      assert.match(p.revisions[0].body, /\[TO CONFIRM/, `${s} keeps undecided rules for approval`);
-    }
-    assert.doesNotMatch(page.body, /These terms apply when you browse/); // draft text never reaches the shop
+    assert.doesNotMatch(page.body, /being prepared/);
+    assert.match(page.body, /FLICKER/);
+    const ship = (await sf('/policies/shipping')).body as string;
+    for (const t of ['Lagos', '₦4,000', 'Federal Capital Territory', '₦15,000', '5,000']) assert.ok(ship.includes(t), `shipping policy shows ${t}`);
+    const audit = await prisma.adminAuditLog.findMany({ where: { entityType: 'Policy', action: 'policy.publish', adminName: { startsWith: 'System' } } });
+    assert.ok(audit.length >= REQUIRED.length);
+    assert.ok(audit.every((a) => /not a legal review/.test(a.summary)));
     assert.equal((await sf('/policies/does-not-exist')).status, 404);
     const old = await sf('/shipping');
     assert.ok([301, 307, 308].includes(old.status));
     assert.match(old.headers.get('location') ?? '', /\/policies\/shipping$/);
   });
 
-  test('initial drafts: untouched system drafts are refreshed, staff-edited drafts never change', async () => {
-    const { ensurePolicyDefaults } = await import('../../src/server/policies');
-    const { POLICY_DRAFTS } = await import('../../src/server/policy-drafts');
-    const faq = await prisma.policy.findUniqueOrThrow({ where: { slug: 'faq' }, include: { revisions: true } });
-    const terms = await prisma.policy.findUniqueOrThrow({ where: { slug: 'terms' }, include: { revisions: true } });
-    // Simulate an older system text on faq, and a staff edit on terms.
-    await prisma.policyRevision.update({ where: { id: faq.revisions[0].id }, data: { body: 'Old system text [TO CONFIRM: x]' } });
-    const staffBody = `${terms.revisions[0].body}\n\nStaff note.`;
-    await prisma.policyRevision.update({ where: { id: terms.revisions[0].id }, data: { body: staffBody, updatedByName: 'Staff Member' } });
-    const r = await ensurePolicyDefaults();
-    assert.equal(r.policiesCreated, 0);
-    assert.ok(r.policiesRefreshed >= 1);
-    const faqAfter = await prisma.policyRevision.findUniqueOrThrow({ where: { id: faq.revisions[0].id } });
-    assert.equal(faqAfter.body, POLICY_DRAFTS.find((d) => d.slug === 'faq')!.body);
-    assert.equal(faqAfter.status, 'DRAFT');
-    const termsAfter = await prisma.policyRevision.findUniqueOrThrow({ where: { id: terms.revisions[0].id } });
-    assert.equal(termsAfter.body, staffBody, 'staff edits are preserved');
-    // restore terms for the other tests
-    await prisma.policyRevision.update({ where: { id: terms.revisions[0].id }, data: { body: terms.revisions[0].body, updatedByName: null } });
+  test('system publishing runs once, never replaces a staff version and keeps staff drafts', async () => {
+    const { ensurePolicyDefaults, publishSystemPolicies, SYSTEM_PUBLISHED_KEY } = await import('../../src/server/policies');
+    const before = await prisma.policy.findMany({ select: { slug: true, publishedRevisionId: true } });
+    const again = await ensurePolicyDefaults();
+    assert.equal(again.policiesCreated, 0);
+    assert.equal(again.policiesPublished, 0, 'already applied');
+    const afterRun = await prisma.policy.findMany({ select: { slug: true, publishedRevisionId: true } });
+    assert.deepEqual(afterRun, before);
+
+    // Simulate an older database: faq never published and a staff draft open; marker not yet written.
+    const faq = await prisma.policy.findUniqueOrThrow({ where: { slug: 'faq' }, include: { revisions: { orderBy: { version: 'desc' } } } });
+    const terms = await prisma.policy.findUniqueOrThrow({ where: { slug: 'terms' } });
+    const marker = await prisma.storeSetting.findUniqueOrThrow({ where: { key: SYSTEM_PUBLISHED_KEY } });
+    await prisma.policy.update({ where: { id: faq.id }, data: { publishedRevisionId: null, publishedAt: null } });
+    const staffDraft = await prisma.policyRevision.create({ data: { policyId: faq.id, version: faq.revisions[0].version + 1, title: 'FAQ', body: '## Staff draft\nWork in progress by staff.', status: 'DRAFT', createdByName: 'Staff Member' } });
+    await prisma.storeSetting.delete({ where: { key: SYSTEM_PUBLISHED_KEY } });
+    try {
+      assert.equal(await publishSystemPolicies(), 1, 'only the unpublished policy is published');
+      const faqAfter = await prisma.policy.findUniqueOrThrow({ where: { id: faq.id }, include: { publishedRevision: true, revisions: true } });
+      assert.equal(faqAfter.publishedRevision!.version, staffDraft.version + 1, 'a new approved version is added');
+      assert.equal((await prisma.policyRevision.findUniqueOrThrow({ where: { id: staffDraft.id } })).body, staffDraft.body, 'staff draft untouched');
+      assert.equal((await prisma.policy.findUniqueOrThrow({ where: { id: terms.id } })).publishedRevisionId, terms.publishedRevisionId);
+      assert.equal(await publishSystemPolicies(), 0, 'marker written: runs once');
+    } finally {
+      await prisma.storeSetting.upsert({ where: { key: SYSTEM_PUBLISHED_KEY }, update: { value: marker.value as object, updatedByName: marker.updatedByName }, create: { key: SYSTEM_PUBLISHED_KEY, value: marker.value as object, updatedByName: marker.updatedByName } });
+    }
   });
 
   test('draft → approve (blocked while [TO CONFIRM] remains) → publish → new version → unpublish; history kept', async () => {

@@ -8,7 +8,13 @@ const publicOrder = {
   discountAmount: true, total: true, shippingAddress: true, contactEmail: true, contactPhone: true, contactName: true,
   customerNote: true, shippingMethod: true, carrier: true, trackingNumber: true, createdAt: true, updatedAt: true, customerId: true,
   usdRateAtOrder: true, exchangeRateSource: true, exchangeRateObservedAt: true, displayCurrency: true, exchangeRatesAtOrder: true,
-  shippingZoneName: true, shippingEstimate: true,
+  shippingZoneName: true, shippingEstimate: true, shippingCountry: true, deliveryOption: true,
+  // Shipments: carrier, tracking and status only (supplier and dispatch details stay internal).
+  shipments: {
+    where: { status: { not: 'CANCELLED' as const } },
+    orderBy: { sequence: 'asc' as const },
+    select: { id: true, sequence: true, status: true, carrierName: true, trackingNumber: true, trackingUrl: true, packageCount: true, shippedAt: true, deliveredAt: true, courier: { select: { name: true } }, items: { select: { quantity: true, orderItem: { select: { productName: true } } } } },
+  },
   items: { select: { id: true, productName: true, unitPrice: true, quantity: true, lineTotal: true, product: { select: { slug: true, status: true, images: { orderBy: { position: 'asc' as const }, take: 1, select: { url: true, alt: true } } } } } },
   events: { where: { internal: false }, orderBy: { createdAt: 'asc' as const }, select: { id: true, type: true, message: true, createdAt: true } },
 } as const;
@@ -75,7 +81,8 @@ export type OrderView = {
   rateAtOrder: { ngnPerUsd: number; source: string; observedAt: string } | null; displayCurrency: CurrencyCode | null;
   /** Rate for the currency the customer was viewing (naira per unit), for information only. */
   displayRate: { currency: CurrencyCode; ngnPer: number; source: string; observedAt: string } | null;
-  shippingZoneName: string | null; shippingEstimate: string | null;
+  shippingZoneName: string | null; shippingEstimate: string | null; international: boolean; deliveryOption: string | null;
+  shipments: { id: string; sequence: number; status: string; carrier: string | null; trackingNumber: string | null; trackingUrl: string | null; packageCount: number; shippedAt: string | null; deliveredAt: string | null; items: { productName: string; quantity: number }[] }[];
   items: { id: string; productName: string; unitPrice: number; quantity: number; lineTotal: number; slug: string | null; image: string | null; imageAlt: string }[];
   events: { id: string; type: string; message: string; createdAt: string }[];
 };
@@ -94,6 +101,13 @@ export function toOrderView(o: PublicOrder): OrderView {
     displayCurrency: o.displayCurrency,
     displayRate: displayRateOf(o),
     shippingZoneName: o.shippingZoneName, shippingEstimate: o.shippingEstimate,
+    international: Boolean(o.shippingCountry && o.shippingCountry !== 'NG'), deliveryOption: o.deliveryOption,
+    shipments: o.shipments.map((sh) => ({
+      id: sh.id, sequence: sh.sequence, status: sh.status, carrier: sh.courier?.name ?? sh.carrierName, trackingNumber: sh.trackingNumber,
+      trackingUrl: sh.trackingUrl && /^https:\/\//.test(sh.trackingUrl) ? sh.trackingUrl : null, packageCount: sh.packageCount,
+      shippedAt: sh.shippedAt?.toISOString() ?? null, deliveredAt: sh.deliveredAt?.toISOString() ?? null,
+      items: sh.items.map((i) => ({ productName: i.orderItem.productName, quantity: i.quantity })),
+    })),
     items: o.items.map((i) => ({
       id: i.id, productName: i.productName, unitPrice: n(i.unitPrice), quantity: i.quantity, lineTotal: n(i.lineTotal),
       slug: i.product.status === 'ACTIVE' ? i.product.slug : null, image: i.product.images[0]?.url ?? null, imageAlt: i.product.images[0]?.alt ?? i.productName,

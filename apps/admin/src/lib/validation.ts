@@ -1,6 +1,7 @@
 /** Input validation for every Admin API (zod). Shared by route handlers and tests. */
 import { z } from 'zod';
 import { NIGERIAN_STATES } from '@flicker/db/shipping';
+import { isCountryCode } from '@flicker/db/countries';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from './auth/password';
 
 const emptyToNull = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? null : v);
@@ -72,6 +73,11 @@ export const productInput = z
     stockQuantity: z.coerce.number().int('Whole numbers only.').min(0).max(1_000_000).default(0),
     supplierName: optionalText(200),
     supplierSku: optionalText(100),
+    // Dropshipping and customs: omitted = unchanged; "" = cleared.
+    supplierId: z.preprocess(emptyToNull, id.nullable().optional()),
+    dispatchLocationId: z.preprocess(emptyToNull, id.nullable().optional()),
+    hsCode: z.preprocess(emptyToNull, z.string().trim().regex(/^[0-9.]{4,14}$/, 'Use the HS code digits, e.g. 7323.93.').nullable().optional()),
+    originCountry: z.preprocess(emptyToNull, z.string().trim().toUpperCase().refine(isCountryCode, 'Unknown country.').nullable().optional()),
     categoryId: z.preprocess(emptyToNull, id.nullable().optional()),
     // Shipping: omitted = unchanged; "" or null = cleared.
     weightKg: measure('weight', 1000, 3),
@@ -244,14 +250,103 @@ export const shippingZoneInput = z
   .object({
     name: z.string().trim().min(2, 'Required').max(80),
     description: optionalText(500),
-    states: z.array(z.enum(NIGERIAN_STATES, 'Unknown state.')).min(1, 'Choose at least one state.').max(37),
+    kind: z.enum(['DOMESTIC', 'INTERNATIONAL']).default('DOMESTIC'),
+    states: z.array(z.enum(NIGERIAN_STATES, 'Unknown state.')).max(37).default([]),
+    countries: z.array(z.string().trim().toUpperCase().refine((c) => isCountryCode(c) && c !== 'NG', 'Unknown country.')).max(250).default([]),
+    rateMode: z.enum(['PER_KG', 'WEIGHT_BANDS']).default('PER_KG'),
     estimate: optionalText(120),
     baseFee: optionalMoney,
     perKgFee: optionalMoney,
     includedKg: z.preprocess((v) => (v === '' || v == null ? '0' : v), z.union([z.string(), z.number()]).transform((v) => String(v).trim()).pipe(z.string().regex(/^\d{1,6}(\.\d{1,3})?$/, 'Enter a weight in kg, e.g. 2 or 0.5.'))),
     volumetricDivisor: z.coerce.number().int('Whole numbers only.').min(1000, 'Use a divisor between 1000 and 10000 (5000 is common for couriers).').max(10000, 'Use a divisor between 1000 and 10000.').default(5000),
+    expressEnabled: z.boolean().default(false),
+    expressBaseFee: optionalMoney,
+    expressEstimate: optionalText(120),
     isActive: z.boolean().default(true),
     sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
   })
-  .transform((v) => ({ ...v, states: [...new Set(v.states)] }));
+  .superRefine((v, ctx) => {
+    if (v.kind === 'DOMESTIC' && v.states.length === 0) ctx.addIssue({ code: 'custom', path: ['states'], message: 'Choose at least one state.' });
+    if (v.kind === 'INTERNATIONAL' && v.countries.length === 0) ctx.addIssue({ code: 'custom', path: ['countries'], message: 'Choose at least one country.' });
+    if (v.expressEnabled && v.expressBaseFee == null) ctx.addIssue({ code: 'custom', path: ['expressBaseFee'], message: 'Enter the confirmed express fee before switching express on.' });
+  })
+  .transform((v) => ({ ...v, states: v.kind === 'DOMESTIC' ? [...new Set(v.states)] : [], countries: v.kind === 'INTERNATIONAL' ? [...new Set(v.countries)] : [] }));
 export type ShippingZoneInput = z.infer<typeof shippingZoneInput>;
+
+// ---------------------------------------------------------------------------
+// Shipping settings, couriers, suppliers, dispatch locations, shipments and quotations
+// ---------------------------------------------------------------------------
+
+const positiveNumber = (label: string, max: number) => z.coerce.number({ error: `Enter ${label}.` }).positive(`${label[0].toUpperCase()}${label.slice(1)} must be above zero.`).max(max);
+
+export const shippingSettingsInput = z.object({
+  bands: z.array(z.object({ upToKg: positiveNumber('a weight', 10000), multiplier: positiveNumber('a multiplier', 100) })).min(1, 'Add at least one band.').max(12),
+  international: z.object({
+    enabled: z.boolean(),
+    countries: z.array(z.string().trim().toUpperCase().refine((c) => isCountryCode(c) && c !== 'NG', 'Unknown country.')).max(250).default([]),
+  }),
+});
+export type ShippingSettingsInput = z.infer<typeof shippingSettingsInput>;
+
+const httpsTemplate = z.preprocess(emptyToNull, z.string().trim().max(300).refine((v) => /^https:\/\/[^\s]+$/.test(v), 'Use an https:// address.').refine((v) => v.includes('{tracking}'), 'Include {tracking} where the tracking number goes.').nullable().optional());
+
+export const courierInput = z.object({
+  name: z.string().trim().min(2, 'Required').max(80),
+  scope: z.enum(['DOMESTIC', 'INTERNATIONAL', 'BOTH']).default('DOMESTIC'),
+  trackingUrlTemplate: httpsTemplate,
+  notes: optionalText(500),
+  isActive: z.boolean().default(true),
+});
+export type CourierInput = z.infer<typeof courierInput>;
+
+export const supplierInput = z.object({
+  name: z.string().trim().min(2, 'Required').max(120),
+  contactName: optionalText(120),
+  email: z.preprocess(emptyToNull, z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.')).nullable().optional()),
+  phone: z.preprocess(emptyToNull, z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/, 'Enter a valid phone number.').nullable().optional()),
+  notes: optionalText(1000),
+  isActive: z.boolean().default(true),
+});
+export type SupplierInput = z.infer<typeof supplierInput>;
+
+export const dispatchLocationInput = z.object({
+  name: z.string().trim().min(2, 'Required').max(120),
+  supplierId: z.preprocess(emptyToNull, z.string().trim().max(64).nullable().optional()),
+  address: optionalText(300),
+  city: z.string().trim().min(2, 'Required').max(80),
+  state: optionalText(80),
+  country: z.string().trim().toUpperCase().refine(isCountryCode, 'Unknown country.').default('NG'),
+  isActive: z.boolean().default(true),
+});
+export type DispatchLocationInput = z.infer<typeof dispatchLocationInput>;
+
+const optionalId = z.preprocess(emptyToNull, z.string().trim().max(64).nullable().optional());
+
+export const shipmentCreateInput = z.object({
+  items: z.array(z.object({ orderItemId: z.string().trim().min(1).max(64), quantity: z.coerce.number().int().min(1).max(10000) })).min(1, 'Choose at least one item.').max(100),
+  supplierId: optionalId,
+  dispatchLocationId: optionalId,
+  courierId: optionalId,
+  carrierName: optionalText(80),
+  trackingNumber: optionalText(80),
+  packageCount: z.coerce.number().int().min(1).max(100).default(1),
+  weightKg: z.preprocess(emptyToNull, z.coerce.number().positive().max(100000).nullable().optional()),
+  note: optionalText(500),
+});
+export type ShipmentCreateInput = z.infer<typeof shipmentCreateInput>;
+
+export const SHIPMENT_STATUSES = ['PENDING', 'PACKED', 'SHIPPED', 'DELIVERED', 'RETURNED', 'CANCELLED'] as const;
+export const shipmentUpdateInput = z.object({
+  status: z.enum(SHIPMENT_STATUSES).optional(),
+  courierId: optionalId,
+  carrierName: optionalText(80),
+  trackingNumber: optionalText(80),
+  packageCount: z.coerce.number().int().min(1).max(100).optional(),
+  note: optionalText(500),
+});
+export type ShipmentUpdateInput = z.infer<typeof shipmentUpdateInput>;
+
+export const shippingQuoteInput = z.object({
+  amount: money,
+  note: optionalText(300),
+});

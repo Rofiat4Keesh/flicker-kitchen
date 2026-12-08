@@ -1,6 +1,6 @@
 import { prisma, type Prisma } from '@flicker/db';
 
-export type AuditActor = { id: string; name: string };
+export type AuditActor = { id: string | null; name: string };
 type Db = Prisma.TransactionClient | typeof prisma;
 
 /** Records an administrative change. Summaries must never contain passwords, tokens or payment data. */

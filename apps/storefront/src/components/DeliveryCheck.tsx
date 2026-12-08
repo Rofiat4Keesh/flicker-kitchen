@@ -15,7 +15,7 @@ export default function DeliveryCheck({ productId }: { productId: string }) {
     if (!state) { setShip(null); return; }
     let cancelled = false;
     setLoading(true);
-    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state, items: [{ productId, quantity: 1 }] }) })
+    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: 'NG', state, items: [{ productId, quantity: 1 }] }) })
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => !cancelled && setShip(b?.data ?? null))
       .catch(() => !cancelled && setShip(null))
@@ -39,6 +39,7 @@ export default function DeliveryCheck({ productId }: { productId: string }) {
           </>
         ) : state ? 'Our team will confirm delivery for your address.' : 'Choose a state to see the delivery fee and estimate.'}
       </div>
+      <p className="mt-2 text-xs text-stone-500">Delivering outside Nigeria? Choose your country at checkout to request a shipping quotation.</p>
     </section>
   );
 }

@@ -12,7 +12,7 @@ const GROUPS: { label: string; hrefs: string[] }[] = [
   { label: 'Overview', hrefs: ['/'] },
   { label: 'Sales', hrefs: ['/orders', '/customers', '/reviews'] },
   { label: 'Catalogue', hrefs: ['/products', '/categories', '/inventory'] },
-  { label: 'Store setup', hrefs: ['/shipping', '/currency', '/policies', '/cookies'] },
+  { label: 'Store setup', hrefs: ['/shipping', '/suppliers', '/currency', '/policies', '/cookies'] },
   { label: 'Administration', hrefs: ['/users', '/audit', '/settings'] },
 ];
 
@@ -25,6 +25,7 @@ const ICONS: Record<string, string> = {
   '/categories': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   '/inventory': 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   '/shipping': 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM17.5 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+  '/suppliers': 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6',
   '/currency': 'M12 3v18M17 7.5C17 5.6 14.8 4.5 12 4.5S7 5.6 7 7.5 9.2 10.5 12 11s5 1.6 5 3.5-2.2 3-5 3-5-1.1-5-3',
   '/policies': 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
   '/cookies': 'M12 3a9 9 0 109 9 4 4 0 01-4-4 4 4 0 01-5-5zM9 11h.01M14 15h.01M9 16h.01',

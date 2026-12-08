@@ -16,22 +16,41 @@ export const profileInput = z.object({ firstName: name, lastName: name, phone: p
 export const changePasswordInput = z.object({ currentPassword: z.string().min(1, 'Required').max(200), newPassword: password });
 export const resetPasswordInput = z.object({ token: z.string().min(20).max(200), password });
 
-/** Delivery is currently within Nigeria only (no verified international shipping yet). */
 export { NIGERIAN_STATES } from '@flicker/db/shipping';
 import { NIGERIAN_STATES } from '@flicker/db/shipping';
+import { countryName, HOME_COUNTRY, toCountryCode } from '@flicker/db/countries';
 
-export const addressInput = z.object({
+const STATES: readonly string[] = NIGERIAN_STATES;
+
+/**
+ * Delivery address. `country` accepts an ISO code (NG, GB, …) or a country name and is stored as the
+ * English country name. Nigerian addresses need one of the 36 states or the FCT; other countries take a
+ * free-text state / region and usually a postal code.
+ */
+const addressShape = {
   label: optional(40),
   fullName: z.string().trim().min(2, 'Required').max(120),
   phone,
   line1: z.string().trim().min(3, 'Required').max(200),
   line2: optional(200),
   city: z.string().trim().min(2, 'Required').max(80),
-  state: z.enum(NIGERIAN_STATES, 'Choose a state.'),
-  country: z.literal('Nigeria').default('Nigeria'),
+  state: z.string().trim().max(80).optional().default(''),
+  country: z.string().trim().max(60).optional().default(HOME_COUNTRY),
   postalCode: optional(20),
   isDefault: z.boolean().optional(),
-});
+};
+
+type RawAddress = { state: string; country: string };
+function checkAddress(a: RawAddress, ctx: z.RefinementCtx) {
+  const code = toCountryCode(a.country);
+  if (!code) ctx.addIssue({ code: 'custom', path: ['country'], message: 'Choose a country.' });
+  else if (code === HOME_COUNTRY && !STATES.includes(a.state)) ctx.addIssue({ code: 'custom', path: ['state'], message: 'Choose a state.' });
+}
+const withCountryName = <T extends RawAddress>(a: T) => ({ ...a, country: countryName(toCountryCode(a.country)) });
+
+export const addressInput = z.object(addressShape).superRefine(checkAddress).transform(withCountryName);
+const { label: _label, isDefault: _isDefault, ...checkoutShape } = addressShape;
+const checkoutAddress = z.object(checkoutShape).superRefine(checkAddress).transform(withCountryName);
 
 export const checkoutInput = z.object({
   idempotencyKey: z.string().trim().min(16).max(80).regex(/^[A-Za-z0-9-]+$/),
@@ -40,7 +59,9 @@ export const checkoutInput = z.object({
   firstName: name,
   lastName: name,
   phone,
-  address: addressInput.omit({ label: true, isDefault: true }),
+  address: checkoutAddress,
+  deliveryOption: z.enum(['STANDARD', 'EXPRESS']).optional().default('STANDARD'),
+  preferredCourier: optional(80),
   saveAddress: z.boolean().optional(),
   note: optional(500),
   acceptTerms: z.literal(true, 'Please confirm you have read the terms.'),
