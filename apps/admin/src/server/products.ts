@@ -12,6 +12,19 @@ async function assertCategory(categoryId: string | null | undefined) {
   if (!exists) throw new ServiceError(400, 'Please correct the highlighted fields.', { categoryId: ['Category not found.'] });
 }
 
+/** Supplier and dispatch location must exist; choosing a supplier also fills the supplier name. */
+async function withSupplier(input: ProductInput): Promise<ProductInput> {
+  if (input.supplierId) {
+    const s = await prisma.supplier.findUnique({ where: { id: input.supplierId }, select: { name: true } });
+    if (!s) throw new ServiceError(400, 'Please correct the highlighted fields.', { supplierId: ['Supplier not found.'] });
+    input = { ...input, supplierName: s.name };
+  }
+  if (input.dispatchLocationId && !(await prisma.dispatchLocation.findUnique({ where: { id: input.dispatchLocationId }, select: { id: true } }))) {
+    throw new ServiceError(400, 'Please correct the highlighted fields.', { dispatchLocationId: ['Dispatch location not found.'] });
+  }
+  return input;
+}
+
 function toData(input: ProductInput) {
   const slug = input.slug || slugify(input.name);
   if (!slug) throw new ServiceError(400, 'Please correct the highlighted fields.', { slug: ['Enter a slug.'] });
@@ -30,6 +43,10 @@ function toData(input: ProductInput) {
     stockQuantity: input.stockQuantity,
     supplierName: input.supplierName ?? null,
     supplierSku: input.supplierSku ?? null,
+    supplierId: input.supplierId,
+    dispatchLocationId: input.dispatchLocationId,
+    hsCode: input.hsCode,
+    originCountry: input.originCountry,
     categoryId: input.categoryId ?? null,
     // undefined leaves the stored value unchanged; null clears it.
     weightKg: input.weightKg,
@@ -71,14 +88,14 @@ export async function getProduct(id: string) {
 
 export async function createProduct(input: ProductInput) {
   await assertCategory(input.categoryId);
-  return prisma.product.create({ data: toData(input) });
+  return prisma.product.create({ data: toData(await withSupplier(input)) });
 }
 
 export async function updateProduct(id: string, input: ProductInput) {
   await assertCategory(input.categoryId);
   const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
   if (!existing) throw notFound('Product');
-  return prisma.product.update({ where: { id }, data: toData(input) });
+  return prisma.product.update({ where: { id }, data: toData(await withSupplier(input)) });
 }
 
 /** Deletes a product that has never been ordered. Ordered products must be archived to keep order history intact. */

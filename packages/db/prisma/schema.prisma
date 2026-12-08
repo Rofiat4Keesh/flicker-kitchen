@@ -51,35 +51,43 @@ model Category {
 }
 
 model Product {
-  id               String          @id @default(cuid())
-  name             String
-  slug             String          @unique
-  shortDescription String?
-  description      String?
-  sku              String?         @unique
-  priceAmount      Decimal         @db.Decimal(12, 2)
-  priceCurrency    Currency        @default(NGN)
-  compareAtAmount  Decimal?        @db.Decimal(12, 2)
-  status           ProductStatus   @default(DRAFT)
-  isFeatured       Boolean         @default(false)
-  isNewArrival     Boolean         @default(false)
-  stockQuantity    Int             @default(0)
-  supplierName     String?
-  supplierSku      String?
+  id                 String            @id @default(cuid())
+  name               String
+  slug               String            @unique
+  shortDescription   String?
+  description        String?
+  sku                String?           @unique
+  priceAmount        Decimal           @db.Decimal(12, 2)
+  priceCurrency      Currency          @default(NGN)
+  compareAtAmount    Decimal?          @db.Decimal(12, 2)
+  status             ProductStatus     @default(DRAFT)
+  isFeatured         Boolean           @default(false)
+  isNewArrival       Boolean           @default(false)
+  stockQuantity      Int               @default(0)
+  supplierName       String?
+  supplierSku        String?
   /// Shipping: actual weight and packed dimensions, used by the hybrid shipping calculation.
-  weightKg         Decimal?        @db.Decimal(10, 3)
-  lengthCm         Decimal?        @db.Decimal(10, 1)
-  widthCm          Decimal?        @db.Decimal(10, 1)
-  heightCm         Decimal?        @db.Decimal(10, 1)
-  images           ProductImage[]
-  categoryId       String?
-  category         Category?       @relation(fields: [categoryId], references: [id])
-  orderItems       OrderItem[]
-  stockMovements   StockMovement[]
-  wishlistedBy     WishlistItem[]
-  reviews          Review[]
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  weightKg           Decimal?          @db.Decimal(10, 3)
+  lengthCm           Decimal?          @db.Decimal(10, 1)
+  widthCm            Decimal?          @db.Decimal(10, 1)
+  heightCm           Decimal?          @db.Decimal(10, 1)
+  /// Dropshipping: the supplier and dispatch location this product normally ships from.
+  supplierId         String?
+  supplier           Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  dispatchLocationId String?
+  dispatchLocation   DispatchLocation? @relation(fields: [dispatchLocationId], references: [id], onDelete: SetNull)
+  /// Customs information for international shipments (optional).
+  hsCode             String?
+  originCountry      String?
+  images             ProductImage[]
+  categoryId         String?
+  category           Category?         @relation(fields: [categoryId], references: [id])
+  orderItems         OrderItem[]
+  stockMovements     StockMovement[]
+  wishlistedBy       WishlistItem[]
+  reviews            Review[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   @@index([status, isFeatured])
   @@index([categoryId])
@@ -203,6 +211,16 @@ model Order {
   shippingChargeableKg   Decimal?        @db.Decimal(10, 3)
   carrier                String?
   trackingNumber         String?
+  /// ISO country code of the delivery address (NG for Nigeria).
+  shippingCountry        String?
+  /// STANDARD or EXPRESS.
+  deliveryOption         String?
+  /// International orders: courier the customer prefers, if any (information only).
+  preferredCourier       String?
+  /// When staff set the delivery fee for a quoted order.
+  shippingQuotedAt       DateTime?
+  shippingQuotedByName   String?
+  shipments              Shipment[]
   // Guarantees stock is deducted once and restored at most once.
   stockDeducted          Boolean         @default(false)
   // One order per checkout attempt, even if the customer double-clicks or retries.
@@ -217,15 +235,16 @@ model Order {
 }
 
 model OrderItem {
-  id          String  @id @default(cuid())
-  orderId     String
-  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId   String
-  product     Product @relation(fields: [productId], references: [id])
-  productName String
-  unitPrice   Decimal @db.Decimal(12, 2)
-  quantity    Int
-  lineTotal   Decimal @db.Decimal(12, 2)
+  id            String         @id @default(cuid())
+  orderId       String
+  order         Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product        @relation(fields: [productId], references: [id])
+  productName   String
+  unitPrice     Decimal        @db.Decimal(12, 2)
+  quantity      Int
+  lineTotal     Decimal        @db.Decimal(12, 2)
+  shipmentItems ShipmentItem[]
 }
 
 // ---------------------------------------------------------------------------
@@ -496,21 +515,147 @@ model Review {
 /// Delivery zone (Nigerian states). Fees and delivery estimates are entered by staff; nothing is assumed.
 /// Fee = baseFee + perKgFee x max(0, chargeable weight - includedKg), where the chargeable weight of
 /// each item is the greater of its actual weight and its volumetric weight (L x W x H / volumetricDivisor).
+enum ShippingZoneKind {
+  DOMESTIC
+  INTERNATIONAL
+}
+
+/// PER_KG: base fee + per-kg fee above the included weight. WEIGHT_BANDS: base fee x the multiplier of the
+/// chargeable-weight band (bands are a store setting); above the last band the fee is quoted by staff.
+enum ShippingRateMode {
+  PER_KG
+  WEIGHT_BANDS
+}
+
 model ShippingZone {
-  id                String   @id @default(cuid())
-  name              String   @unique
+  id                String           @id @default(cuid())
+  name              String           @unique
   description       String?
-  /// Nigerian states covered by this zone (exact names as used at checkout).
+  kind              ShippingZoneKind @default(DOMESTIC)
+  /// Nigerian states covered by this zone (exact names as used at checkout). Domestic zones only.
   states            String[]
+  /// ISO 3166-1 alpha-2 country codes covered by an international zone.
+  countries         String[]         @default([])
+  rateMode          ShippingRateMode @default(PER_KG)
+  /// Express delivery: offered only when switched on and a fee is entered.
+  expressEnabled    Boolean          @default(false)
+  expressBaseFee    Decimal?         @db.Decimal(12, 2)
+  expressEstimate   String?
   /// Approved delivery estimate shown to customers, e.g. "2-4 working days". Never generated.
   estimate          String?
-  baseFee           Decimal? @db.Decimal(12, 2)
-  perKgFee          Decimal? @db.Decimal(12, 2)
-  includedKg        Decimal  @default(0) @db.Decimal(10, 3)
-  volumetricDivisor Int      @default(5000)
-  isActive          Boolean  @default(true)
-  sortOrder         Int      @default(0)
+  baseFee           Decimal?         @db.Decimal(12, 2)
+  perKgFee          Decimal?         @db.Decimal(12, 2)
+  includedKg        Decimal          @default(0) @db.Decimal(10, 3)
+  volumetricDivisor Int              @default(5000)
+  isActive          Boolean          @default(true)
+  sortOrder         Int              @default(0)
   updatedByName     String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Couriers, suppliers (dropshipping), dispatch locations and shipments
+// ---------------------------------------------------------------------------
+
+enum CourierScope {
+  DOMESTIC
+  INTERNATIONAL
+  BOTH
+}
+
+model Courier {
+  id                  String       @id @default(cuid())
+  name                String       @unique
+  scope               CourierScope @default(DOMESTIC)
+  /// Tracking page address with {tracking} where the tracking number goes, e.g. https://example.com/track?n={tracking}
+  trackingUrlTemplate String?
+  notes               String?
+  isActive            Boolean      @default(true)
+  shipments           Shipment[]
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+}
+
+model Supplier {
+  id                String             @id @default(cuid())
+  name              String             @unique
+  contactName       String?
+  email             String?
+  phone             String?
+  notes             String?
+  isActive          Boolean            @default(true)
+  products          Product[]
+  dispatchLocations DispatchLocation[]
+  shipments         Shipment[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+/// Where parcels are sent from: FLICKER's own store (no supplier) or a supplier's warehouse.
+model DispatchLocation {
+  id         String     @id @default(cuid())
+  name       String     @unique
+  supplierId String?
+  supplier   Supplier?  @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  address    String?
+  city       String
+  state      String?
+  country    String     @default("NG")
+  isActive   Boolean    @default(true)
+  products   Product[]
+  shipments  Shipment[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+enum ShipmentStatus {
+  PENDING
+  PACKED
+  SHIPPED
+  DELIVERED
+  RETURNED
+  CANCELLED
+}
+
+/// One parcel group of an order (an order may ship in several, from different suppliers). The customer's
+/// delivery fee is charged once, on the order; shipments never carry a charge.
+model Shipment {
+  id                 String            @id @default(cuid())
+  orderId            String
+  order              Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sequence           Int
+  status             ShipmentStatus    @default(PENDING)
+  supplierId         String?
+  supplier           Supplier?         @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  dispatchLocationId String?
+  dispatchLocation   DispatchLocation? @relation(fields: [dispatchLocationId], references: [id], onDelete: SetNull)
+  courierId          String?
+  courier            Courier?          @relation(fields: [courierId], references: [id], onDelete: SetNull)
+  carrierName        String?
+  trackingNumber     String?
+  trackingUrl        String?
+  packageCount       Int               @default(1)
+  weightKg           Decimal?          @db.Decimal(10, 3)
+  note               String?
+  shippedAt          DateTime?
+  deliveredAt        DateTime?
+  createdByName      String
+  items              ShipmentItem[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([orderId, sequence])
+  @@index([orderId])
+}
+
+model ShipmentItem {
+  id          String    @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  quantity    Int
+
+  @@unique([shipmentId, orderItemId])
 }

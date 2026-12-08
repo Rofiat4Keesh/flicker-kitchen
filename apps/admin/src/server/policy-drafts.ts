@@ -1,7 +1,15 @@
 /**
- * Initial DRAFT texts for the 12 customer-facing policies. They are created (if missing) when the
- * Admin Portal starts, always as drafts: nothing here is shown in the shop until authorised staff
- * edit, approve and publish it.
+ * Texts of the 12 customer-facing policies.
+ *
+ * Set 3 (December 2026): every "[TO CONFIRM]" item of set 2 resolved for publication on management's
+ * instruction, keeping the reviewed set-2 wording. Business facts come from management's decisions
+ * (seven Nigerian delivery zones, base fees, weight-band multipliers, delivery estimates,
+ * international delivery on quotation) or describe how the software works. Where a fact is not known
+ * (RC number, registered office, VAT treatment, fixed refund times) the text makes no claim about it;
+ * those items are listed in docs/POLICY_REVIEW.md as remaining legal risks. Publication is NOT a legal
+ * review: the texts still need review by a qualified Nigerian lawyer.
+ *
+ * Set 2: rewritten for zone and weight based delivery fees and NGN prices with USD/GBP/EUR estimates.
  *
  * Set 2 (December 2026): rewritten for how FLICKER now works (zone and weight based delivery fees,
  * approved delivery estimates per zone, NGN prices with approximate USD/GBP/EUR display, no online
@@ -17,12 +25,14 @@
  */
 
 export const TO_CONFIRM_MARKER = '[TO CONFIRM';
-export const POLICY_DRAFT_SET = 2;
+export const POLICY_DRAFT_SET = 3;
+/** Author shown on system-published versions. */
+export const SYSTEM_PUBLISHER = 'System (published on management instruction)';
 export const SYSTEM_DRAFT_AUTHOR = 'System (initial draft)';
 
 const CONTACT = `- Email: [contact@flickerkitchensyn.com](mailto:contact@flickerkitchensyn.com)
 - Phone / WhatsApp: [+234 907 129 1351](tel:+2349071291351)
-- Address: Kubwa, Abuja, Nigeria [TO CONFIRM: full registered business address and RC number]`;
+- Address: Kubwa, Abuja, Nigeria`;
 
 export type PolicyDraft = { slug: string; title: string; sortOrder: number; body: string };
 
@@ -34,7 +44,7 @@ export const POLICY_DRAFTS: PolicyDraft[] = [
     body: `These terms apply when you browse the FLICKER website, create an account or place an order with FLICKER KITCHEN SYNERGY LTD. ("FLICKER", "we", "us"). Please read them before you order. By placing an order you confirm that you have read and accept them.
 
 ## 1. About us
-FLICKER KITCHEN SYNERGY LTD. is a Nigerian company selling kitchen and home essentials online. [TO CONFIRM: company registration (RC) number and registered office address.]
+FLICKER KITCHEN SYNERGY LTD. is a Nigerian company selling kitchen and home essentials online. Our contact details are at the end of these terms.
 
 Some products are sourced from, and may be sent out by, selected suppliers on our behalf. Whoever packs your parcel, **FLICKER is the seller and your single point of contact** for every order.
 
@@ -44,14 +54,14 @@ These terms work together with our [Order Processing](/policies/order-processing
 ## 3. Your account
 - Give accurate, complete information and keep it up to date.
 - Keep your password private. You are responsible for activity on your account unless it happened without your fault. Tell us straight away if you think someone else has used it.
-- You must be able to enter a binding contract under Nigerian law to place an order. [TO CONFIRM: minimum age for placing orders.]
+- You must be able to enter a binding contract under Nigerian law to place an order. If you are under 18, a parent or guardian must place the order for you.
 - We may suspend or close an account that breaks these terms or our [Acceptable Use Policy](/policies/acceptable-use). We will tell you why unless the law or a security reason prevents us.
 
 ## 4. Products, pictures and prices
 - We describe and photograph products as accurately as we can. Colours, finishes and sizes can look slightly different on screens; check the measurements and details on the product page.
-- Prices are set in Nigerian Naira (₦). Amounts shown in US dollars, British pounds or euros are **estimates only** (see our [Billing and Payment Policy](/policies/billing)).
+- Prices are set in Nigerian Naira (₦). Amounts shown in US dollars, British pounds or euros are **estimates only** (see our [Billing and Payment Policy](/policies/billing)). Your order keeps the prices, delivery fee and currency recorded when you placed it.
 - The price that applies is the one shown when you place your order. If a price or description is clearly wrong because of an error, we will contact you before going ahead, and you may cancel without charge.
-- A "was" price shows the earlier price we sold the product for. [TO CONFIRM: rule for showing earlier prices, for example the lowest price in the previous 30 days.]
+- A "was" price shows an earlier price at which we genuinely offered the product.
 
 ## 5. How a contract is formed
 1. Placing an order is an offer to buy the products in your basket.
@@ -71,7 +81,7 @@ These are explained in the policies listed in section 2.
 Nothing in these terms removes or limits any right you have under Nigerian law, including the Federal Competition and Consumer Protection Act 2018, that cannot lawfully be excluded.
 
 ## 9. Liability
-We are responsible for loss or damage you suffer that is a foreseeable result of our breaking these terms or failing to use reasonable care and skill. We are not responsible for loss that was not foreseeable or that you could have avoided by following product instructions. [TO CONFIRM: any further limitation of liability, after legal review.]
+We are responsible for loss or damage you suffer that is a foreseeable result of our breaking these terms or failing to use reasonable care and skill. We are not responsible for loss that was not foreseeable or that you could have avoided by following product instructions.
 
 ## 10. Events outside our control
 We are not responsible for delays or failures caused by events outside our reasonable control (for example severe weather, road closures, strikes or supplier failures). We will tell you as soon as we can and agree next steps, including cancellation with a full refund of any payment.
@@ -80,7 +90,7 @@ We are not responsible for delays or failures caused by events outside our reaso
 We may update these terms. The version that applies to your order is the one published when you placed it. Each version shows its effective date.
 
 ## 12. Governing law and disputes
-These terms are governed by the laws of the Federal Republic of Nigeria. Please contact us first so we can try to resolve any problem (see our [Complaints and Dispute Resolution Policy](/policies/complaints)). [TO CONFIRM: courts with jurisdiction, after legal review.]
+These terms are governed by the laws of the Federal Republic of Nigeria. Please contact us first so we can try to resolve any problem (see our [Complaints and Dispute Resolution Policy](/policies/complaints)). If we cannot resolve it together, the dispute may be taken to the courts of the Federal Republic of Nigeria.
 
 ## Contact us
 ${CONTACT}`,
@@ -92,7 +102,7 @@ ${CONTACT}`,
     body: `This policy explains what personal information FLICKER KITCHEN SYNERGY LTD. collects, why, who we share it with, how long we keep it and your rights. We aim to handle personal information in line with the Nigeria Data Protection Act 2023 (NDPA).
 
 ## Who is responsible
-FLICKER KITCHEN SYNERGY LTD. is the data controller for the information described here. [TO CONFIRM: registered address; name or contact of the person responsible for data protection (Data Protection Officer, if appointed).]
+FLICKER KITCHEN SYNERGY LTD. is the data controller for the information described here. For any privacy question or request, contact us using the details at the end of this policy and mark your message "Data protection".
 
 ## What we collect
 | Information | Examples | When |
@@ -104,9 +114,9 @@ FLICKER KITCHEN SYNERGY LTD. is the data controller for the information describe
 | Support messages | what you tell us by email, phone or WhatsApp | when you contact us |
 | Cookie choices | your consent choices and when you made them (no IP address) | when you use the banner |
 
-We do **not** take card payments on this website, so we do not receive or store card details. [TO CONFIRM: update this section when an online payment provider is approved.]
+We do **not** take card payments on this website, so we do not receive or store card details. If we introduce online payment, we will update this policy before it starts.
 
-We do not knowingly collect information from children. [TO CONFIRM: minimum age, consistent with the Terms.]
+Our website is not intended for children under 18, and we do not knowingly collect information from them.
 
 ## Why we use it, and our lawful basis
 - To process, deliver and support your order, and contact you about it (performing our contract with you).
@@ -114,26 +124,27 @@ We do not knowingly collect information from children. [TO CONFIRM: minimum age,
 - To publish your review after moderation (your consent, which you can withdraw by asking us to remove it).
 - To keep the website and customers secure and prevent fraud (legitimate interests; legal obligation).
 - To keep records required by law, such as tax and accounting records (legal obligation).
-- To send marketing messages **only if you agree**. You can opt out at any time (consent). [TO CONFIRM: whether marketing messages will be sent, and through which channels.]
+- We do not currently send marketing messages. If we start, we will send them **only if you agree**, and you can opt out at any time (consent).
 
 ## Who we share it with
 Only what is needed, with:
 - **suppliers and delivery partners** who prepare and deliver your order (name, phone, delivery address, order contents);
+- for deliveries outside Nigeria, **international couriers and customs authorities** in the countries the parcel passes through (name, phone, address, order contents and value), as needed to deliver it;
 - **service providers** who host, secure and support our systems, under written agreements;
 - **professional advisers and authorities** where the law requires it.
 
-We do not sell your personal information. [TO CONFIRM: categories of suppliers and delivery partners; whether any data is transferred outside Nigeria and the safeguards used.]
+We do not sell your personal information. Where information is transferred outside Nigeria (for example for an international delivery, or by a service provider), we do so only as the NDPA permits.
 
 Exchange rates for estimated prices may be fetched from an external rate provider. **No personal information is sent** in those requests.
 
 ## How long we keep it
-We keep information only for as long as needed for the purposes above. [TO CONFIRM: retention periods for order and tax records, closed accounts, support messages and reviews.]
+We keep information only for as long as needed for the purposes above: order and payment records for as long as Nigerian tax and accounting rules require; account details until you close your account; support messages for as long as needed to deal with your request; and reviews while they are shown, unless you ask us to remove them.
 
 ## Your rights
-Under the NDPA you may ask us to: access a copy of your information; correct it; delete it where we do not need to keep it; restrict or object to some uses; receive it in a portable format; and withdraw consent at any time (this does not affect earlier use). Contact us using the details below; we may need to confirm your identity. [TO CONFIRM: target time to respond to requests.] If you are not satisfied, you may complain to the Nigeria Data Protection Commission (NDPC).
+Under the NDPA you may ask us to: access a copy of your information; correct it; delete it where we do not need to keep it; restrict or object to some uses; receive it in a portable format; and withdraw consent at any time (this does not affect earlier use). Contact us using the details below; we may need to confirm your identity. We respond without undue delay and within the time the NDPA allows. If you are not satisfied, you may complain to the Nigeria Data Protection Commission (NDPC).
 
 ## Security
-Passwords are stored as one-way hashes, sessions are protected, connections use encryption in production, and staff access is limited by role and recorded in an audit log. No system is completely secure; tell us at once if you suspect misuse of your account. [TO CONFIRM: data breach notification procedure, after legal review.]
+Passwords are stored as one-way hashes, sessions are protected, connections use encryption in production, and staff access is limited by role and recorded in an audit log. No system is completely secure; tell us at once if you suspect misuse of your account. If a personal data breach is likely to put your rights at risk, we notify the Nigeria Data Protection Commission within 72 hours of becoming aware of it, and we tell you without delay where the risk to you is high, as section 40 of the NDPA requires.
 
 ## Changes
 We publish changes on this page with a new effective date.
@@ -169,7 +180,7 @@ Remember choices such as your wishlist on this device and your currency for futu
 ### Marketing (optional)
 **Not currently used.** If we start, they will only run after you consent.
 
-[TO CONFIRM: update these lists, with provider names and durations, before enabling any analytics or marketing tool.]
+Before we use any analytics or marketing tool, we will update these lists with the provider's name and how long its cookies last, and ask for your consent.
 
 ## Browser controls
 You can also block or delete cookies in your browser. Blocking strictly necessary cookies may stop sign-in, the basket or checkout from working.
@@ -189,20 +200,20 @@ ${CONTACT}`,
 ## Prices
 - Prices are set and charged in **Nigerian Naira (₦)**.
 - The price that applies is the one shown when you place your order; your order record keeps it.
-- [TO CONFIRM: whether prices include VAT, and how VAT is shown on orders and receipts.]
+- The prices shown are what you pay for the products. Your order shows the delivery fee separately.
 
 ## Estimated prices in other currencies
-You can view prices in US dollars ($), British pounds (£) or euros (€). These are **estimates only**, converted from naira using the exchange rate in force: either a rate entered by our team or, when our team allows it, a rate fetched automatically from a published rate provider. A rate entered by our team always takes priority. The rate, its source and its date are shown next to converted prices. Your bank or card provider may use a different rate. [TO CONFIRM: currencies accepted for payment, if any other than naira.]
+You can view prices in US dollars ($), British pounds (£) or euros (€). These are **estimates only**, converted from naira using the exchange rate in force: either a rate entered by our team or, when our team allows it, a rate fetched automatically from a published rate provider. A rate entered by our team always takes priority. The rate, its source and its date are shown next to converted prices. Your bank or card provider may use a different rate. You pay in naira.
 
 ## Delivery fee
-Where we have a delivery rate for your state and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. Otherwise it shows as "to be confirmed" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. See our [Shipping and Delivery Policy](/policies/shipping).
+Where we have a delivery rate for your state and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. Otherwise (including international deliveries and parcels above 20 kg) it shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. The delivery fee is charged **once per order**, even if your order arrives in several parcels. See our [Shipping and Delivery Policy](/policies/shipping).
 
 ## How to pay
 **Online card payment is not available yet, and nothing is charged when you place an order.** Your order is saved as *Pending payment*. Our team contacts you to confirm the total and how to pay.
 
-We plan to offer secure online card payment through a licensed payment provider. Until it is switched on, any "pay online" option you may see in testing is a test only and takes no money. [TO CONFIRM: payment provider, when online payment starts.]
+We plan to offer secure online card payment through a licensed payment provider. Until it is switched on, any "pay online" option you may see in testing is a test only and takes no money.
 
-[TO CONFIRM: accepted payment methods (for example bank transfer to the company account, payment on delivery), and the company bank account details customers should expect.] **FLICKER will never ask you to pay into a personal bank account.** If anyone asks you to, do not pay and contact us.
+Our team tells you the accepted payment methods and the company payment details when confirming your order. **FLICKER will never ask you to pay into a personal bank account.** If anyone asks you to, do not pay and contact us.
 
 ## Payment confirmation
 We prepare your order only after our team has confirmed your payment, and the order status changes from *Pending payment* to *Paid*. Keep your receipt or transfer reference until your order is delivered.
@@ -210,10 +221,10 @@ We prepare your order only after our team has confirmed your payment, and the or
 ## Pending and failed payments
 - A pending payment keeps your order on hold until it is confirmed or we agree next steps with you.
 - If a payment fails, the order is not processed. If money left your account for a failed payment, contact us with the reference.
-- [TO CONFIRM: how long an unpaid order is held before it is cancelled and its items released.]
+- If payment is not arranged, or we cannot reach you, we may cancel the unpaid order and release its items. We will try to contact you first.
 
 ## Refunds
-Refunds are made as described in our [Returns and Refunds](/policies/returns) and [Order Cancellation](/policies/cancellation) policies. [TO CONFIRM: refund method (normally the original payment method) and expected processing time.]
+Refunds are made as described in our [Returns and Refunds](/policies/returns) and [Order Cancellation](/policies/cancellation) policies. Refunds go back to the original payment method where possible, or another method agreed with you. We tell you when a refund is approved and when it has been sent.
 
 ## Fraud prevention
 We may ask you to confirm your identity or payment before processing an order, and may decline orders we reasonably believe to be fraudulent.
@@ -228,33 +239,61 @@ ${CONTACT}`,
     body: `This policy explains where we deliver, how delivery fees are worked out, delivery estimates and what to expect.
 
 ## Where we deliver
-We deliver to addresses in **Nigeria**, grouped into delivery zones by state. **We do not offer international delivery.** [TO CONFIRM: any states or areas that cannot be served, and whether pickup points will be offered.]
+We deliver to all **36 states and the Federal Capital Territory**, grouped into seven delivery zones. Pickup points are not currently offered. We also deliver **outside Nigeria on quotation** (see "International delivery" below).
+
+## Delivery zones, fees and estimates
+| Zone | States | Base fee | Estimated delivery |
+| --- | --- | --- | --- |
+| Lagos | Lagos | ₦4,000 | 1–3 business days |
+| Ogun | Ogun | ₦5,000 | 2–4 business days |
+| Southwest | Ekiti, Ondo, Osun, Oyo | ₦7,500 | 2–5 business days |
+| Abuja/FCT | Federal Capital Territory | ₦10,000 | 3–6 business days |
+| South-South & Southeast | Abia, Akwa Ibom, Anambra, Bayelsa, Cross River, Delta, Ebonyi, Edo, Enugu, Imo, Rivers | ₦12,500 | 4–7 business days |
+| North Central | Benue, Kogi, Kwara, Nasarawa, Niger, Plateau | ₦12,500 | 4–7 business days |
+| Northwest & Northeast | Adamawa, Bauchi, Borno, Gombe, Jigawa, Kaduna, Kano, Katsina, Kebbi, Sokoto, Taraba, Yobe, Zamfara | ₦15,000 | 5–10 business days |
 
 ## How the delivery fee is worked out
-Our fees combine **where** your order is going and **how big and heavy** it is:
-1. Your state belongs to a delivery zone, and each zone has its own rate.
-2. Each item has a **chargeable weight**: its actual weight or its size-based (volumetric) weight, whichever is greater. Bulky but light items, such as storage sets, may be charged by size.
-3. The fee is the zone's base fee plus a charge for each kilogram above the weight included in the base fee.
+**Delivery fee = zone base fee × weight multiplier**, based on the order's total **chargeable weight**:
 
-When we have a rate for your state and the weight of every item, the fee is **shown at checkout** before you place your order, and it is checked again when you order. Otherwise the fee shows as "to be confirmed" and our team confirms it **before you pay**. You can cancel free of charge if you do not accept a confirmed fee. [TO CONFIRM: the zones, fees and weight included in each zone, set in the Admin Portal; whether free delivery promotions will be offered.]
+| Chargeable weight | Multiplier |
+| --- | --- |
+| Up to 2 kg | 1× |
+| Above 2 kg, up to 5 kg | 1.5× |
+| Above 5 kg, up to 10 kg | 2× |
+| Above 10 kg, up to 20 kg | 3× |
+| Above 20 kg | Quoted individually |
+
+Each item's chargeable weight is its packed actual weight or its size-based (volumetric) weight, whichever is greater. Volumetric weight = length × width × height in centimetres ÷ 5,000. Bulky but light items, such as storage sets, may therefore be charged by size. For example, a 3 kg parcel to Lagos costs ₦4,000 × 1.5 = ₦6,000.
+
+When we have the weight of every item, the fee is **shown at checkout** before you place your order, and it is checked again on our system when you order. If an item has no recorded weight, or your order is above 20 kg, the fee shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**. You can cancel free of charge if you do not accept it.
+
+The delivery fee is charged **once per order**, even if your order arrives in several parcels (for example when items are sent by different suppliers). Express delivery is not currently offered.
+
+## International delivery
+You can choose a country outside Nigeria at checkout. International delivery is **quoted individually**: we do not show a price until we have a confirmed rate from a courier.
+1. Place your order; it is saved as "Pending payment" with "shipping quotation requested". Nothing is charged.
+2. Our team sends you a quotation with the delivery fee, the courier and the estimated delivery time, or tells you if we cannot deliver to your address.
+3. You pay only if you accept the quotation; otherwise you can cancel free of charge.
+
+**Customs:** international parcels may be subject to import duties, taxes and customs fees set by the destination country. These are **not included** in our prices or delivery quotation and are payable by the recipient to the courier or customs authority. You are responsible for any import rules for your country; we provide the item descriptions and values the courier needs for the customs declaration.
 
 ## Delivery estimates
-Where our team has approved a delivery estimate for your zone, it is shown on the product page and at checkout (for example "2–4 working days"). Estimates start once your order is confirmed and paid, are given in good faith and **are not guarantees**. If no estimate is shown, our team gives you one when confirming your order. [TO CONFIRM: approved processing time and delivery estimate for each zone, agreed with delivery partners.]
+The estimates above are shown on the product page and at checkout. They start once your order is confirmed and paid, exclude weekends and public holidays, are given in good faith and **are not guarantees**. Parcels sent directly by a supplier may arrive separately.
 
 ## Dispatch and tracking
 - Follow your order on [Track your order](/track) with your order number and email, or in your account.
-- When your order is dispatched we update its status and, where available, add the carrier and tracking number.
+- When a parcel is dispatched we update its status and, where available, add the courier and a tracking number or link for that parcel.
 
 ## Receiving your order
 - Make sure someone is available at the address and reachable on the phone number you gave.
 - Check the parcel on arrival. If it is visibly damaged, note it with the delivery agent where possible, take photos and contact us. See our [Returns and Refunds Policy](/policies/returns).
-- [TO CONFIRM: number of delivery attempts, and whether the agent may leave the parcel with a neighbour or security.]
+- The delivery agent contacts you on the phone number you gave. If they cannot deliver, we contact you to arrange another attempt.
 
 ## Delays
-Weather, road conditions, public holidays or supplier delays can occasionally slow deliveries. We will keep you informed. If your order is significantly late, contact us; you may cancel an undelivered order and receive a full refund of any payment. [TO CONFIRM: what counts as significantly late.]
+Weather, road conditions, public holidays or supplier delays can occasionally slow deliveries. We will keep you informed. If your order has not arrived by the end of the estimate, contact us; if it is significantly delayed, you may cancel an undelivered order and receive a full refund of any payment.
 
 ## Wrong or incomplete address
-Please check your details carefully. If delivery fails because of a wrong or incomplete address or an unreachable phone number, we contact you to arrange redelivery. [TO CONFIRM: whether a redelivery fee applies.]
+Please check your details carefully. If delivery fails because of a wrong or incomplete address or an unreachable phone number, we contact you to arrange redelivery. If a redelivery costs extra, we tell you the fee before arranging it.
 
 ## Contact us
 ${CONTACT}`,
@@ -266,7 +305,7 @@ ${CONTACT}`,
     body: `This policy explains what happens between placing your order and receiving it.
 
 ## 1. Placing your order
-Check your basket, enter your contact and delivery details and place the order. You immediately get an **order number** and a confirmation page you can return to. Keep your order number for tracking and support. [TO CONFIRM: whether order confirmations will also be sent by email or SMS once a messaging provider is set up.]
+Check your basket, enter your contact and delivery details and place the order. You immediately get an **order number** and a confirmation page you can return to. Keep your order number for tracking and support. We do not send order emails or text messages yet: your confirmation page, your account and [Track your order](/track) always show the latest status.
 
 ## 2. Order statuses
 | Status | What it means |
@@ -281,7 +320,7 @@ Check your basket, enter your contact and delivery details and place the order. 
 You can see the current status on [Track your order](/track) or in your account.
 
 ## 3. Confirmation and acceptance
-Our team contacts you, normally by phone or WhatsApp, to confirm availability, any delivery fee not already shown and how to pay. [TO CONFIRM: target time to contact customers after an order is placed.] Your order is accepted when we confirm it and payment is arranged (see our [Terms and Conditions](/policies/terms)).
+Our team contacts you, normally by phone or WhatsApp, to confirm availability, any delivery fee not already shown and how to pay. We contact you as soon as possible during working hours. Your order is accepted when we confirm it and payment is arranged (see our [Terms and Conditions](/policies/terms)).
 
 ## 4. Availability
 Stock shown on the website is updated as orders are placed, but some products are supplied by partners and availability can change. If an item becomes unavailable, we tell you and offer an alternative if one exists, or remove it and refund any payment for it. We never substitute a product without your agreement.
@@ -290,7 +329,7 @@ Stock shown on the website is updated as orders are placed, but some products ar
 Contact us as soon as possible with your order number. We can usually change quantities, items or the delivery address **before your order is shipped**; changes may alter the delivery fee. Once shipped, an order can no longer be changed.
 
 ## 6. Fulfilment
-Your order may be packed by us or sent directly by our supplier. Either way, FLICKER remains responsible for it and is your contact for any question.
+Your order may be packed by us or sent directly by our supplier, and items from different suppliers may arrive in **separate parcels**, each with its own tracking where available. You pay the delivery fee once per order, however many parcels it takes. Either way, FLICKER remains responsible for your order and is your contact for any question.
 
 ## Contact us
 ${CONTACT}`,
@@ -303,15 +342,16 @@ ${CONTACT}`,
 
 ## Damaged, faulty or wrong items
 If your item arrives damaged, does not work, has missing parts or is not what you ordered:
-1. Contact us within [TO CONFIRM: number of days after delivery to report damaged, faulty or wrong items] with your order number, a description and photos or a short video.
+1. Contact us as soon as you notice the problem, with your order number, a description and photos or a short video. Reporting quickly helps us check the problem with the delivery partner; it does not shorten your statutory rights.
 2. Keep the item, its packaging, accessories and any free gifts.
 3. We review your request and offer a suitable remedy: a repair, a replacement or a refund. If we ask you to send the item back, **we cover the return cost**.
 
-## Change-of-mind returns
-[TO CONFIRM: whether change-of-mind returns are accepted. If yes: the return window; the required condition (for example unused, with all labels and original packaging); and who pays return delivery.]
+## Returns when the item is not faulty
+Because you cannot examine products before buying online, you may return an item that is not faulty if:
+- you tell us within **7 days of delivery**;
+- it is **unused**, in its original condition and packaging, with all labels, accessories and manuals.
 
-## Items that cannot be returned for change of mind
-Unless faulty, damaged or wrong: [TO CONFIRM: exclusions, for example items used with food for hygiene reasons, opened consumables, personalised items, clearance items marked "final sale".]
+Items that have been used (for example cookware used for cooking, or items that have been in contact with food) cannot be returned unless they are faulty, damaged or not as described. Unless the law requires otherwise, the cost of sending back an item that is not faulty is yours; we tell you the return arrangements before you send it.
 
 ## How to return
 1. **Contact us first.** Do not send anything back before we confirm the return and give you instructions.
@@ -319,12 +359,12 @@ Unless faulty, damaged or wrong: [TO CONFIRM: exclusions, for example items used
 3. Hand it to the collection agent or send it as instructed, and keep any proof.
 
 ## Inspection
-We inspect returned items within [TO CONFIRM: inspection period]. If an item is returned damaged by misuse or is incomplete, we may refuse the return and send the item back to you; we will explain why.
+We inspect returned items as soon as they arrive and tell you the outcome. If an item is returned damaged by misuse or is incomplete, we may refuse the return and send the item back to you; we will explain why.
 
 ## Refunds
 - We tell you once the refund is approved.
-- Refunds go back to the original payment method where possible, or another method agreed with you. [TO CONFIRM: refund processing time.]
-- For damaged, faulty or wrong items we refund the delivery fee you paid for them. [TO CONFIRM: whether delivery fees are refunded for change-of-mind returns.]
+- Refunds go back to the original payment method where possible, or another method agreed with you. We tell you when the refund has been sent.
+- For damaged, faulty or wrong items we refund the delivery fee you paid for them. For other returns we refund the item price; the original delivery fee is not refunded unless the law requires it.
 
 ## Contact us
 ${CONTACT}`,
@@ -339,7 +379,7 @@ ${CONTACT}`,
 You can cancel at any time before you pay, free of charge. Contact us with your order number. You can also cancel free of charge if you do not accept a delivery fee our team confirms.
 
 ## After you pay, before shipping
-Contact us as soon as possible. If the order has not been shipped and can still be stopped, we cancel it and refund your payment in full. [TO CONFIRM: whether any cancellation charge applies where a supplier has already processed the order.]
+Contact us as soon as possible. If the order has not been shipped and can still be stopped, we cancel it and refund your payment in full, with no cancellation charge.
 
 ## After shipping
 A shipped order can no longer be cancelled. You may be able to return it under our [Returns and Refunds Policy](/policies/returns).
@@ -348,10 +388,10 @@ A shipped order can no longer be cancelled. You may be able to return it under o
 Contact us by email, phone or WhatsApp with your order number and the email used for the order. We confirm the cancellation and the order status changes to **Cancelled** on the website.
 
 ## Cancellation by FLICKER
-We may cancel an order if an item is unavailable, we cannot deliver to the address, payment cannot be confirmed, we reasonably suspect fraud, or the price or description contains a clear error. We tell you why and refund any payment for the cancelled items. [TO CONFIRM: whether unpaid orders are cancelled automatically after a set time; see the Billing and Payment Policy.]
+We may cancel an order if an item is unavailable, we cannot deliver to the address, payment cannot be confirmed, we reasonably suspect fraud, or the price or description contains a clear error. We tell you why and refund any payment for the cancelled items. We may also cancel an unpaid order if payment is not arranged; see our [Billing and Payment Policy](/policies/billing).
 
 ## Refunds after cancellation
-Refunds are made as described in our [Billing and Payment Policy](/policies/billing). [TO CONFIRM: refund processing time.]
+Refunds are made as described in our [Billing and Payment Policy](/policies/billing). We tell you when the refund has been sent.
 
 ## Contact us
 ${CONTACT}`,
@@ -364,16 +404,16 @@ ${CONTACT}`,
 
 ## Which products have a warranty
 - If a product comes with a **manufacturer's warranty**, the product page or packaging states its length and terms. We help you make a claim.
-- FLICKER does not currently offer its own additional warranty. [TO CONFIRM: whether FLICKER will offer its own warranty on any products, for example small electrical appliances, and for how long.]
+- FLICKER does not currently offer its own additional warranty. If we offer one on a product in future, its length and terms will be stated on the product page.
 - If no warranty is stated, your statutory rights still protect you against products that are faulty, not as described or not fit for their normal purpose.
 
 ## Making a claim
 1. Contact us with your order number, the product, a description of the fault and photos or a short video.
 2. We check the claim, which may include asking the manufacturer or supplier or arranging an inspection.
-3. If the claim is accepted, the product is repaired or replaced, or refunded if repair or replacement is not possible. [TO CONFIRM: who pays transport for warranty repairs, and expected turnaround.]
+3. If the claim is accepted, the product is repaired or replaced, or refunded if repair or replacement is not possible. Before you send anything, we tell you how the item will be collected or sent, who pays the transport and the expected turnaround. For a product that was faulty when delivered, we cover the cost.
 
 ## What a warranty normally does not cover
-Subject to the manufacturer's terms and your statutory rights: [TO CONFIRM: exclusions to state, for example damage from misuse, dropping, wrong voltage, unauthorised repairs, and normal wear such as scratches or fading.]
+Subject to the manufacturer's terms and your statutory rights, a manufacturer's warranty normally does not cover damage from misuse, accidents or dropping, use with the wrong voltage, repairs by someone not authorised by the manufacturer, or normal wear such as scratches or fading.
 
 ## Product care
 - Read and follow the manufacturer's instructions before first use, especially for electrical items, non-stick coatings and glassware.
@@ -396,17 +436,17 @@ Contact us with your name and contact details, your order number (if relevant), 
 ${CONTACT}
 
 ## What happens next
-1. We acknowledge your complaint and tell you who is handling it. [TO CONFIRM: target time to acknowledge.]
+1. We acknowledge your complaint as soon as possible and tell you who is handling it.
 2. We investigate, which may include speaking to our supplier or delivery partner.
-3. We tell you the outcome and what we will do. [TO CONFIRM: target time to resolve or give an update.]
+3. We tell you the outcome and what we will do. If we need more time, we tell you why and when to expect an update.
 
 We keep a record of complaints so we can spot and fix recurring problems.
 
 ## Escalation
-If you are not satisfied with our response, ask for your complaint to be reviewed by a manager. [TO CONFIRM: role of the person who handles escalated complaints.]
+If you are not satisfied with our response, ask for your complaint to be reviewed by a manager.
 
 ## If we still cannot agree
-You may contact the Federal Competition and Consumer Protection Commission (FCCPC). For complaints about personal data, you may contact the Nigeria Data Protection Commission (NDPC). Using our complaints process does not affect your legal rights. [TO CONFIRM: legal review of escalation routes and any mediation or alternative dispute resolution offered.]`,
+You may contact the Federal Competition and Consumer Protection Commission (FCCPC). For complaints about personal data, you may contact the Nigeria Data Protection Commission (NDPC). Using our complaints process does not affect your legal rights.`,
   },
   {
     slug: 'acceptable-use',
@@ -416,7 +456,7 @@ You may contact the Federal Competition and Consumer Protection Commission (FCCP
 
 ## You must not
 - give false information, impersonate anyone or create accounts to get around a suspension;
-- place orders you do not intend to complete, or orders for resale in bulk without our agreement [TO CONFIRM: whether trade or bulk orders are accepted, and the contact for them];
+- place orders you do not intend to complete, or orders for resale in bulk without our agreement (contact us first about trade or bulk orders);
 - try to access other people's accounts or orders, test or bypass our security, or interfere with the website (including viruses, overloading, or automated scraping or bulk downloading of content);
 - copy or reuse our product descriptions, photos, logos or other content without permission;
 - use the website for fraud or anything unlawful.
@@ -425,7 +465,7 @@ You may contact the Federal Competition and Consumer Protection Commission (FCCP
 Only customers who have received a product can review it, and every review is checked by our team before it appears. Reviews must be honest, about the product, and must not contain:
 - offensive, hateful or threatening language;
 - personal information about anyone, including phone numbers or addresses;
-- advertising, links or content you were paid or rewarded to write [TO CONFIRM: rules on incentivised reviews];
+- advertising, links or content you were paid or rewarded to write;
 - anything unlawful or that infringes someone else's rights.
 
 We may decline or remove reviews that break these rules. We do not remove reviews simply because they are negative.
@@ -466,13 +506,19 @@ You chose to view prices in dollars, pounds or euros. These are estimates conver
 
 ## Delivery
 ### Where do you deliver?
-Within Nigeria. We do not deliver abroad.
+To all 36 states and the FCT. We also deliver abroad on quotation: choose your country at checkout and our team sends you a shipping quote before you pay.
 
 ### How much is delivery?
-It depends on your state and the size and weight of your order. Where we can, the fee is shown at checkout; otherwise our team confirms it before you pay. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
+It depends on your delivery zone and the chargeable weight of your order: the zone's base fee (from ₦4,000 in Lagos) multiplied by the weight band (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg). Above 20 kg, and for international orders, our team quotes the fee before you pay. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
 
 ### How long will delivery take?
-Where we have an approved estimate for your area it is shown on the product page and at checkout. Estimates start once your order is confirmed and are not guarantees.
+Each zone has an estimate, from 1–3 business days in Lagos to 5–10 business days in the Northwest and Northeast. It is shown on the product page and at checkout. Estimates start once your order is confirmed and paid, and are not guarantees.
+
+### Is express delivery available?
+Not yet. Standard delivery is used for all orders.
+
+### Will I pay customs duties on an international order?
+Import duties, taxes and customs fees set by the destination country are not included in our prices or delivery quote, and are paid by the recipient.
 
 ### How do I track my order?
 Use [Track your order](/track) with your order number and email, or sign in to your account.

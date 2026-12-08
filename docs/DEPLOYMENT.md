@@ -135,6 +135,11 @@ Further admin users are created at `/admin/users`.
 - `20261209000000_shipping_multicurrency` is **additive only**: adds GBP and EUR to the currency
   enum, optional weight/dimension columns on Product, shipping and rate snapshot columns on Order,
   a `kind` column on ExchangeRate (existing rows become MANUAL) and the `ShippingZone` table.
+- `20261210000000_shipping_international_shipments` is **additive only**: new enums and columns on
+  ShippingZone (kind, countries, rate mode, express), Product (supplier, dispatch location, HS code,
+  origin) and Order (country, delivery option, courier, quotation), and new tables Courier, Supplier,
+  DispatchLocation, Shipment and ShipmentItem. Its only data step creates a Supplier row for each
+  distinct existing `Product.supplierName` and links the products; no row is changed otherwise.
 - Back up the database before applying migrations in production.
 
 ## After deploying this version
@@ -148,8 +153,13 @@ Further admin users are created at `/admin/users`.
   always takes priority unless staff choose the automatic rate for that currency.
 - Check **Settings → Shop visibility check**: it lists Active products without images and image
   files missing from `UPLOAD_DIR` (a sign the two services do not share the volume).
-- On start the Admin Portal creates the 3 new draft policies and refreshes untouched system drafts;
-  nothing is published.
+- On start the Admin Portal (once per database):
+  - applies the **seven approved Nigerian zones** if no active domestic zone exists yet (other active
+    domestic zones are deactivated, never deleted; recorded in the audit log), with the approved
+    weight bands. Staff can change zones and bands in `/admin/shipping` afterwards and the start-up step
+    will not overwrite them;
+  - **publishes the 12 system policies** that have no published version (marked "not a legal
+    review"). A policy staff already published, or unpublish later, is never replaced.
 
 ## Health checks
 - Storefront: `GET /api/health` returns 200 `{ ok: true, activeProducts, totalProducts, fingerprint }`

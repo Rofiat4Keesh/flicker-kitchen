@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api-client';
 import { formatPrice } from '@/lib/products';
 import { CurrencyNote, Price, useCurrency } from './CurrencyProvider';
-import AddressFields, { emptyAddress, type AddressValue } from './AddressFields';
+import AddressFields, { emptyAddress, type AddressValue, type CountryOption } from './AddressFields';
 import { useCart } from './CartProvider';
 import { btnPrimary, Field, FormMessage } from './Field';
 import { useQuote } from './useQuote';
@@ -13,7 +13,7 @@ import { useQuote } from './useQuote';
 type Saved = AddressValue & { id: string; label: string | null; isDefault: boolean };
 type Me = { email: string; firstName: string | null; lastName: string | null; phone: string | null } | null;
 
-export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Saved[] }) {
+export default function CheckoutForm({ me, addresses, countries, couriers, customsNote }: { me: Me; addresses: Saved[]; countries: CountryOption[]; couriers: string[]; customsNote: string }) {
   const { items, ready, clear } = useCart();
   const { quote, loading } = useQuote(items, ready);
   const def = addresses.find((a) => a.isDefault) ?? addresses[0];
@@ -21,6 +21,8 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
   const [addr, setAddr] = useState<AddressValue>(def ? { ...emptyAddress, ...def, line2: def.line2 ?? '', postalCode: def.postalCode ?? '' } : emptyAddress);
   const [saveAddress, setSaveAddress] = useState(Boolean(me) && addresses.length === 0);
   const [note, setNote] = useState('');
+  const [option, setOption] = useState<'STANDARD' | 'EXPRESS'>('STANDARD');
+  const [courier, setCourier] = useState('');
   const [accept, setAccept] = useState(false);
   const [fe, setFe] = useState<Record<string, string[]>>({});
   const { display } = useCurrency();
@@ -30,22 +32,23 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
   const idempotencyKey = useMemo(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`), []);
 
   // Delivery fee and estimate for the chosen state (calculated on the server; recalculated at order time).
-  type Ship = { status: 'QUOTED' | 'TO_BE_CONFIRMED'; fee?: number; zoneName: string | null; estimate: string | null; message: string | null };
+  type Ship = { status: 'QUOTED' | 'TO_BE_CONFIRMED'; reason?: string; fee?: number; option: 'STANDARD' | 'EXPRESS'; international: boolean; countryName: string; zoneName: string | null; estimate: string | null; message: string | null; express: { available: boolean; fee: number | null; estimate: string | null } };
   const [ship, setShip] = useState<Ship | null>(null);
   const [shipLoading, setShipLoading] = useState(false);
   const itemsKey = JSON.stringify(items);
   useEffect(() => {
-    if (!ready || !addr.state || items.length === 0) { setShip(null); return; }
+    const international = (addr.country || 'NG') !== 'NG';
+    if (!ready || (!international && !addr.state) || items.length === 0) { setShip(null); return; }
     let cancelled = false;
     setShipLoading(true);
-    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: addr.state, items }) })
+    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: addr.country || 'NG', state: addr.state, option, items }) })
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => { if (!cancelled) setShip(b?.data ?? null); })
       .catch(() => { if (!cancelled) setShip(null); })
       .finally(() => { if (!cancelled) setShipLoading(false); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [addr.state, itemsKey, ready]);
+  }, [addr.state, addr.country, option, itemsKey, ready]);
 
   useEffect(() => {
     if (!addr.fullName && (contact.firstName || contact.lastName)) setAddr((a) => ({ ...a, fullName: `${contact.firstName} ${contact.lastName}`.trim() }));
@@ -59,6 +62,9 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
   const subtotal = quote?.subtotals[currency] ?? 0;
   const unavailable = lines.filter((l) => !l.available);
   const deliveryFee = ship?.status === 'QUOTED' && currency === 'NGN' ? ship.fee ?? 0 : null;
+  const international = (addr.country || 'NG') !== 'NG';
+  const quoteRequested = ship?.status === 'TO_BE_CONFIRMED' && (ship.reason === 'INTERNATIONAL' || ship.reason === 'OVERSIZE');
+  const pendingLabel = quoteRequested ? 'Quotation requested' : 'To be confirmed';
   const total = subtotal + (deliveryFee ?? 0);
 
   return (
@@ -67,7 +73,8 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
       const res = await api<{ orderNumber: string; guestToken: string | null }>('/api/checkout', {
         json: {
           idempotencyKey, displayCurrency: display, ...contact, note: note || undefined, saveAddress, acceptTerms: accept,
-          address: { ...addr, fullName: addr.fullName.trim() || `${contact.firstName} ${contact.lastName}`.trim(), line2: addr.line2 || undefined, postalCode: addr.postalCode || undefined, country: 'Nigeria' },
+          address: { ...addr, fullName: addr.fullName.trim() || `${contact.firstName} ${contact.lastName}`.trim(), line2: addr.line2 || undefined, postalCode: addr.postalCode || undefined, country: addr.country || 'NG' },
+          deliveryOption: ship?.option ?? 'STANDARD', preferredCourier: international && courier ? courier : undefined,
           items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         },
       });
@@ -93,26 +100,51 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
         </section>
         <section className="rounded-2xl bg-white p-6 shadow-soft" aria-labelledby="c2">
           <h2 id="c2" className="text-lg font-bold text-flicker-indigo">2. Delivery address</h2>
-          <p className="mt-1 text-sm text-stone-600">We currently deliver within Nigeria.</p>
+          <p className="mt-1 text-sm text-stone-600">{countries.length > 1 ? 'We deliver across Nigeria. International delivery is available on quotation.' : 'We currently deliver within Nigeria.'}</p>
           {addresses.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">{addresses.map((a) => <button key={a.id} type="button" onClick={() => setAddr({ ...emptyAddress, ...a, line2: a.line2 ?? '', postalCode: a.postalCode ?? '' })} className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-semibold text-flicker-indigo hover:bg-flicker-grey">{a.label || a.line1}</button>)}</div>
+            <div className="mt-4 flex flex-wrap gap-2">{addresses.map((a) => <button key={a.id} type="button" onClick={() => setAddr({ ...emptyAddress, ...a, line2: a.line2 ?? '', postalCode: a.postalCode ?? '', country: a.country || 'NG' })} className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-semibold text-flicker-indigo hover:bg-flicker-grey">{a.label || a.line1}</button>)}</div>
           )}
-          <div className="mt-4"><AddressFields v={addr} set={setAddr} fe={fe} prefix="address." /></div>
+          <div className="mt-4"><AddressFields v={addr} set={setAddr} fe={fe} prefix="address." countries={countries} /></div>
           {me && <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-flicker-indigo" checked={saveAddress} onChange={(x) => setSaveAddress(x.target.checked)} /> Save this address to my account</label>}
         </section>
         <section className="rounded-2xl bg-white p-6 shadow-soft" aria-labelledby="c3">
           <h2 id="c3" className="text-lg font-bold text-flicker-indigo">3. Delivery and payment</h2>
           <div className="mt-4 rounded-xl border border-stone-200 p-4 text-sm leading-6" data-testid="checkout-delivery" aria-live="polite">
             <p className="font-semibold text-flicker-indigo">Delivery</p>
-            {!addr.state ? <p className="text-stone-600">Choose your state to see the delivery fee and estimated delivery time.</p>
-              : shipLoading && !ship ? <p className="text-stone-600">Checking delivery for {addr.state}…</p>
+            {!international && !addr.state ? <p className="text-stone-600">Choose your state to see the delivery fee and estimated delivery time.</p>
+              : shipLoading && !ship ? <p className="text-stone-600">Checking delivery…</p>
               : ship ? (
                 <>
-                  <p className="text-stone-700">{ship.zoneName ? `${ship.zoneName}: ` : ''}{deliveryFee !== null ? <strong>{formatPrice(deliveryFee, 'NGN')}</strong> : <strong>fee to be confirmed</strong>}</p>
-                  {ship.estimate && <p className="text-stone-600">Estimated delivery: {ship.estimate} after your order is confirmed.</p>}
+                  {ship.express.available && (
+                    <fieldset className="mb-3 grid gap-2 sm:grid-cols-2" data-testid="delivery-options">
+                      <legend className="sr-only">Delivery option</legend>
+                      {(['STANDARD', 'EXPRESS'] as const).map((o) => (
+                        <label key={o} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${option === o ? 'border-flicker-indigo bg-flicker-cream' : 'border-stone-200'}`}>
+                          <input type="radio" name="deliveryOption" value={o} checked={option === o} onChange={() => setOption(o)} className="mt-1 accent-flicker-indigo" />
+                          <span><span className="block font-semibold text-flicker-indigo">{o === 'STANDARD' ? 'Standard delivery' : 'Express delivery'}</span>
+                            <span className="block text-xs text-stone-600">{o === 'EXPRESS' ? [ship.express.fee !== null ? formatPrice(ship.express.fee, 'NGN') : 'fee confirmed by our team', ship.express.estimate].filter(Boolean).join(' · ') : 'Zone rate'}</span></span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
+                  <p className="text-stone-700">{international ? `${ship.countryName}: ` : ship.zoneName ? `${ship.zoneName}${ship.option === 'EXPRESS' ? ' (express)' : ''}: ` : ''}{deliveryFee !== null ? <strong>{formatPrice(deliveryFee, 'NGN')}</strong> : <strong>{quoteRequested ? 'shipping quotation requested' : 'fee to be confirmed'}</strong>}</p>
+                  {ship.estimate && <p className="text-stone-600">Estimated delivery: {ship.estimate} after your order is confirmed and paid. Estimates are not guaranteed.</p>}
                   {ship.message && <p className="text-stone-600">{ship.message}</p>}
                 </>
               ) : <p className="text-stone-600">Our team will confirm the delivery fee before you pay.</p>}
+            {international && (
+              <div className="mt-3 space-y-3 border-t border-stone-100 pt-3" data-testid="international-info">
+                {couriers.length > 0 && (
+                  <label className="block text-stone-700">Preferred courier (optional)
+                    <select value={courier} onChange={(x) => setCourier(x.target.value)} className="mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2">
+                      <option value="">No preference: our team recommends one</option>
+                      {couriers.map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                )}
+                <p className="text-xs leading-5 text-stone-600"><strong className="text-stone-700">Customs:</strong> {customsNote}</p>
+              </div>
+            )}
           </div>
           <div className="mt-4 rounded-xl border-2 border-flicker-indigo bg-flicker-cream p-4 text-sm leading-6">
             <p className="font-semibold text-flicker-indigo">Payment: confirm with our team</p>
@@ -136,7 +168,7 @@ export default function CheckoutForm({ me, addresses }: { me: Me; addresses: Sav
         </ul>
         <dl className="space-y-2 border-t border-stone-200 pt-4 text-sm">
           <div className="flex justify-between"><dt>Subtotal</dt><dd className="font-semibold" data-testid="checkout-subtotal">{formatPrice(subtotal, currency)}</dd></div>
-          <div className="flex justify-between text-stone-600"><dt>Delivery</dt><dd data-testid="checkout-delivery-fee">{deliveryFee !== null ? formatPrice(deliveryFee, 'NGN') : addr.state ? 'To be confirmed' : 'Choose a state'}</dd></div>
+          <div className="flex justify-between text-stone-600"><dt>Delivery</dt><dd data-testid="checkout-delivery-fee">{deliveryFee !== null ? formatPrice(deliveryFee, 'NGN') : addr.state || international ? pendingLabel : 'Choose a state'}</dd></div>
           <div className="flex justify-between border-t border-stone-200 pt-2 text-base font-bold text-flicker-indigo"><dt>Total</dt><dd data-testid="checkout-total">{formatPrice(total, currency)}{deliveryFee === null && <span className="text-xs font-normal text-stone-500"> + delivery</span>}</dd></div>
         </dl>
         <p className="text-xs text-stone-500">Prices in {currency === 'NGN' ? 'Nigerian Naira (₦)' : currency}. You will be asked to pay in the currency shown on your confirmation. The delivery fee is checked again when you place the order.</p>

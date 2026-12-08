@@ -12,6 +12,7 @@
  */
 import { ratesSnapshot } from '@flicker/db/rates';
 import { currencyConfig } from './currency';
+import { countryCodeByName } from '@flicker/db/countries';
 import { shippingForCart } from './shipping';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@flicker/db';
@@ -94,7 +95,12 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
       if (short.length) throw new HttpError(409, `Sorry, there is not enough stock for: ${short.join(', ')}. Please reduce the quantity or remove the item.`);
 
       // Delivery fee: recalculated here from the database, never taken from the browser.
-      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), input.address.state, tx);
+      const countryCode = countryCodeByName(input.address.country)!;
+      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), { country: countryCode, state: input.address.state }, input.deliveryOption, tx);
+      // A preferred courier is kept only if it is one of the active international couriers.
+      const preferredCourier = shipping.international && input.preferredCourier
+        ? (await tx.courier.findFirst({ where: { name: input.preferredCourier, isActive: true, scope: { in: ['INTERNATIONAL', 'BOTH'] } }, select: { name: true } }))?.name ?? null
+        : null;
       const shippingAmount = shipping.status === 'QUOTED' ? new Prisma.Decimal(shipping.fee) : new Prisma.Decimal(0);
 
       let created;
@@ -117,15 +123,20 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
               exchangeRateObservedAt: usd ? new Date(usd.observedAt) : null,
               exchangeRatesAtOrder: ratesSnapshot(rates),
               displayCurrency: input.displayCurrency ?? null,
-              shippingAddress: { ...input.address },
+              shippingAddress: { ...input.address, countryCode },
+              shippingCountry: countryCode,
+              deliveryOption: shipping.option,
+              preferredCourier,
               contactEmail: input.email,
               contactPhone: input.phone,
               contactName,
               customerNote: input.note ?? null,
-              shippingMethod: shipping.status === 'QUOTED' ? 'ZONE_RATE' : 'TO_BE_CONFIRMED',
+              // ZONE_RATE: calculated automatically. QUOTE_REQUESTED: international or above the weight bands
+              // (staff send a quotation). TO_BE_CONFIRMED: missing data; staff confirm the fee.
+              shippingMethod: shipping.status === 'QUOTED' ? 'ZONE_RATE' : shipping.reason === 'INTERNATIONAL' || shipping.reason === 'OVERSIZE' ? 'QUOTE_REQUESTED' : 'TO_BE_CONFIRMED',
               shippingZoneName: shipping.zoneName,
               shippingEstimate: shipping.estimate,
-              shippingChargeableKg: shipping.status === 'QUOTED' ? new Prisma.Decimal(shipping.chargeableKg.toFixed(3)) : null,
+              shippingChargeableKg: shipping.chargeableKg != null ? new Prisma.Decimal(shipping.chargeableKg.toFixed(3)) : null,
               stockDeducted: true,
               idempotencyKey: input.idempotencyKey,
               guestTokenHash: sha256(guestToken),
@@ -146,7 +157,7 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
         await tx.stockMovement.create({ data: { productId: it.productId, change: -it.quantity, quantityAfter: after.stockQuantity, reason: 'ORDER_PLACED', orderId: created.id } });
       }
       await tx.orderEvent.create({
-        data: { orderId: created.id, type: 'ORDER_PLACED', message: `Order placed on the website. Payment: not yet requested. ${shipping.status === 'QUOTED' ? `Delivery fee ₦${shipping.fee.toLocaleString('en-NG')} (${shipping.zoneName}${shipping.estimate ? `, estimated ${shipping.estimate}` : ''}).` : DELIVERY_NOTE}`, actor: 'CUSTOMER', actorId: customerId, actorName: contactName },
+        data: { orderId: created.id, type: 'ORDER_PLACED', message: `Order placed on the website. Payment: not yet requested. ${shipping.status === 'QUOTED' ? `${shipping.option === 'EXPRESS' ? 'Express delivery' : 'Delivery'} fee ₦${shipping.fee.toLocaleString('en-NG')} (${shipping.zoneName}${shipping.estimate ? `, estimated ${shipping.estimate}` : ''}).` : shipping.reason === 'INTERNATIONAL' ? `International delivery to ${shipping.countryName}: shipping quotation requested.` : shipping.reason === 'OVERSIZE' ? 'Above 20 kg chargeable weight: delivery quotation requested.' : DELIVERY_NOTE}`, actor: 'CUSTOMER', actorId: customerId, actorName: contactName },
       });
 
       if (customer && input.saveAddress) {

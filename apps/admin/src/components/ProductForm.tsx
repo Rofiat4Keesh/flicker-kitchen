@@ -10,15 +10,18 @@ export type ProductFormValues = {
   status: 'DRAFT' | 'ACTIVE' | 'ARCHIVED'; isFeatured: boolean; isNewArrival: boolean;
   stockQuantity: string; supplierName: string; supplierSku: string; categoryId: string;
   weightKg: string; lengthCm: string; widthCm: string; heightCm: string;
+  supplierId: string; dispatchLocationId: string; hsCode: string; originCountry: string;
 };
+export type SupplierOptions = { suppliers: { id: string; name: string; isActive: boolean }[]; locations: { id: string; name: string; supplierId: string | null; isActive: boolean }[] };
 
 export const emptyProduct: ProductFormValues = {
   name: '', slug: '', shortDescription: '', description: '', sku: '', priceAmount: '', priceCurrency: 'NGN', compareAtAmount: '',
   status: 'DRAFT', isFeatured: false, isNewArrival: false, stockQuantity: '0', supplierName: '', supplierSku: '', categoryId: '',
   weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
+  supplierId: '', dispatchLocationId: '', hsCode: '', originCountry: '',
 };
 
-export default function ProductForm({ productId, initial, categories }: { productId?: string; initial: ProductFormValues; categories: { id: string; name: string; isActive: boolean }[] }) {
+export default function ProductForm({ productId, initial, categories, supplierOptions = { suppliers: [], locations: [] } }: { productId?: string; initial: ProductFormValues; categories: { id: string; name: string; isActive: boolean }[]; supplierOptions?: SupplierOptions }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -128,10 +131,20 @@ export default function ProductForm({ productId, initial, categories }: { produc
 
       <section className="fk-card space-y-4" aria-labelledby="pf-supplier">
         <h2 id="pf-supplier" className="text-lg font-semibold text-flicker-indigo">Supplier (internal)</h2>
-        <p className="text-sm text-stone-600">Admin-only. Never shown to customers. Supplier ordering is not automated.</p>
+        <p className="text-sm text-stone-600">Admin-only. Never shown to customers. Supplier ordering is not automated. Manage suppliers and dispatch locations on the Suppliers page.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Supplier name" maxLength={200} {...text('supplierName')} />
+          <SelectField label="Supplier" {...text('supplierId')}>
+            <option value="">{supplierOptions.suppliers.length ? 'None (or type a name below)' : 'No suppliers yet'}</option>
+            {supplierOptions.suppliers.filter((s) => s.isActive || s.id === v.supplierId).map((s) => <option key={s.id} value={s.id}>{s.name}{s.isActive ? '' : ' (inactive)'}</option>)}
+          </SelectField>
+          <SelectField label="Ships from" {...text('dispatchLocationId')}>
+            <option value="">Not set</option>
+            {supplierOptions.locations.filter((l) => (l.isActive || l.id === v.dispatchLocationId) && (!v.supplierId || !l.supplierId || l.supplierId === v.supplierId)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </SelectField>
+          {!v.supplierId && <TextField label="Supplier name (free text)" maxLength={200} {...text('supplierName')} />}
           <TextField label="Supplier SKU" maxLength={100} {...text('supplierSku')} />
+          <TextField label="HS code (customs, optional)" maxLength={14} placeholder="e.g. 7323.93" {...text('hsCode')} />
+          <TextField label="Country of origin (ISO code, optional)" maxLength={2} placeholder="e.g. CN" {...text('originCountry')} />
         </div>
       </section>
 

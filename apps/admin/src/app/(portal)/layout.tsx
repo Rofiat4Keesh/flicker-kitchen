@@ -13,6 +13,7 @@ const NAV: (NavItem & { permission: Permission })[] = [
   { href: '/customers', label: 'Customers', permission: 'customers:view' },
   { href: '/reviews', label: 'Reviews', permission: 'reviews:moderate' },
   { href: '/shipping', label: 'Shipping', permission: 'shipping:manage' },
+  { href: '/suppliers', label: 'Suppliers', permission: 'shipping:manage' },
   { href: '/currency', label: 'Currency', permission: 'pricing:manage' },
   { href: '/policies', label: 'Policies', permission: 'policies:manage' },
   { href: '/cookies', label: 'Cookie consent', permission: 'policies:manage' },
