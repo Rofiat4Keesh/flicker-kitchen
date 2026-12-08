@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APPROVED_NIGERIA_ZONES, bandMultiplier, canonicalState, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, quoteShipping, unitChargeableKg, validateBands, zoneForCountry, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
+import { APPROVED_NIGERIA_ZONES, bandMultiplier, canonicalState, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, PROVISIONAL_INTERNATIONAL, quoteShipping, unitChargeableKg, validateBands, zoneForCountry, zoneForState, NIGERIAN_STATES } from '@flicker/db/shipping';
 import { destinationCountries, parseBands } from '@flicker/db/shipping-settings';
 import { toCountryCode } from '@flicker/db/countries';
 import { convertAmount, parseCurrencySetting, formatCurrency } from '@flicker/db/currency';
@@ -171,6 +171,27 @@ test('international zones: matched by country only; domestic zones by state only
   assert.deepEqual(destinationCountries({ enabled: true, countries: ['GB'] }).map((c) => c.code), ['NG', 'GB']);
   assert.ok(destinationCountries({ enabled: true, countries: [] }).length > 150);
   assert.deepEqual(parseBands([{ upToKg: 3, multiplier: 1 }, { upToKg: 1, multiplier: 2 }]), DEFAULT_WEIGHT_BANDS);
+});
+
+test('all-other-countries zone: covers countries without their own zone; the provisional rate matches the policy', () => {
+  const zones = [
+    { name: 'Rest', kind: 'INTERNATIONAL', states: [], countries: [] as string[], isActive: true, sortOrder: 1000 },
+    { name: 'UK', kind: 'INTERNATIONAL', states: [], countries: ['GB'], isActive: true, sortOrder: 2000 },
+    { name: 'Off', kind: 'INTERNATIONAL', states: [], countries: ['US'], isActive: false, sortOrder: 1 },
+  ];
+  assert.equal(zoneForCountry(zones, 'GB')?.name, 'UK', 'a listed country wins whatever the order');
+  assert.equal(zoneForCountry(zones, 'US')?.name, 'Rest', 'inactive zone ignored');
+  assert.equal(zoneForCountry(zones.slice(1), 'FR'), null);
+  const p = PROVISIONAL_INTERNATIONAL;
+  // US$15/kg (Jumia Global) at NGN 1,400/US$; first 2 kg.
+  assert.equal(p.perKgFee, 15 * 1400);
+  assert.equal(p.baseFee, 2 * 15 * 1400);
+  const rates = { rateMode: 'PER_KG' as const, baseFee: p.baseFee, perKgFee: p.perKgFee, includedKg: p.includedKg, volumetricDivisor: 5000 };
+  const fee = (kg: number) => (quoteShipping([{ quantity: 1, weightKg: kg, lengthCm: null, widthCm: null, heightCm: null }], rates) as { fee: number }).fee;
+  assert.deepEqual([fee(0.5), fee(2), fee(3), fee(2.5)], [42000, 42000, 63000, 52500]);
+  const ship = POLICY_DRAFTS.find((d) => d.slug === 'shipping')!.body;
+  assert.ok(ship.includes('| All countries outside Nigeria | ₦42,000 | ₦21,000 | 10–20 business days (provisional) |'));
+  assert.ok(ship.includes('a 3 kg parcel costs ₦42,000 + ₦21,000 = ₦63,000'));
 });
 
 test('shipping:manage permission', () => {

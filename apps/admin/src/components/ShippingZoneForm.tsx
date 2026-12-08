@@ -7,11 +7,11 @@ import { api } from './api-client';
 import { Checkbox, FormMessage, TextField } from './form';
 
 export type ZoneValues = {
-  name: string; description: string; kind: 'DOMESTIC' | 'INTERNATIONAL'; states: string[]; countries: string[]; rateMode: 'PER_KG' | 'WEIGHT_BANDS';
+  name: string; description: string; kind: 'DOMESTIC' | 'INTERNATIONAL'; states: string[]; countries: string[]; allOtherCountries: boolean; rateMode: 'PER_KG' | 'WEIGHT_BANDS';
   estimate: string; baseFee: string; perKgFee: string; includedKg: string; volumetricDivisor: string;
   expressEnabled: boolean; expressBaseFee: string; expressEstimate: string; isActive: boolean; sortOrder: string;
 };
-export const emptyZone: ZoneValues = { name: '', description: '', kind: 'DOMESTIC', states: [], countries: [], rateMode: 'WEIGHT_BANDS', estimate: '', baseFee: '', perKgFee: '', includedKg: '0', volumetricDivisor: '5000', expressEnabled: false, expressBaseFee: '', expressEstimate: '', isActive: true, sortOrder: '0' };
+export const emptyZone: ZoneValues = { name: '', description: '', kind: 'DOMESTIC', states: [], countries: [], allOtherCountries: false, rateMode: 'WEIGHT_BANDS', estimate: '', baseFee: '', perKgFee: '', includedKg: '0', volumetricDivisor: '5000', expressEnabled: false, expressBaseFee: '', expressEstimate: '', isActive: true, sortOrder: '0' };
 const ABROAD = COUNTRIES.filter((c) => c.code !== 'NG');
 
 export default function ShippingZoneForm({ zoneId, initial, takenStates, takenCountries = {} }: { zoneId?: string; initial: ZoneValues; takenStates: Record<string, string>; takenCountries?: Record<string, string> }) {
@@ -85,8 +85,10 @@ export default function ShippingZoneForm({ zoneId, initial, takenStates, takenCo
         </fieldset>
       ) : (
         <fieldset>
-          <legend className="fk-label">Countries in this zone ({v.countries.length} chosen)</legend>
+          <legend className="fk-label">Countries in this zone ({v.allOtherCountries ? 'all other countries' : `${v.countries.length} chosen`})</legend>
           {fe.countries && <p className="mb-1 text-xs font-medium text-red-700">{fe.countries[0]}</p>}
+          <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-flicker-indigo" checked={v.allOtherCountries} onChange={(e) => setV({ ...v, allOtherCountries: e.target.checked })} />All other countries (every country not listed in another active zone)</label>
+          {!v.allOtherCountries && <>
           <input type="search" className="fk-input mb-2" placeholder="Filter countries…" aria-label="Filter countries" value={filter} onChange={(e) => setFilter(e.target.value)} />
           <div className="grid max-h-56 grid-cols-2 gap-x-4 gap-y-1 overflow-y-auto rounded-xl border border-stone-200 p-3 text-sm sm:grid-cols-3">
             {ABROAD.filter((c) => !filter || c.name.toLowerCase().includes(filter.toLowerCase()) || v.countries.includes(c.code)).map((c) => {
@@ -98,6 +100,7 @@ export default function ShippingZoneForm({ zoneId, initial, takenStates, takenCo
               );
             })}
           </div>
+          </>}
           <p className="mt-1 text-xs text-stone-500">Enter fees only from a verified courier rate card. Without fees, customers in these countries request a quotation.</p>
         </fieldset>
       )}

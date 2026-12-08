@@ -1,6 +1,6 @@
 import { prisma, Prisma } from '@flicker/db';
 import { countryName } from '@flicker/db/countries';
-import { APPROVED_NIGERIA_ZONES, DEFAULT_WEIGHT_BANDS, GEOPOLITICAL_ZONES, NIGERIAN_STATES, quoteShipping, validateBands, zoneForState, type WeightBand } from '@flicker/db/shipping';
+import { APPROVED_NIGERIA_ZONES, DEFAULT_WEIGHT_BANDS, PROVISIONAL_INTERNATIONAL, GEOPOLITICAL_ZONES, NIGERIAN_STATES, quoteShipping, validateBands, zoneForState, type WeightBand } from '@flicker/db/shipping';
 import { INTERNATIONAL_KEY, shippingSettings, WEIGHT_BANDS_KEY } from '@flicker/db/shipping-settings';
 import type { CourierInput, ShippingSettingsInput, ShippingZoneInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
@@ -26,6 +26,9 @@ async function assertNoOverlap(input: ShippingZoneInput, exceptId?: string) {
   if (input.kind === 'DOMESTIC') {
     const clashes = others.flatMap((o) => input.states.filter((s) => o.states.includes(s)).map((s) => `${s} (already in "${o.name}")`));
     if (clashes.length) throw new ServiceError(409, `Each state can be in only one active zone: ${clashes.join(', ')}.`, { states: ['Remove the states already covered by another active zone.'] });
+  } else if (input.allOtherCountries) {
+    const other = others.find((o) => o.countries.length === 0);
+    if (other) throw new ServiceError(409, `Only one active zone can cover all other countries ("${other.name}" already does).`, { countries: ['Choose countries, or switch the other zone off first.'] });
   } else {
     const clashes = others.flatMap((o) => input.countries.filter((c) => o.countries.includes(c)).map((c) => `${countryName(c)} (already in "${o.name}")`));
     if (clashes.length) throw new ServiceError(409, `Each country can be in only one active zone: ${clashes.join(', ')}.`, { countries: ['Remove the countries already covered by another active zone.'] });
@@ -45,7 +48,7 @@ function describe(input: ShippingZoneInput) {
   const fees = input.rateMode === 'WEIGHT_BANDS'
     ? input.baseFee == null ? 'no base fee (quotation)' : `base ₦${input.baseFee} × weight-band multiplier, divisor ${input.volumetricDivisor}`
     : input.baseFee == null && input.perKgFee == null ? 'no fees (delivery to be confirmed)' : `base ₦${input.baseFee ?? 0} + ₦${input.perKgFee ?? 0}/kg above ${input.includedKg} kg, divisor ${input.volumetricDivisor}`;
-  const where = input.kind === 'DOMESTIC' ? `${input.states.length} state(s)` : `international, ${input.countries.length} countr${input.countries.length === 1 ? 'y' : 'ies'}`;
+  const where = input.kind === 'DOMESTIC' ? `${input.states.length} state(s)` : input.allOtherCountries ? 'international, all other countries' : `international, ${input.countries.length} countr${input.countries.length === 1 ? 'y' : 'ies'}`;
   const express = input.expressEnabled ? `; express ₦${input.expressBaseFee}${input.expressEstimate ? ` "${input.expressEstimate}"` : ''}` : '; express off';
   return `${where}; ${fees}; estimate ${input.estimate ? `"${input.estimate}"` : 'not set'}${express}; ${input.isActive ? 'active' : 'inactive'}`;
 }
@@ -257,5 +260,39 @@ export async function deleteCourier(id: string, actor: AuditActor) {
     await tx.courier.delete({ where: { id } });
     await recordAudit(tx, actor, { action: 'courier.delete', entityType: 'Courier', entityId: id, summary: `Deleted courier "${c.name}".` });
     return { deleted: true };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Provisional international rate (management instruction, December 2026)
+// ---------------------------------------------------------------------------
+
+export const PROVISIONAL_INTL_KEY = 'shipping.provisionalInternational';
+
+/**
+ * Runs once per database at start-up. Creates the "International (provisional)" zone covering all
+ * countries without their own zone (see PROVISIONAL_INTERNATIONAL for how the rate was derived),
+ * unless staff already have an active all-other-countries zone or a zone with that name. Never
+ * changes a zone staff created; once the marker is written, staff edits or deletion are kept.
+ */
+export async function ensureProvisionalInternational() {
+  if (await prisma.storeSetting.findUnique({ where: { key: PROVISIONAL_INTL_KEY } })) return { applied: false as const, reason: 'already applied' };
+  const actor: AuditActor = { id: null, name: 'System (management instruction)' };
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.shippingZone.findFirst({ where: { OR: [{ name: PROVISIONAL_INTERNATIONAL.name }, { kind: 'INTERNATIONAL', isActive: true, countries: { isEmpty: true } }] }, select: { name: true } });
+    let zoneId: string | null = null;
+    if (!existing) {
+      const p = PROVISIONAL_INTERNATIONAL;
+      const zone = await tx.shippingZone.create({ data: {
+        name: p.name, description: p.description, kind: 'INTERNATIONAL', states: [], countries: [], rateMode: 'PER_KG',
+        baseFee: new Prisma.Decimal(p.baseFee), perKgFee: new Prisma.Decimal(p.perKgFee), includedKg: new Prisma.Decimal(p.includedKg),
+        volumetricDivisor: 5000, estimate: p.estimate, expressEnabled: false, isActive: true, sortOrder: 1000, updatedByName: actor.name,
+      } });
+      zoneId = zone.id;
+      await recordAudit(tx, actor, { action: 'shipping.zoneCreate', entityType: 'ShippingZone', entityId: zone.id, summary: `Created "${p.name}" for all countries without their own zone: ₦${p.baseFee.toLocaleString('en-NG')} for the first ${p.includedKg} kg, then ₦${p.perKgFee.toLocaleString('en-NG')} per kg, "${p.estimate}". Provisional (references: Jumia Global, Temu; Jiji publishes none), not a verified courier rate.` });
+    }
+    const value = { version: 1, at: new Date().toISOString(), created: Boolean(zoneId), kept: existing?.name ?? null };
+    await tx.storeSetting.create({ data: { key: PROVISIONAL_INTL_KEY, value, updatedByName: actor.name } });
+    return zoneId ? { applied: true as const, zoneId } : { applied: false as const, reason: `kept "${existing!.name}"` };
   });
 }

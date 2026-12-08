@@ -1,90 +1,178 @@
 /**
- * Paystack (sandbox) client shared by the Storefront and the Admin Portal.
+ * MPGS (Mastercard Payment Gateway Services) Hosted Checkout client, shared by the Storefront and
+ * the Admin Portal. MPGS is the only payment provider (management decision, December 2026).
  *
- * Only TEST secret keys (sk_test_…) are accepted: live payments stay disabled until management
- * approves them, so a live key is refused and payments remain off. Payment results are only ever
- * taken from Paystack's own verify endpoint, called from the server, never from the browser or
- * from an unverified webhook body.
+ * TEST MODE ONLY. Live payments stay disabled until management approves them:
+ * - only a TEST merchant profile is accepted (MPGS test merchant IDs start with "TEST"); any other
+ *   merchant ID is refused and payments stay off;
+ * - the gateway must be a Mastercard gateway host over HTTPS (default: the MPGS test gateway), or a
+ *   local mock on 127.0.0.1/localhost for automated tests;
+ * - no credentials are stored in the code: they come from MPGS_MERCHANT_ID and MPGS_API_PASSWORD.
+ *
+ * A payment result is only ever taken from the gateway's own Retrieve Order response, requested by
+ * the server. The browser's return parameters and notification bodies are never trusted on their own.
+ *
+ * Flow: the server creates a checkout session (INITIATE_CHECKOUT) -> the browser opens the MPGS
+ * payment page with Checkout.js -> MPGS returns the customer to returnUrl -> the server retrieves the
+ * order from MPGS and records the verified result. MPGS can also send a notification, which is checked
+ * with the shared notification secret and then verified the same way.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
-export type PaymentConfig =
-  | { enabled: true; provider: 'PAYSTACK'; testMode: true; baseUrl: string; secretKey: string }
-  | { enabled: false; reason: 'NOT_CONFIGURED' | 'LIVE_KEY_REFUSED' | 'INVALID_KEY' };
+export const DEFAULT_MPGS_GATEWAY = 'https://test-gateway.mastercard.com';
+export const DEFAULT_MPGS_API_VERSION = '100';
 
-export function paymentConfig(env: Record<string, string | undefined> = process.env): PaymentConfig {
-  const key = (env.PAYSTACK_SECRET_KEY ?? '').trim();
-  if (!key) return { enabled: false, reason: 'NOT_CONFIGURED' };
-  if (key.startsWith('sk_live_')) return { enabled: false, reason: 'LIVE_KEY_REFUSED' };
-  if (!/^sk_test_[A-Za-z0-9_]+$/.test(key)) return { enabled: false, reason: 'INVALID_KEY' };
-  const baseUrl = (env.PAYSTACK_BASE_URL || 'https://api.paystack.co').replace(/\/+$/, '');
-  return { enabled: true, provider: 'PAYSTACK', testMode: true, baseUrl, secretKey: key };
+export type MpgsConfig = {
+  enabled: true;
+  provider: 'MPGS';
+  testMode: true;
+  gatewayUrl: string;
+  merchantId: string;
+  apiPassword: string;
+  apiVersion: string;
+  merchantName: string;
+  notificationSecret: string | null;
+};
+export type PaymentConfig = MpgsConfig | { enabled: false; reason: 'NOT_CONFIGURED' | 'LIVE_MERCHANT_REFUSED' | 'INVALID_CONFIG'; detail?: string };
+
+type Env = Record<string, string | undefined>;
+
+function gatewayAllowed(raw: string) {
+  let u: URL;
+  try { u = new URL(raw); } catch { return false; }
+  if (u.username || u.password || u.search || u.hash || (u.pathname !== '/' && u.pathname !== '')) return false;
+  if (u.protocol === 'https:') return u.hostname === 'mastercard.com' || u.hostname.endsWith('.mastercard.com');
+  // Plain HTTP only for a local mock gateway used by the automated tests.
+  return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
+}
+
+export function paymentConfig(env: Env = process.env): PaymentConfig {
+  const merchantId = (env.MPGS_MERCHANT_ID ?? '').trim();
+  const apiPassword = (env.MPGS_API_PASSWORD ?? '').trim();
+  if (!merchantId || !apiPassword) return { enabled: false, reason: 'NOT_CONFIGURED' };
+  if (!/^TEST/i.test(merchantId)) return { enabled: false, reason: 'LIVE_MERCHANT_REFUSED' };
+  if (!/^TEST[A-Za-z0-9_-]{1,36}$/.test(merchantId)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'The merchant ID is not a valid MPGS merchant ID.' };
+  const gatewayUrl = (env.MPGS_GATEWAY_URL || DEFAULT_MPGS_GATEWAY).trim().replace(/\/+$/, '');
+  if (!gatewayAllowed(gatewayUrl)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'MPGS_GATEWAY_URL must be a Mastercard gateway address (https://….mastercard.com).' };
+  const apiVersion = (env.MPGS_API_VERSION || DEFAULT_MPGS_API_VERSION).trim();
+  if (!/^\d{2,3}$/.test(apiVersion)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'MPGS_API_VERSION must be a number such as 100.' };
+  const merchantName = (env.MPGS_MERCHANT_NAME || 'Flicker Kitchen Synergy Ltd').trim().slice(0, 40);
+  const notificationSecret = (env.MPGS_NOTIFICATION_SECRET ?? '').trim() || null;
+  return { enabled: true, provider: 'MPGS', testMode: true, gatewayUrl, merchantId, apiPassword, apiVersion, merchantName, notificationSecret };
 }
 
 export const PAYMENT_DISABLED_TEXT: Record<string, string> = {
-  NOT_CONFIGURED: 'Online payment is not set up yet (no Paystack test key).',
-  LIVE_KEY_REFUSED: 'A live Paystack key was found and refused: live payments are not approved.',
-  INVALID_KEY: 'The Paystack key is not a valid test key.',
+  NOT_CONFIGURED: 'Online payment is not set up yet (no MPGS test merchant credentials).',
+  LIVE_MERCHANT_REFUSED: 'A non-test MPGS merchant ID was found and refused: live payments are not approved.',
+  INVALID_CONFIG: 'The MPGS settings are not valid.',
 };
 
 /** Whether staff may dispatch parcels for an order paid in test mode (staging/demo only). */
-export function testDispatchAllowed(env: Record<string, string | undefined> = process.env) {
+export function testDispatchAllowed(env: Env = process.env) {
   return env.PAYMENTS_ALLOW_TEST_DISPATCH === 'true';
 }
 
 /**
- * Dispatch rule: parcels may only leave once a payment has been verified with the provider.
- * A sandbox (test) payment moves no money, so it does not unlock dispatch unless
+ * Dispatch rule: parcels may only leave once a payment has been verified with the gateway.
+ * A test-mode payment moves no money, so it does not unlock dispatch unless
  * PAYMENTS_ALLOW_TEST_DISPATCH=true (for staging only).
  */
-export function dispatchBlockReason(order: { paymentStatus: string; paymentTestMode: boolean }, env: Record<string, string | undefined> = process.env): string | null {
+export function dispatchBlockReason(order: { paymentStatus: string; paymentTestMode: boolean }, env: Env = process.env): string | null {
   if (order.paymentStatus !== 'SUCCESSFUL') return "Parcels can only be dispatched after the order's payment is confirmed.";
-  if (order.paymentTestMode && !testDispatchAllowed(env)) return 'This order was paid in Paystack test mode (no money was received), so it cannot be dispatched.';
+  if (order.paymentTestMode && !testDispatchAllowed(env)) return 'This order was paid in test mode (no money was received), so it cannot be dispatched.';
   return null;
+}
+
+export class MpgsError extends Error {
+  constructor(public httpStatus: number, message: string, public gatewayCause?: string) { super(message); }
 }
 
 type Fetch = typeof fetch;
 
-async function paystack<T>(cfg: Extract<PaymentConfig, { enabled: true }>, path: string, init: RequestInit = {}, f: Fetch = fetch): Promise<T> {
-  const res = await f(`${cfg.baseUrl}${path}`, {
-    ...init,
-    headers: { authorization: `Bearer ${cfg.secretKey}`, 'content-type': 'application/json', accept: 'application/json', ...(init.headers ?? {}) },
+/** Calls the MPGS REST API (merchant authentication: "merchant.<id>" + API password). */
+async function mpgs<T>(cfg: MpgsConfig, method: 'GET' | 'POST', path: string, body?: unknown, f: Fetch = fetch): Promise<T> {
+  const auth = Buffer.from(`merchant.${cfg.merchantId}:${cfg.apiPassword}`).toString('base64');
+  const res = await f(`${cfg.gatewayUrl}/api/rest/version/${cfg.apiVersion}/merchant/${encodeURIComponent(cfg.merchantId)}${path}`, {
+    method,
+    headers: { authorization: `Basic ${auth}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15_000),
   });
-  const body = (await res.json().catch(() => null)) as { status?: boolean; message?: string; data?: unknown } | null;
-  if (!res.ok || !body?.status) throw new PaystackError(res.status, body?.message ?? `Paystack responded with ${res.status}`);
-  return body.data as T;
+  const json = (await res.json().catch(() => null)) as { result?: string; error?: { cause?: string; explanation?: string } } | null;
+  if (!res.ok || !json || json.result === 'ERROR') {
+    throw new MpgsError(res.status, json?.error?.explanation ?? `MPGS responded with ${res.status}`, json?.error?.cause);
+  }
+  return json as T;
 }
 
-export class PaystackError extends Error {
-  constructor(public httpStatus: number, message: string) { super(message); }
+/** MPGS order IDs: 1–40 characters (letters, digits, "-" and "_" are used here). */
+export function validOrderId(id: string) {
+  return /^[A-Za-z0-9_-]{1,40}$/.test(id);
 }
 
-export async function initializeTransaction(
-  cfg: Extract<PaymentConfig, { enabled: true }>,
-  input: { email: string; amountMinor: number; reference: string; callbackUrl: string; orderNumber: string },
+export type CheckoutSession = { sessionId: string; successIndicator: string | null };
+
+/** INITIATE_CHECKOUT: creates a Hosted Checkout session for a purchase. Called from the server only. */
+export async function initiateCheckout(
+  cfg: MpgsConfig,
+  input: { orderId: string; amountMinor: number; description: string; returnUrl: string },
   f?: Fetch,
-) {
-  return paystack<{ authorization_url: string; access_code: string; reference: string }>(cfg, '/transaction/initialize', {
-    method: 'POST',
-    body: JSON.stringify({
-      email: input.email, amount: input.amountMinor, currency: 'NGN', reference: input.reference,
-      callback_url: input.callbackUrl, metadata: { orderNumber: input.orderNumber },
-    }),
+): Promise<CheckoutSession> {
+  if (!validOrderId(input.orderId)) throw new MpgsError(400, 'Invalid order reference.');
+  const res = await mpgs<{ session?: { id?: string }; successIndicator?: string }>(cfg, 'POST', '/session', {
+    apiOperation: 'INITIATE_CHECKOUT',
+    interaction: { operation: 'PURCHASE', returnUrl: input.returnUrl, merchant: { name: cfg.merchantName } },
+    order: { id: input.orderId, amount: toMajor(input.amountMinor), currency: 'NGN', description: input.description.slice(0, 127) },
   }, f);
+  const sessionId = res.session?.id;
+  if (!sessionId || !/^[A-Za-z0-9_-]{1,64}$/.test(sessionId)) throw new MpgsError(502, 'MPGS did not return a checkout session.');
+  return { sessionId, successIndicator: typeof res.successIndicator === 'string' ? res.successIndicator : null };
 }
 
-export type VerifiedTransaction = { status: string; reference: string; amount: number; currency: string; domain?: string; channel?: string; gateway_response?: string; paid_at?: string | null };
+export type MpgsOrder = {
+  id?: string;
+  result?: string;
+  status?: string;
+  amount?: number;
+  currency?: string;
+  totalCapturedAmount?: number;
+  transaction?: { result?: string; response?: { gatewayCode?: string }; sourceOfFunds?: { type?: string } }[];
+};
 
-export async function verifyTransaction(cfg: Extract<PaymentConfig, { enabled: true }>, reference: string, f?: Fetch) {
-  return paystack<VerifiedTransaction>(cfg, `/transaction/verify/${encodeURIComponent(reference)}`, { method: 'GET' }, f);
+/** Retrieve Order: the authoritative payment result for an order ID. */
+export function retrieveOrder(cfg: MpgsConfig, orderId: string, f?: Fetch) {
+  if (!validOrderId(orderId)) throw new MpgsError(400, 'Invalid order reference.');
+  return mpgs<MpgsOrder>(cfg, 'GET', `/order/${encodeURIComponent(orderId)}`, undefined, f);
 }
 
-/** Paystack signs webhooks with HMAC-SHA512 of the raw body using the secret key. */
-export function validWebhookSignature(secretKey: string, rawBody: string, signature: string | null) {
-  if (!signature || !/^[a-f0-9]{128}$/i.test(signature)) return false;
-  const expected = createHmac('sha512', secretKey).update(rawBody).digest('hex');
-  return timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(signature.toLowerCase(), 'hex'));
+const FAILED_STATUSES = new Set(['FAILED', 'CANCELLED', 'AUTHENTICATION_UNSUCCESSFUL']);
+
+/**
+ * Decides what a retrieved MPGS order means for our order. Paid only when MPGS reports the order
+ * CAPTURED for exactly the amount and currency we asked for, under our order ID.
+ */
+export function mpgsOutcome(o: MpgsOrder, expected: { orderId: string; amountMinor: number }): 'PAID' | 'FAILED' | 'PENDING' | 'MISMATCH' {
+  if (o.status === 'CAPTURED') {
+    const captured = typeof o.totalCapturedAmount === 'number' ? o.totalCapturedAmount : o.amount;
+    const ok = o.id === expected.orderId && o.currency === 'NGN' && typeof o.amount === 'number' && Math.round(o.amount * 100) === expected.amountMinor
+      && typeof captured === 'number' && Math.round(captured * 100) === expected.amountMinor;
+    return ok ? 'PAID' : 'MISMATCH';
+  }
+  if ((o.status && FAILED_STATUSES.has(o.status)) || o.result === 'FAILURE') return 'FAILED';
+  return 'PENDING';
+}
+
+/** Address of the MPGS Checkout.js library on the configured gateway. */
+export function checkoutScriptUrl(cfg: MpgsConfig) {
+  return `${cfg.gatewayUrl}/static/checkout/checkout.min.js`;
+}
+
+/** MPGS notifications carry the merchant's notification secret in a header; compared in constant time. */
+export function validNotificationSecret(secret: string | null, header: string | null) {
+  if (!secret || !header) return false;
+  const a = createHash('sha256').update(secret).digest();
+  const b = createHash('sha256').update(header).digest();
+  return timingSafeEqual(a, b);
 }
 
 /** Naira (Decimal string or number) to kobo, exactly. */
@@ -93,4 +181,10 @@ export function toKobo(amount: string | number | { toString(): string }) {
   const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(s.trim());
   if (!m) throw new Error(`Invalid amount: ${s}`);
   return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+}
+
+/** Kobo to the decimal string MPGS expects, e.g. 1650000 -> "16500.00". */
+export function toMajor(kobo: number) {
+  if (!Number.isInteger(kobo) || kobo < 0) throw new Error(`Invalid amount: ${kobo}`);
+  return `${Math.floor(kobo / 100)}.${String(kobo % 100).padStart(2, '0')}`;
 }

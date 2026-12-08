@@ -27,4 +27,11 @@ export async function register() {
   } catch (err) {
     console.error(`[shipping] Could not apply the approved delivery zones: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
   }
+  try {
+    const { ensureProvisionalInternational } = await import('./server/shipping');
+    const r = await ensureProvisionalInternational();
+    if (r.applied) console.log('[shipping] Created the provisional international delivery rate (all countries without their own zone).');
+  } catch (err) {
+    console.error(`[shipping] Could not set up the provisional international rate: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
+  }
 }

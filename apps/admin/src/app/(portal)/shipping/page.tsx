@@ -67,7 +67,7 @@ export default async function ShippingPage() {
         {sorted.map((z) => (
           <section key={z.id} className="fk-card space-y-4" aria-labelledby={`zone-${z.id}`} data-testid="shipping-zone">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 id={`zone-${z.id}`} className="text-lg font-semibold text-flicker-indigo">{z.name} <span className="text-sm font-normal text-stone-500">{z.kind === 'INTERNATIONAL' ? `International · ${z.countries.slice(0, 4).map(countryName).join(', ')}${z.countries.length > 4 ? ` +${z.countries.length - 4}` : ''}` : `Nigeria · ${z.states.length} state(s)`}</span></h2>
+              <h2 id={`zone-${z.id}`} className="text-lg font-semibold text-flicker-indigo">{z.name} <span className="text-sm font-normal text-stone-500">{z.kind === 'INTERNATIONAL' ? z.countries.length === 0 ? 'International · all other countries' : `International · ${z.countries.slice(0, 4).map(countryName).join(', ')}${z.countries.length > 4 ? ` +${z.countries.length - 4}` : ''}` : `Nigeria · ${z.states.length} state(s)`}</span></h2>
               <div className="flex items-center gap-2 text-xs text-stone-600">
                 <Badge value={z.isActive ? 'ACTIVE' : 'ARCHIVED'} label={z.isActive ? 'Active' : 'Inactive'} />
                 {[1, 5].map((kg) => { const f = exampleFee(z, kg, settings.bands); return f !== null ? <span key={kg}>{kg} kg ≈ {formatMoney(f)}</span> : null; })}
@@ -78,7 +78,7 @@ export default async function ShippingPage() {
               zoneId={z.id}
               takenStates={taken(z.id)}
               takenCountries={takenCountries(z.id)}
-              initial={{ name: z.name, description: z.description ?? '', kind: z.kind, states: z.states, countries: z.countries, rateMode: z.rateMode, estimate: z.estimate ?? '', baseFee: z.baseFee?.toString() ?? '', perKgFee: z.perKgFee?.toString() ?? '', includedKg: z.includedKg.toString(), volumetricDivisor: String(z.volumetricDivisor), expressEnabled: z.expressEnabled, expressBaseFee: z.expressBaseFee?.toString() ?? '', expressEstimate: z.expressEstimate ?? '', isActive: z.isActive, sortOrder: String(z.sortOrder) }}
+              initial={{ name: z.name, description: z.description ?? '', kind: z.kind, states: z.states, countries: z.countries, allOtherCountries: z.kind === 'INTERNATIONAL' && z.countries.length === 0, rateMode: z.rateMode, estimate: z.estimate ?? '', baseFee: z.baseFee?.toString() ?? '', perKgFee: z.perKgFee?.toString() ?? '', includedKg: z.includedKg.toString(), volumetricDivisor: String(z.volumetricDivisor), expressEnabled: z.expressEnabled, expressBaseFee: z.expressBaseFee?.toString() ?? '', expressEstimate: z.expressEstimate ?? '', isActive: z.isActive, sortOrder: String(z.sortOrder) }}
             />
           </section>
         ))}

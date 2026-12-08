@@ -100,7 +100,7 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
         </section>
         <section className="rounded-2xl bg-white p-6 shadow-soft" aria-labelledby="c2">
           <h2 id="c2" className="text-lg font-bold text-flicker-indigo">2. Delivery address</h2>
-          <p className="mt-1 text-sm text-stone-600">{countries.length > 1 ? 'We deliver across Nigeria. International delivery is available on quotation.' : 'We currently deliver within Nigeria.'}</p>
+          <p className="mt-1 text-sm text-stone-600">{countries.length > 1 ? 'We deliver across Nigeria and abroad. Choose your country to see the delivery fee (international rates are provisional).' : 'We currently deliver within Nigeria.'}</p>
           {addresses.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">{addresses.map((a) => <button key={a.id} type="button" onClick={() => setAddr({ ...emptyAddress, ...a, line2: a.line2 ?? '', postalCode: a.postalCode ?? '', country: a.country || 'NG' })} className="rounded-full border border-stone-300 px-3 py-1.5 text-xs font-semibold text-flicker-indigo hover:bg-flicker-grey">{a.label || a.line1}</button>)}</div>
           )}

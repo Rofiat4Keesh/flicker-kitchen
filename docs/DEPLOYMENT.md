@@ -72,9 +72,13 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `DATABASE_URL` | yes | PostgreSQL connection string (secret) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
-| `PAYSTACK_SECRET_KEY` | no (enables sandbox payments) | A Paystack **test** secret key (`sk_test_…`, secret). Enables the "Pay now" button on unpaid orders; payments are verified server-side with Paystack. A live key (`sk_live_…`) is **refused** and payments stay off: live payments are not approved. Set the same value on the Admin service. In the Paystack dashboard set the webhook URL to `https://<shop>/api/payments/paystack/webhook` |
-| (check) | — | After setting the key, **Admin → Settings → Paystack sandbox** shows "Ready". Test with Paystack's test cards; test payments never unlock dispatch in production |
-| `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address Paystack returns customers to (default: the address of the request) |
+| `MPGS_MERCHANT_ID` / `MPGS_API_PASSWORD` | no (enable test-mode card payments) | MPGS (Mastercard Payment Gateway Services) **test** merchant profile from the acquiring bank (secret). Only a merchant ID starting with `TEST` is accepted: any other ID is **refused** and payments stay off, because live payments are not approved. Enables "Pay now" on unpaid orders (MPGS Hosted Checkout); results are verified server-side with Retrieve Order. Set the same values on the Admin service. MPGS is the only payment provider (Paystack removed) |
+| `MPGS_GATEWAY_URL` | no | Gateway address from the bank, default `https://test-gateway.mastercard.com`. Must be an `https://….mastercard.com` address |
+| `MPGS_API_VERSION` | no | REST API version, default `100` |
+| `MPGS_MERCHANT_NAME` | no | Name shown on the payment page, default "Flicker Kitchen Synergy Ltd" |
+| `MPGS_NOTIFICATION_SECRET` | no | Notification secret from the MPGS Merchant Administration; then set the notification URL to `https://<shop>/api/payments/mpgs/notification`. Optional: the return page already verifies each payment |
+| (check) | — | After setting the credentials, **Admin → Settings → MPGS card payments (test mode)** shows "Ready". Test with the bank's MPGS test cards; test payments never unlock dispatch in production |
+| `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address MPGS returns customers to (default: the address of the request) |
 | `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Staging only. `true` lets staff dispatch parcels for orders paid in test mode. Leave unset in production: test payments move no money, so they never unlock dispatch |
 | MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
@@ -96,7 +100,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | first deploy | Same, for the initial **Admin** |
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
 | `FX_AUTO_SOURCE_URL` | no | Same as the Storefront |
-| `PAYSTACK_SECRET_KEY`, `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Same as the Storefront (the Admin uses them to show payment state and enforce the dispatch rule) |
+| `MPGS_MERCHANT_ID`, `MPGS_API_PASSWORD`, `MPGS_GATEWAY_URL`, `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Same as the Storefront (the Admin uses them to show payment state and enforce the dispatch rule) |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
@@ -145,6 +149,7 @@ Further admin users are created at `/admin/users`.
   DispatchLocation, Shipment and ShipmentItem. Its only data step creates a Supplier row for each
   distinct existing `Product.supplierName` and links the products; no row is changed otherwise.
 - `20261211000000_payments_sandbox` is **additive only**: payment provider, test-mode flag and paid time on Order, and a `PaymentTransaction` table (one row per payment attempt).
+- `20261212000000_payments_mpgs` is **additive only**: `checkoutSessionId` and `successIndicator` columns on `PaymentTransaction` (MPGS Hosted Checkout). Existing payment records are unchanged.
 - Back up the database before applying migrations in production.
 
 ## After deploying this version
@@ -166,6 +171,12 @@ Further admin users are created at `/admin/users`.
     changes nothing. This check runs once per configuration version (marker `shipping.approvedConfig`,
     version 2). After that, staff changes in `/admin/shipping` are never overwritten. The
     **State check** table on that page lists the zone, fee, estimate and status for each state;
+  - creates the **provisional international rate** once (zone "International (provisional)", all
+    countries without their own zone: ₦42,000 for the first 2 kg, then ₦21,000 per kg, "10–20 business
+    days (provisional rate)"), unless an "all other countries" zone already exists. Staff can edit,
+    switch off or replace it; a zone listing a country takes priority. Marker `shipping.provisionalInternational`;
+  - updates the Shipping, Billing and FAQ policies to system text set 4 (provisional international
+    rate) where the live version is still the system's own text; a policy staff have edited is kept;
   - **publishes the 12 system policies** that have no published version (marked "not a legal
     review"). A policy staff already published, or unpublish later, is never replaced.
 

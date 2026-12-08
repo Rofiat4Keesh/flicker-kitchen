@@ -215,7 +215,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Dispatch (parcel shipped/delivered, order Processing/Shipped/Delivered) requires a verified payment; test-mode payments do not unlock dispatch unless `PAYMENTS_ALLOW_TEST_DISPATCH=true` | Completed and verified | Integration + unit tests |
 | Admin order page: test-payment banner, dispatch rule, payment attempts | Completed and verified | Integration test |
 | Policy pages: tables (shipping zones, weight bands, privacy data table) render as responsive tables (cards on phones); refreshed policy page styling; "Skip to content" link only appears for keyboard focus | Completed and verified | Unit + integration tests; Playwright 1280 px and iPhone 13, no horizontal overflow |
-| International shipping rates | Not implemented (blocked) | No verified rate source could be read from this environment; international orders stay on staff quotation (no invented prices) |
+| International shipping rates | Provisional (Step 17) | Provisional rate published on management instruction; still no verified courier rate |
 | High-resolution hero photo | Blocked | Only the 1536×1024 brand moodboard exists; the hero is cropped from it. The original photo file is needed |
 
 ## Step 15 (PR #9): hero photo, Paystack readiness
@@ -236,14 +236,24 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Homepage hero had a large empty indigo band beside a small photo | Fixed and verified | Split layout now starts at 1280 px with a wider photo column and no minimum height, so photo and text are about the same height (1440 px: section 404 px, photo 773×347, text 324). Below 1280 px the photo is a full-width banner above the text. Playwright at 1920, 1440, 1280, 1024, 768 px and iPhone 13: photo box ratio equals the image ratio (2.228), so the woman, apron, pot and flowers are not cropped; no overflow, no page errors |
 | Orders date-filter test failed after 23:00 UTC | Fixed (test only) | The filter correctly uses the Lagos (UTC+1) day; the test now does too |
 
+## Step 17 (PR #11): MPGS test-mode payments, provisional international rates
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Payments: MPGS (Mastercard Payment Gateway Services) Hosted Checkout replaces Paystack (management decision: "MPGS only"). Server creates the session (INITIATE_CHECKOUT); browser opens the MPGS payment page with Checkout.js; the return page and notifications are verified with Retrieve Order (CAPTURED, exact amount, NGN, our order ID) before an order is marked Paid. Only TEST merchant profiles are accepted; any other merchant ID is refused | Implemented and verified against a local mock gateway | Unit tests (config refusal, request format and auth, outcome rules incl. partial capture and AUTHORIZED not paid, notification secret). Integration tests: pay → return → Paid (test mode) once; forged resultIndicator ignored while MPGS says pending; notification needs the secret; failed and mismatched payments not paid; retry gets a new MPGS order ID; quotation orders cannot pay. Playwright: real checkout → "Pay now" → mock Checkout.js → return → "payment confirmed (MPGS test mode)". **Not tested against the real MPGS test gateway: no merchant credentials were provided**, so the request/response format follows the MPGS REST API documentation and has not been confirmed by a live sandbox call |
+| Dispatch gate (unchanged rule) | Completed and verified | Test-mode payments never unlock dispatch unless PAYMENTS_ALLOW_TEST_DISPATCH=true |
+| Provisional international delivery rate (management instruction: references Jumia, Jiji, Temu). New "all other countries" international zone type; start-up creates "International (provisional)": ₦42,000 first 2 kg + ₦21,000/kg, "10–20 business days (provisional rate)". Derivation: Jumia Global US$15/kg cross-border rate; estimate from Jumia Global (10–20 days) and Temu (8–14 business days); ₦1,400/US$ (CBN official ≈ ₦1,390 on 8 Dec 2026, rounded up); Jiji publishes no international shipping, so no input from it | Completed and verified (provisional, not a courier rate) | Integration test: 6 countries quoted ₦42,000; volumetric 12 kg item ₦252,000; GB checkout stores ₦63,000 for 3 kg; per-country staff zone takes priority; second catch-all refused; runs once. Playwright: GB checkout shows ₦42,000 delivery on desktop and mobile |
+| Shipping, Billing and FAQ policies updated (set 4) with the provisional rate table; existing system-published texts upgrade as a new version, staff-edited policies are kept | Completed and verified | Integration test (new version published, history kept, staff draft blocks replacement, runs once); legal review pack regenerated |
+| Hero photo restoration | Blocked | The attached file is the same 1536×1024 brand moodboard already used (identical file), not a separate original photo. The hero stays cropped from the moodboard |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 46 tests, 46 passed (Step 16) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 87 tests, 87 passed (Step 16, database `fk_test_p25`) |
+| `npm run test:unit` | 48 tests, 48 passed (Step 17) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 89 tests, 89 passed (Step 17, database `fk_test_p26`) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -275,7 +285,7 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - **Login rate limiter is in-memory** (per process, resets on restart). A database- or
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
-- **Delivery fees** use the approved zones and bands; products without a weight are still "to be confirmed" (listed on the Shipping page). No international courier rates are entered: every international order is quoted by staff.
+- **Delivery fees** use the approved zones and bands; products without a weight are still "to be confirmed" (listed on the Shipping page). International deliveries use the provisional rate (₦42,000 first 2 kg + ₦21,000/kg), which is not a courier contract rate; replace it with verified courier rates when available.
 - **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
@@ -284,8 +294,8 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 - **Not deployed**; Dockerfiles, Coolify services, the `/admin` proxy rule and the upload volume are waiting on DevOps.
 
 ## Requires management approval
-- **Paystack test key** to switch on sandbox payments (`PAYSTACK_SECRET_KEY=sk_test_…` in Coolify), then approval and keys for **live** payments. Until live payments are approved, no order can be dispatched in production.
-- Live payments (MPGS or Paystack, once credentials are issued) and any action that marks orders paid or refunded.
+- **MPGS test merchant profile** from the acquiring bank (`MPGS_MERCHANT_ID=TEST…`, `MPGS_API_PASSWORD`, and the bank's gateway URL if not the default) to confirm the integration against the real MPGS test gateway, then approval and a live merchant profile for **live** payments. Until live payments are approved, no order can be dispatched in production.
+- Live payments (MPGS, once a live merchant profile is issued) and any action that marks orders paid or refunded.
 - Supplier integrations or automatic supplier ordering.
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.

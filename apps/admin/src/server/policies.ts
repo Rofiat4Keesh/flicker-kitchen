@@ -81,6 +81,8 @@ export const SYSTEM_PUBLISHED_KEY = 'policies.systemPublishedSet';
  * An untouched system draft is approved and published in place; otherwise a new approved version is
  * added and published, leaving any staff draft open. Texts with "[TO CONFIRM" are never published.
  * Publication is recorded as a system action, not as a legal review.
+ * When the system text set changes, a policy whose live version is still the system's own published
+ * text (no staff version since) is updated to the new text as a new version; staff texts are kept.
  */
 export async function publishSystemPolicies() {
   const done = await prisma.storeSetting.findUnique({ where: { key: SYSTEM_PUBLISHED_KEY } });
@@ -93,8 +95,25 @@ export async function publishSystemPolicies() {
   for (const d of POLICY_DRAFTS) {
     if (countToConfirm(d.body) + countToConfirm(d.title) > 0) continue;
     await prisma.$transaction(async (tx) => {
-      const policy = await tx.policy.findUnique({ where: { slug: d.slug }, select: { id: true, publishedRevisionId: true, revisions: { orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, createdByName: true, updatedByName: true, body: true } } } });
-      if (!policy || policy.publishedRevisionId) return;
+      const policy = await tx.policy.findUnique({ where: { slug: d.slug }, select: { id: true, publishedRevisionId: true, revisions: { orderBy: { version: 'desc' }, select: { id: true, version: true, status: true, createdByName: true, updatedByName: true, approvedByName: true, title: true, body: true } } } });
+      if (!policy) return;
+      if (policy.publishedRevisionId) {
+        // Already published: only a newer system text replaces it, and only while the published
+        // version is the system's own and staff have not started another version since.
+        const live = policy.revisions.find((r) => r.id === policy.publishedRevisionId);
+        const latest = policy.revisions[0];
+        if (!live || latest.id !== live.id || live.approvedByName !== SYSTEM_PUBLISHER || (live.body === d.body && live.title === d.title)) return;
+        const rev = await tx.policyRevision.create({ data: {
+          policyId: policy.id, version: live.version + 1, title: d.title, body: d.body, status: 'APPROVED', createdByName: SYSTEM_PUBLISHER,
+          changeNote: `Updated on management instruction (system text set ${POLICY_DRAFT_SET}: provisional international delivery rate). Not a legal review: see docs/legal-review.`,
+          effectiveDate, approvedByName: SYSTEM_PUBLISHER, approvedAt: now, firstPublishedAt: now,
+        } });
+        const r = await tx.policy.updateMany({ where: { id: policy.id, publishedRevisionId: live.id }, data: { publishedRevisionId: rev.id, publishedAt: now, title: d.title } });
+        if (r.count === 0) throw new Error('concurrent publish');
+        await recordAudit(tx, actor, { action: 'policy.publish', entityType: 'Policy', entityId: policy.id, summary: `Published version ${rev.version} of "${d.title}" at /policies/${d.slug}, replacing system version ${live.version} (system text set ${POLICY_DRAFT_SET}, management instruction; not a legal review).` });
+        published++;
+        return;
+      }
       const untouched = policy.revisions.length === 1 && policy.revisions[0].status === 'DRAFT' && policy.revisions[0].createdByName === SYSTEM_DRAFT_AUTHOR && !policy.revisions[0].updatedByName ? policy.revisions[0] : null;
       const data = { title: d.title, body: d.body, status: 'APPROVED' as const, changeNote: note, effectiveDate, approvedByName: SYSTEM_PUBLISHER, approvedAt: now, firstPublishedAt: now };
       const rev = untouched

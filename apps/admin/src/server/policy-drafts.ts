@@ -1,6 +1,8 @@
 /**
  * Texts of the 12 customer-facing policies.
  *
+ * Set 4 (December 2026): Shipping, Billing and FAQ updated for the provisional international delivery
+ * rate (management instruction; see PROVISIONAL_INTERNATIONAL in @flicker/db/shipping). Other texts unchanged.
  * Set 3 (December 2026): every "[TO CONFIRM]" item of set 2 resolved for publication on management's
  * instruction, keeping the reviewed set-2 wording. Business facts come from management's decisions
  * (seven Nigerian delivery zones, base fees, weight-band multipliers, delivery estimates,
@@ -25,7 +27,7 @@
  */
 
 export const TO_CONFIRM_MARKER = '[TO CONFIRM';
-export const POLICY_DRAFT_SET = 3;
+export const POLICY_DRAFT_SET = 4;
 /** Author shown on system-published versions. */
 export const SYSTEM_PUBLISHER = 'System (published on management instruction)';
 export const SYSTEM_DRAFT_AUTHOR = 'System (initial draft)';
@@ -206,7 +208,7 @@ ${CONTACT}`,
 You can view prices in US dollars ($), British pounds (£) or euros (€). These are **estimates only**, converted from naira using the exchange rate in force: either a rate entered by our team or, when our team allows it, a rate fetched automatically from a published rate provider. A rate entered by our team always takes priority. The rate, its source and its date are shown next to converted prices. Your bank or card provider may use a different rate. You pay in naira.
 
 ## Delivery fee
-Where we have a delivery rate for your state and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. Otherwise (including international deliveries and parcels above 20 kg) it shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. The delivery fee is charged **once per order**, even if your order arrives in several parcels. See our [Shipping and Delivery Policy](/policies/shipping).
+Where we have a delivery rate for your destination and the weight of every item, the delivery fee is **shown at checkout** and included in your order total. This includes international deliveries, which are charged at a provisional rate (see our Shipping and Delivery Policy). Otherwise (for example parcels above 20 kg within Nigeria, or items without a recorded weight) it shows as "to be confirmed" or "quotation requested" and our team tells you the fee **before you pay**; you may cancel free of charge if you do not accept it. The delivery fee is charged **once per order**, even if your order arrives in several parcels. See our [Shipping and Delivery Policy](/policies/shipping).
 
 ## How to pay
 **Online card payment is not available yet, and nothing is charged when you place an order.** Your order is saved as *Pending payment*. Our team contacts you to confirm the total and how to pay.
@@ -239,7 +241,7 @@ ${CONTACT}`,
     body: `This policy explains where we deliver, how delivery fees are worked out, delivery estimates and what to expect.
 
 ## Where we deliver
-We deliver to all **36 states and the Federal Capital Territory**, grouped into seven delivery zones. Pickup points are not currently offered. We also deliver **outside Nigeria on quotation** (see "International delivery" below).
+We deliver to all **36 states and the Federal Capital Territory**, grouped into seven delivery zones. Pickup points are not currently offered. We also deliver **outside Nigeria** at a provisional rate (see "International delivery" below).
 
 ## Delivery zones, fees and estimates
 | Zone | States | Base fee | Estimated delivery |
@@ -270,12 +272,19 @@ When we have the weight of every item, the fee is **shown at checkout** before y
 The delivery fee is charged **once per order**, even if your order arrives in several parcels (for example when items are sent by different suppliers). Express delivery is not currently offered.
 
 ## International delivery
-You can choose a country outside Nigeria at checkout. International delivery is **quoted individually**: we do not show a price until we have a confirmed rate from a courier.
-1. Place your order; it is saved as "Pending payment" with "shipping quotation requested". Nothing is charged.
-2. Our team sends you a quotation with the delivery fee, the courier and the estimated delivery time, or tells you if we cannot deliver to your address.
-3. You pay only if you accept the quotation; otherwise you can cancel free of charge.
+You can choose a country outside Nigeria at checkout. Until we have a confirmed courier contract, international delivery is charged at a **provisional rate**:
 
-**Customs:** international parcels may be subject to import duties, taxes and customs fees set by the destination country. These are **not included** in our prices or delivery quotation and are payable by the recipient to the courier or customs authority. You are responsible for any import rules for your country; we provide the item descriptions and values the courier needs for the customs declaration.
+| Destination | First 2 kg | Each additional kg | Estimated delivery |
+| --- | --- | --- | --- |
+| All countries outside Nigeria | ₦42,000 | ₦21,000 | 10–20 business days (provisional) |
+
+The fee uses the same chargeable weight as deliveries within Nigeria. For example, a 3 kg parcel costs ₦42,000 + ₦21,000 = ₦63,000. The fee and estimate are **shown at checkout** and included in your order total. This rate is provisional: it is based on published cross-border delivery charges and times, not on a confirmed courier rate, and it may change. Any change applies only to orders placed after it.
+
+If an item has no recorded weight, or we cannot deliver to your address at this rate, the order is saved as "Pending payment" and our team contacts you **before you pay**:
+1. Our team sends you a quotation with the delivery fee, the courier and the estimated delivery time, or tells you if we cannot deliver to your address.
+2. You pay only if you accept the quotation; otherwise you can cancel free of charge.
+
+**Customs:** international parcels may be subject to import duties, taxes and customs fees set by the destination country. These are **not included** in our prices, delivery fee or delivery quotation and are payable by the recipient to the courier or customs authority. You are responsible for any import rules for your country; we provide the item descriptions and values the courier needs for the customs declaration.
 
 ## Delivery estimates
 The estimates above are shown on the product page and at checkout. They start once your order is confirmed and paid, exclude weekends and public holidays, are given in good faith and **are not guarantees**. Parcels sent directly by a supplier may arrive separately.
@@ -506,10 +515,10 @@ You chose to view prices in dollars, pounds or euros. These are estimates conver
 
 ## Delivery
 ### Where do you deliver?
-To all 36 states and the FCT. We also deliver abroad on quotation: choose your country at checkout and our team sends you a shipping quote before you pay.
+To all 36 states and the FCT. We also deliver abroad: choose your country at checkout to see the provisional international delivery fee and estimate before you order.
 
 ### How much is delivery?
-It depends on your delivery zone and the chargeable weight of your order: the zone's base fee (from ₦4,000 in Lagos) multiplied by the weight band (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg). Above 20 kg, and for international orders, our team quotes the fee before you pay. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
+It depends on your delivery zone and the chargeable weight of your order: the zone's base fee (from ₦4,000 in Lagos) multiplied by the weight band (1× up to 2 kg, 1.5× up to 5 kg, 2× up to 10 kg, 3× up to 20 kg). Above 20 kg within Nigeria, our team quotes the fee before you pay. International delivery is charged at a provisional rate of ₦42,000 for the first 2 kg plus ₦21,000 for each additional kg. You can check the fee for one item on any product page. See our [Shipping and Delivery Policy](/policies/shipping).
 
 ### How long will delivery take?
 Each zone has an estimate, from 1–3 business days in Lagos to 5–10 business days in the Northwest and Northeast. It is shown on the product page and at checkout. Estimates start once your order is confirmed and paid, and are not guarantees.
@@ -518,7 +527,7 @@ Each zone has an estimate, from 1–3 business days in Lagos to 5–10 business 
 Not yet. Standard delivery is used for all orders.
 
 ### Will I pay customs duties on an international order?
-Import duties, taxes and customs fees set by the destination country are not included in our prices or delivery quote, and are paid by the recipient.
+Import duties, taxes and customs fees set by the destination country are not included in our prices or delivery fee, and are paid by the recipient.
 
 ### How do I track my order?
 Use [Track your order](/track) with your order number and email, or sign in to your account.
