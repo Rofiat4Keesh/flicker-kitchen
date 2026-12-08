@@ -47,23 +47,25 @@ export default async function HomePage() {
     <SiteHeader />
     <main id="main">
       <section id="home" aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-flicker-indigo">
-        {/* Brand photograph: full-bleed on the right on large screens, a banner above the text on phones. */}
-        <div className="relative aspect-[16/10] w-full sm:aspect-[2/1] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[66%]">
-          <Image src="/images/hero-kitchen.webp" alt="Smiling cook in a FLICKER apron leaning on a kitchen counter beside an orange casserole pot, wooden utensils, lemons and white flowers" fill priority sizes="(min-width: 1024px) 66vw, 100vw" className="object-cover object-[40%_30%] lg:object-[35%_30%]" />
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-flicker-indigo to-transparent lg:hidden" />
-          <div aria-hidden className="absolute inset-y-0 left-0 hidden w-2/5 bg-gradient-to-r from-flicker-indigo via-flicker-indigo/80 to-transparent lg:block" />
-        </div>
         <FlameMark className="pointer-events-none absolute -left-24 bottom-[-6rem] -z-10 h-[420px] w-[420px] opacity-[.07]" />
-        <div className="relative mx-auto max-w-7xl px-6 pb-12 pt-2 sm:pb-14 lg:flex lg:min-h-[560px] lg:items-center lg:px-8 lg:py-20">
-          <div className="max-w-xl text-white lg:max-w-[30rem] xl:max-w-xl">
-            <p className="mb-4 text-xs font-semibold uppercase tracking-[.28em] text-[#FFB366]">Flicker Kitchen Synergy Ltd</p>
-            <h1 id="hero-title" className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
-            <p className="mt-5 max-w-lg text-base leading-7 text-white/85 sm:text-lg">Stylish, practical and affordable cookware, appliances, dining and storage essentials for modern homes.</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/shop" className="inline-flex items-center gap-2 rounded-full bg-flicker-orange px-7 py-3.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26]">Shop now <Icon name="arrowRight" className="h-4 w-4" /></Link>
-              {deals.products.length > 0
-                ? <Link href="/shop?deals=1" className="inline-flex items-center gap-2 rounded-full border border-white/70 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"><Icon name="tag" className="h-4 w-4" />Today&apos;s deals</Link>
-                : categories.length > 0 && <Link href="#categories" className="rounded-full border border-white/70 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">Explore categories</Link>}
+        {/* Brand photograph shown whole at every width (never cropped or covered), so the orange pot on the
+            left and the flowers on the right stay visible: a full-width banner on phones and tablets, and
+            the right-hand side of a split layout on large screens, bleeding to the right edge. */}
+        <div className="lg:grid lg:min-h-[480px] lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)] lg:items-center lg:gap-10 lg:py-12 lg:pl-[max(2rem,calc((100vw-80rem)/2+2rem))] xl:min-h-[540px]">
+          <div className="relative aspect-[1444/648] w-full overflow-hidden lg:order-last lg:rounded-l-[2rem] lg:shadow-2xl lg:ring-1 lg:ring-white/10" data-testid="hero-photo">
+            <Image src="/images/hero-kitchen.webp" alt="Smiling cook in a FLICKER apron leaning on a kitchen counter between an orange casserole pot and a vase of white flowers with wooden utensils and lemons" fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" />
+          </div>
+          <div className="mx-auto max-w-7xl px-6 pb-12 pt-8 sm:pb-14 lg:mx-0 lg:max-w-none lg:px-0 lg:py-0">
+            <div className="max-w-xl text-white">
+              <p className="mb-4 text-xs font-semibold uppercase tracking-[.28em] text-[#FFB366]">Flicker Kitchen Synergy Ltd</p>
+              <h1 id="hero-title" className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl lg:text-[clamp(2.4rem,3.6vw,3.75rem)]">Smarter Kitchen &amp; Home Essentials <span className="text-flicker-orange">for Everyday Living.</span></h1>
+              <p className="mt-5 max-w-lg text-base leading-7 text-white/85 sm:text-lg">Stylish, practical and affordable cookware, appliances, dining and storage essentials for modern homes.</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/shop" className="inline-flex items-center gap-2 rounded-full bg-flicker-orange px-7 py-3.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26]">Shop now <Icon name="arrowRight" className="h-4 w-4" /></Link>
+                {deals.products.length > 0
+                  ? <Link href="/shop?deals=1" className="inline-flex items-center gap-2 rounded-full border border-white/70 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"><Icon name="tag" className="h-4 w-4" />Today&apos;s deals</Link>
+                  : categories.length > 0 && <Link href="#categories" className="rounded-full border border-white/70 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">Explore categories</Link>}
+              </div>
             </div>
           </div>
         </div>

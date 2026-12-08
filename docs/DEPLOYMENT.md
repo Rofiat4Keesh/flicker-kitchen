@@ -73,6 +73,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
 | `PAYSTACK_SECRET_KEY` | no (enables sandbox payments) | A Paystack **test** secret key (`sk_test_…`, secret). Enables the "Pay now" button on unpaid orders; payments are verified server-side with Paystack. A live key (`sk_live_…`) is **refused** and payments stay off: live payments are not approved. Set the same value on the Admin service. In the Paystack dashboard set the webhook URL to `https://<shop>/api/payments/paystack/webhook` |
+| (check) | — | After setting the key, **Admin → Settings → Paystack sandbox** shows "Ready". Test with Paystack's test cards; test payments never unlock dispatch in production |
 | `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address Paystack returns customers to (default: the address of the request) |
 | `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Staging only. `true` lets staff dispatch parcels for orders paid in test mode. Leave unset in production: test payments move no money, so they never unlock dispatch |
 | MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |

@@ -108,6 +108,8 @@ describe('payments: Paystack sandbox (test mode) with server-side verification',
     assert.match(blocked.body.error, /test mode/);
     assert.equal((await call(`/api/orders/${order.id}/status`, { cookie: admin, json: { status: 'PROCESSING' } })).status, 409);
     assert.match((await call(`/orders/${order.id}`, { cookie: admin })).body, /data-testid="test-payment"/);
+    const { cookie: superAdmin } = await loginAs('SUPER_ADMIN');
+    assert.match((await call('/settings', { cookie: superAdmin })).body, /Ready: test key set/);
     assert.equal((await sf('/api/payments/paystack/initialize', { json: { orderNumber: order.orderNumber, token } })).status, 409, 'already paid');
 
     // A verified live payment (not test mode) unlocks dispatch.
