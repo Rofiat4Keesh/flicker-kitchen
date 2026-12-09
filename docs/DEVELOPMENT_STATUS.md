@@ -307,14 +307,26 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | Real CJ API (connectivity, imports, stock, sandbox orders) | **Not verified** | `CJ_API_KEY` is not available to this environment; every CJ test ran against a local mock built from CJ's documentation |
 | Coolify environment variables and deployment | **Blocked** | No Coolify URL or API token is available to this environment |
 
+## Step 22: placeholder tiles, photography brief, scheduled automation
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Branded **"Photo coming soon" tiles**: one text-free 1600 × 1600 tile per category (`public/placeholders/*.webp`). Shown only where a product or category has no photo, always labelled, never stored as a product image | Completed and verified | Unit test (category mapping, files present in both apps); integration suite |
+| **Photography brief** for the 200-product file: `docs/PRODUCT_PHOTOGRAPHY_BRIEF.md` + `docs/product-photography-shot-list.xlsx` (5 shots per product, backgrounds, lighting, export specs). Describes how to shoot, never what a product looks like: the file gives no colours, materials or finishes | Completed | Generated from the supplied spreadsheet |
+| **Supplier management** (create, edit, switch off, delete when unused; dispatch locations) | Already existed (Step 13), unchanged | Integration test in `shipping.test.ts` |
+| **Scheduled automation** `POST /admin/api/automation/run` (Bearer `AUTOMATION_SECRET`, constant-time check, one run at a time): CJ price/stock sync and CJ order status/tracking sync; last result on API & Integrations. Never approves, submits or pays supplier orders | Completed and verified (mock CJ) | Integration test: wrong/missing secret 401; stock and tracking updated; no CJ order created; unapproved order still waiting; secret not shown |
+| Email delivery | **Blocked** | Needs a chosen email provider and its credentials (none supplied). Customers see every update on their order page meanwhile |
+| Nigerian courier APIs | **Blocked** | Needs the chosen courier(s), their API documentation and credentials (none supplied). Couriers, rates and tracking numbers are maintained by staff |
+| Coolify variables and deployment | **Blocked** | No Coolify URL or API token in this environment |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 59 tests, 59 passed (Step 21) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 107 tests, 107 passed (Step 21, database `fk_test_p34`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock) |
+| `npm run test:unit` | 61 tests, 61 passed (Step 22) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 108 tests, 108 passed (Step 22, database `fk_test_p36`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

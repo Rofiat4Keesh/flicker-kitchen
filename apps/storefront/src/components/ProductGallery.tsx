@@ -1,14 +1,15 @@
 'use client';
 import Image from 'next/image';
 import { useState } from 'react';
+import { PhotoComingSoon } from './ProductImage';
 
-export default function ProductGallery({ images, name }: { images: { id: string; url: string; alt: string }[]; name: string }) {
+export default function ProductGallery({ images, name, category }: { images: { id: string; url: string; alt: string }[]; name: string; category?: string | null }) {
   const [active, setActive] = useState(0);
   const main = images[active];
   return (
     <div>
       <div className="relative aspect-square overflow-hidden rounded-3xl bg-[#eeeae1]">
-        {main ? <Image src={main.url} alt={main.alt} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" /> : <div className="grid h-full place-items-center text-5xl font-black tracking-[-.07em] text-flicker-indigo/25" aria-label={`${name}: no photo yet`}>FLICKER</div>}
+        {main ? <Image src={main.url} alt={main.alt} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" /> : <PhotoComingSoon alt={name} category={category} sizes="(max-width: 1024px) 100vw, 50vw" large />}
       </div>
       {images.length > 1 && (
         <div className="mt-3 flex gap-3 overflow-x-auto" role="list" aria-label="Product photos">

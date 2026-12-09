@@ -55,7 +55,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {' / '}<span className="text-stone-800">{p.name}</span>
         </nav>
         <div className="grid gap-10 lg:grid-cols-2">
-          <ProductGallery images={p.images} name={p.name} />
+          <ProductGallery images={p.images} name={p.name} category={p.category} />
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.2em] text-flicker-orange-deep">{p.category}</p>
             <div className="mt-2 flex items-start justify-between gap-4"><h1 className="text-3xl font-semibold tracking-tight text-flicker-indigo sm:text-4xl">{p.name}</h1><WishlistButton productId={p.id} productName={p.name} className="shrink-0 border border-stone-200" /></div>

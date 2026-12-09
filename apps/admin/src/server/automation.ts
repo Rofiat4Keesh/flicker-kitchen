@@ -1,0 +1,59 @@
+/**
+ * Scheduled automation (run by a Coolify scheduled task calling POST /admin/api/automation/run with
+ * `Authorization: Bearer $AUTOMATION_SECRET`). It only READS from suppliers and updates the shop:
+ *  - CJ product prices and stock (one batch per run),
+ *  - CJ supplier-order status and tracking (customers see shipped/delivered/tracking on their order page).
+ * It never approves, rejects, submits or pays a supplier order: those stay admin-only actions.
+ */
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { prisma } from '@flicker/db';
+import { cjConfigured, cjLinkedCount, syncCjProducts } from './cj';
+import { syncCjOrders } from './cj-orders';
+
+export const AUTOMATION_KEY = 'automation.lastRun';
+const ACTOR = { id: null, name: 'Automation (scheduled)' };
+
+export function automationConfigured() {
+  return (process.env.AUTOMATION_SECRET?.trim().length ?? 0) >= 32;
+}
+
+/** Constant-time check of the bearer token. Off (always false) unless AUTOMATION_SECRET has 32+ characters. */
+export function automationAuthorised(header: string | null): boolean {
+  const secret = process.env.AUTOMATION_SECRET?.trim();
+  if (!secret || secret.length < 32 || !header?.startsWith('Bearer ')) return false;
+  const h = (v: string) => createHash('sha256').update(v).digest();
+  return timingSafeEqual(h(header.slice(7).trim()), h(secret));
+}
+
+type Step = { name: string; ok: boolean; detail: string };
+
+export async function runAutomation() {
+  const steps: Step[] = [];
+  if (!cjConfigured()) {
+    steps.push({ name: 'CJdropshipping', ok: true, detail: 'Skipped: CJ_API_KEY is not set.' });
+  } else {
+    try {
+      if ((await cjLinkedCount()) === 0) steps.push({ name: 'CJ prices and stock', ok: true, detail: 'No CJ products imported yet.' });
+      else {
+        const r = await syncCjProducts(ACTOR);
+        steps.push({ name: 'CJ prices and stock', ok: r.failed.length === 0, detail: `Checked ${r.checked}: ${r.priceChanged} price and ${r.stockChanged} stock change(s)${r.failed.length ? `; ${r.failed.length} failed (${r.failed.slice(0, 3).map((f) => f.name).join(', ')})` : ''}${r.remaining ? `; ${r.remaining} left for later runs` : ''}.` });
+      }
+    } catch (e) {
+      steps.push({ name: 'CJ prices and stock', ok: false, detail: e instanceof Error ? e.message : 'failed' });
+    }
+    try {
+      const r = await syncCjOrders(ACTOR);
+      steps.push({ name: 'CJ order status and tracking', ok: r.failed.length === 0, detail: `Checked ${r.checked} open CJ order(s); ${r.changed} updated${r.failed.length ? `; ${r.failed.length} failed` : ''}.` });
+    } catch (e) {
+      steps.push({ name: 'CJ order status and tracking', ok: false, detail: e instanceof Error ? e.message : 'failed' });
+    }
+  }
+  const result = { at: new Date().toISOString(), ok: steps.every((s) => s.ok), steps };
+  await prisma.storeSetting.upsert({ where: { key: AUTOMATION_KEY }, create: { key: AUTOMATION_KEY, value: result, updatedByName: ACTOR.name }, update: { value: result, updatedByName: ACTOR.name } });
+  return result;
+}
+
+export async function lastAutomationRun(): Promise<{ at: string; ok: boolean; steps: Step[] } | null> {
+  const row = await prisma.storeSetting.findUnique({ where: { key: AUTOMATION_KEY } });
+  return (row?.value as { at: string; ok: boolean; steps: Step[] } | undefined) ?? null;
+}

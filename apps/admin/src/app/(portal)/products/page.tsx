@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { placeholderImage } from '@/lib/placeholders';
 import PublishToggle from '@/components/PublishToggle';
 import { Badge, EmptyState, PageHeader, Pagination, TableWrap } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
@@ -55,7 +56,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={adminAssetUrl(p.images[0].url)} alt="" className="h-12 w-12 rounded-lg object-cover" />
                   ) : (
-                    <div className="h-12 w-12 rounded-lg bg-stone-100" aria-hidden />
+                    // Category placeholder tile, never stored as a product image ("No image yet" is shown beside it).
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={placeholderImage(p.category?.name, '/admin')} alt="" title="Placeholder: no product photo yet" className="h-12 w-12 rounded-lg object-cover opacity-80 ring-1 ring-dashed ring-stone-300" data-testid="admin-placeholder-thumb" />
                   )}
                 </td>
                 <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}</td>

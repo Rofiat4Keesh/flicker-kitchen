@@ -7,6 +7,7 @@ import { can, type Permission } from '../lib/auth/permissions';
 import { config } from '../lib/config';
 import { getSystemStatus } from './system';
 import { cjConfigured, cjLinkedCount, getCjSettings } from './cj';
+import { automationConfigured, lastAutomationRun } from './automation';
 import { cjOrderCounts, cjOrderMode, cjShipTo, cjSupplierPaymentsEnabled } from './cj-orders';
 
 // ---------------------------------------------------------------------------
@@ -173,7 +174,7 @@ export type Integration = { name: string; kind: string; status: 'active' | 'inac
 
 export async function getIntegrations(): Promise<Integration[]> {
   const gw = gatewayStatus();
-  const [setting, auto, cj, cjCount] = await Promise.all([getCurrencySetting(), getAutoStatus(), getCjSettings(), cjLinkedCount()]);
+  const [setting, auto, cj, cjCount, lastRun] = await Promise.all([getCurrencySetting(), getAutoStatus(), getCjSettings(), cjLinkedCount(), lastAutomationRun()]);
   const cjOn = cjConfigured();
   return [
     { name: 'Mastercard Payment Gateway Services (MPGS)', kind: 'Payments · Hosted Checkout', status: gw.enabled ? 'active' : 'not-configured', detail: `${gw.text} Live merchant profiles are refused until management approves live payments.` },
@@ -184,6 +185,7 @@ export async function getIntegrations(): Promise<Integration[]> {
     { name: 'Suppliers', kind: 'Purchasing', status: 'manual', detail: 'Automatic supplier ordering is disabled until approved. Supplier records are kept for reference.', href: '/suppliers' },
     { name: 'CJdropshipping', kind: 'Supplier · API 2.0', status: cjOn ? 'active' : 'not-configured', detail: cjOn ? `Connected (CJ_API_KEY set). ${cjCount} product(s) imported; markup ${cj.markupPercent}%. Orders: ${cjOrderMode() === 'live' ? 'LIVE' : 'SANDBOX (simulated)'}, sent only after admin approval, shipped to ${cjShipTo()}; supplier payment ${cjOrderMode() === 'sandbox' ? 'simulated' : cjSupplierPaymentsEnabled() ? 'from CJ balance after approval' : 'manual in CJ'}.` : 'Not connected. Set CJ_API_KEY on the Admin Portal service to search and import CJ products and send approved orders.', href: '/cj' },
     { name: 'Cloudflare Turnstile (CAPTCHA)', kind: 'Security · Siteverify (server-side)', status: turnstileEnabled() ? 'active' : 'not-configured', detail: turnstileEnabled() ? `On (site key ${turnstileSiteKey()!.slice(0, 6)}…). Admin sign-in and the Storefront sign-in, registration, password reset, checkout, review and order-tracking forms are verified with Cloudflare on the server; failed or missing checks are refused.` : 'Off. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on BOTH services to protect sign-in, registration, password reset, checkout, review and tracking forms.' },
+    { name: 'Scheduled automation', kind: 'Coolify scheduled task · POST /admin/api/automation/run', status: automationConfigured() ? 'active' : 'not-configured', detail: automationConfigured() ? `On. Syncs CJ prices, stock, order status and tracking; never approves or sends supplier orders.${lastRun ? ` Last run ${lastRun.at.slice(0, 16).replace('T', ' ')} UTC: ${lastRun.ok ? 'OK' : 'with errors'} (${lastRun.steps.map((s) => `${s.name}: ${s.detail}`).join(' ')})` : ' No run recorded yet.'}` : 'Off. Set AUTOMATION_SECRET (32+ random characters) on the Admin service and add the Coolify scheduled task (see docs/COOLIFY.md).' },
     { name: 'Email delivery', kind: 'Notifications', status: 'not-configured', detail: 'No email provider is connected; the platform sends no email.', href: '/emails' },
     { name: 'Storefront health endpoint', kind: 'GET /api/health (Storefront)', status: 'active', detail: 'Used by Coolify health checks and the shop connection check. Returns product counts and a one-way catalogue fingerprint only.', href: '/system-health' },
     { name: 'Admin API', kind: 'REST · /admin/api/*', status: 'active', detail: 'Session-cookie authentication, same-origin checks on every change, and role permissions enforced on the server. No public API keys are issued.' },
