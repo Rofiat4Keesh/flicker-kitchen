@@ -83,7 +83,6 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | (check) | — | After setting the credentials, **Admin → Settings → MPGS card payments (test mode)** shows "Ready". Test with the bank's MPGS test cards; test payments never unlock dispatch in production |
 | `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address MPGS returns customers to (default: the address of the request) |
 | `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Staging only. `true` lets staff dispatch parcels for orders paid in test mode. Leave unset in production: test payments move no money, so they never unlock dispatch |
-| MPGS (Mastercard Payment Gateway Services) | — | **Disabled: no MPGS code or variables exist yet.** It is added only once the merchant credentials are issued and the integration is approved (sandbox first). Until then checkout places orders as *Pending payment / Unpaid* and takes no payment. |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
 | `FX_AUTO_SOURCE_URL` | no | Automatic exchange-rate provider (ExchangeRate-API format, base NGN). Default `https://open.er-api.com/v6/latest/NGN`. Only contacted when staff switch on automatic rates in `/admin/currency` (off by default; needs approval). Set the same value on both services |
 | `ADMIN_INTERNAL_URL` | build time (option A) and run time (image fallback) | Internal address of the Admin service (default `http://127.0.0.1:3001`) |
@@ -104,6 +103,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `ADMIN_BOOTSTRAP_EMAIL` / `ADMIN_BOOTSTRAP_PASSWORD` | legacy | Still accepted as the Super Admin variables |
 | `FX_AUTO_SOURCE_URL` | no | Same as the Storefront |
 | `MPGS_MERCHANT_ID`, `MPGS_API_PASSWORD`, `MPGS_GATEWAY_URL`, `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Same as the Storefront (the Admin uses them to show payment state and enforce the dispatch rule) |
+| `CJ_API_KEY` | no | **Secret.** CJdropshipping API key (CJ account → Authorization → API). Enables **Admin → More → CJdropshipping**: search the CJ catalogue, import products as Draft (price = CJ US$ price + markup, default 10%, converted at the shop's USD rate) and update prices and stock. Admin service only; never on the Storefront. The key is exchanged for a 180-day access token kept in memory only. Orders are not sent to CJ automatically |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.

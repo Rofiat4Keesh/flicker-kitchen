@@ -43,6 +43,12 @@ export MPGS_MERCHANT_ID="TESTMOCKMERCHANT"
 export MPGS_API_PASSWORD="integration-mock-password"
 export MPGS_NOTIFICATION_SECRET="integration-mock-notification-secret"
 
+# CJdropshipping against a local mock API (tests/integration/cj.test.ts). Not a real key: requests never leave this machine.
+export CJ_MOCK_PORT="${CJ_MOCK_PORT:-3197}"
+export CJ_API_BASE_URL="http://127.0.0.1:${CJ_MOCK_PORT}/api2.0/v1"
+export CJ_API_KEY="CJ-integration-mock-key"
+export CJ_MIN_INTERVAL_MS=0
+
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
 
@@ -62,7 +68,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT"; do
+for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK_PORT"; do
   if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
     echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
     exit 1

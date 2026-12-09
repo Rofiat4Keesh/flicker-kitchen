@@ -13,7 +13,7 @@ const GROUPS: { label: string; hrefs: string[] }[] = [
   { label: 'Money', hrefs: ['/payments', '/reports', '/currency'] },
   { label: 'Team & Access', hrefs: ['/users', '/access-control', '/audit'] },
   { label: 'System', hrefs: ['/system-health', '/emails', '/integrations', '/settings'] },
-  { label: 'More', hrefs: ['/shipping', '/suppliers', '/policies', '/cookies'] },
+  { label: 'More', hrefs: ['/shipping', '/suppliers', '/cj', '/policies', '/cookies'] },
 ];
 
 const ICONS: Record<string, string> = {
@@ -23,6 +23,7 @@ const ICONS: Record<string, string> = {
   '/access-control': 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4',
   '/system-health': 'M3 12h4l3-8 4 16 3-8h4',
   '/emails': 'M3 5h18v14H3zM3 6l9 7 9-7',
+  '/cj': 'M21 16V8l-9-5-9 5v8l9 5 9-5zM3.3 7L12 12l8.7-5M12 12v9M16.5 9.4L7.5 4.2',
   '/integrations': 'M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0V7zM12 16v5',
   '/': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   '/orders': 'M6 7h12l-1 13H7L6 7zM9 7a3 3 0 016 0',

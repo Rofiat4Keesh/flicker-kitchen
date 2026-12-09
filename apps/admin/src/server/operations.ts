@@ -5,6 +5,7 @@ import type { AdminRole } from '@flicker/db';
 import { can, type Permission } from '../lib/auth/permissions';
 import { config } from '../lib/config';
 import { getSystemStatus } from './system';
+import { cjConfigured, cjLinkedCount, getCjSettings } from './cj';
 
 // ---------------------------------------------------------------------------
 // Payments: every MPGS payment attempt recorded by the Storefront (read-only).
@@ -167,7 +168,8 @@ export type Integration = { name: string; kind: string; status: 'active' | 'inac
 
 export async function getIntegrations(): Promise<Integration[]> {
   const gw = gatewayStatus();
-  const [setting, auto] = await Promise.all([getCurrencySetting(), getAutoStatus()]);
+  const [setting, auto, cj, cjCount] = await Promise.all([getCurrencySetting(), getAutoStatus(), getCjSettings(), cjLinkedCount()]);
+  const cjOn = cjConfigured();
   return [
     { name: 'Mastercard Payment Gateway Services (MPGS)', kind: 'Payments · Hosted Checkout', status: gw.enabled ? 'active' : 'not-configured', detail: `${gw.text} Live merchant profiles are refused until management approves live payments.` },
     { name: 'MPGS webhook notifications', kind: 'Inbound webhook · /api/payments/mpgs/notification', status: gw.notifications ? 'active' : 'inactive', detail: gw.notifications ? 'On: requests must carry the shared secret header; each order is re-checked with MPGS before it is marked paid.' : 'Off (optional). Set MPGS_NOTIFICATION_SECRET on the Storefront to switch on.' },
@@ -175,6 +177,7 @@ export async function getIntegrations(): Promise<Integration[]> {
     { name: `Exchange rates: ${autoSourceLabel()}`, kind: 'Currency · outbound HTTPS', status: setting.autoEnabled ? 'active' : 'manual', detail: setting.autoEnabled ? `Automatic updates on.${auto.lastSuccessAt ? ` Last success ${new Date(auto.lastSuccessAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}${auto.lastError ? ` Last error: ${auto.lastError}` : ''}` : 'Automatic updates off: staff enter rates manually.', href: '/currency' },
     { name: 'Couriers and shipping rates', kind: 'Shipping', status: 'manual', detail: 'No courier API is connected. Zones, rates and tracking numbers are maintained by staff.', href: '/shipping' },
     { name: 'Suppliers', kind: 'Purchasing', status: 'manual', detail: 'Automatic supplier ordering is disabled until approved. Supplier records are kept for reference.', href: '/suppliers' },
+    { name: 'CJdropshipping', kind: 'Supplier catalogue · API 2.0', status: cjOn ? 'active' : 'not-configured', detail: cjOn ? `Connected (CJ_API_KEY set). ${cjCount} product(s) imported; markup ${cj.markupPercent}%. Product search, import and price/stock updates only: orders are placed in CJ by staff.` : 'Not connected. Set CJ_API_KEY on the Admin Portal service to search and import CJ products.', href: '/cj' },
     { name: 'Email delivery', kind: 'Notifications', status: 'not-configured', detail: 'No email provider is connected; the platform sends no email.', href: '/emails' },
     { name: 'Storefront health endpoint', kind: 'GET /api/health (Storefront)', status: 'active', detail: 'Used by Coolify health checks and the shop connection check. Returns product counts and a one-way catalogue fingerprint only.', href: '/system-health' },
     { name: 'Admin API', kind: 'REST · /admin/api/*', status: 'active', detail: 'Session-cookie authentication, same-origin checks on every change, and role permissions enforced on the server. No public API keys are issued.' },

@@ -30,6 +30,7 @@ const NAV: (NavItem & { permission: Permission })[] = [
   // More
   { href: '/shipping', label: 'Shipping', permission: 'shipping:manage' },
   { href: '/suppliers', label: 'Suppliers', permission: 'shipping:manage' },
+  { href: '/cj', label: 'CJdropshipping', permission: 'products:manage' },
   { href: '/policies', label: 'Policies', permission: 'policies:manage' },
   { href: '/cookies', label: 'Cookie consent', permission: 'policies:manage' },
 ];

@@ -271,14 +271,28 @@ Sidebar sections (in order): **Main** (Dashboard, Notifications, Orders, Product
 | API & Integrations (`/integrations`, Super Admin): MPGS, MPGS notifications, test-dispatch switch, exchange-rate provider, couriers, suppliers, email, storefront health endpoint, Admin API; real status, no secrets | Completed and verified | Integration test checks no credentials appear |
 | Coolify deployment | Blocked | No Coolify URL or API token is available to this environment (see docs/COOLIFY.md) |
 
+## Step 20: CJdropshipping supplier integration (10% markup)
+
+Management instruction: connect the existing CJdropshipping API key and price products at a 10% markup. Built against CJ's API 2.0 documentation (developers.cjdropshipping.com, read on 9 December 2026): `POST /authentication/getAccessToken` with `apiKey` (access token valid 180 days, sent as `CJ-Access-Token`), `GET /product/listV2`, `GET /product/query`. Prices from CJ are in US dollars; CJ allows 1 request per second.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Admin → More → **CJdropshipping** (`/cj`, Product Manager and above): search the CJ catalogue with our naira price beside CJ's price; product page lists variants with CJ price, our price, CJ stock and weight | Implemented and verified against a local mock of the CJ API | Integration test: token requested once with the key and reused, CJ-Access-Token header sent, Support Staff refused (page and API). Playwright: search, variant page, import, desktop and iPhone 13 |
+| **Pricing**: selling price = CJ variant price (US$) × (1 + markup) × the shop's current USD rate (Currency page), rounded up to the whole naira, so the margin is never below the markup. Markup is a store setting, **10% by default**; only pricing staff (Finance Manager, Admin, Super Admin) can change it. No USD rate → import refused with an explanation | Completed and verified | Unit tests (e.g. US$10 at ₦1,500 → ₦16,500; never below cost + markup). Integration test: imported price equals the formula |
+| **Import** of one variant → **Draft** product (review, then publish): name, plain-text description (HTML and scripts removed), CJ SKU, price, CJ stock (all warehouses), weight and size (for delivery fees), HS code, supplier "CJdropshipping"; up to 6 images **copied into the shop's own storage** (https only, private-network addresses refused, upload size limit); audit entry with cost, markup and rate; duplicate imports refused | Completed and verified (mock) | Integration test |
+| **Update prices and stock** (40 products per run, oldest first): re-reads each imported variant from CJ, reprices with the current markup and USD rate, sets stock (stock movement recorded), audits price changes | Completed and verified (mock) | Integration test (price and stock change, movement −40) |
+| API & Integrations page shows CJ connection status; the key is never displayed, logged or stored | Completed and verified | Integration test |
+| **Real CJ account** | Not verified | Needs `CJ_API_KEY` on the Admin service in Coolify. The key was not given to this environment (and CJ takes it in the request body, which the sandbox's secret injection cannot do), so no call to the real CJ API was made |
+| Sending orders to CJ, CJ freight quotes, CJ tracking | Not implemented | Automatic supplier ordering needs management approval; staff place CJ orders in the CJ account. Delivery fees still come from the shop's shipping zones |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 50 tests, 50 passed (Step 19) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 94 tests, 94 passed (Step 19, database `fk_test_p31`) |
+| `npm run test:unit` | 53 tests, 53 passed (Step 20) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 98 tests, 98 passed (Step 20, database `fk_test_p32`; CJ against a local mock API) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -321,7 +335,7 @@ Sidebar sections (in order): **Main** (Dashboard, Notifications, Orders, Product
 ## Requires management approval
 - **MPGS test merchant profile** from the acquiring bank (`MPGS_MERCHANT_ID=TEST…`, `MPGS_API_PASSWORD`, and the bank's gateway URL if not the default) to confirm the integration against the real MPGS test gateway, then approval and a live merchant profile for **live** payments. Until live payments are approved, no order can be dispatched in production.
 - Live payments (MPGS, once a live merchant profile is issued) and any action that marks orders paid or refunded.
-- Supplier integrations or automatic supplier ordering.
+- Automatic supplier ordering (including sending orders to CJdropshipping). CJ product import and price/stock updates were approved and are implemented (Step 20).
 - Production deployment and production credentials.
 - Major dependency upgrades to clear `npm audit` advisories.
 - Which exchange-rate source finance staff should use, and whether to switch on automatic rates (provider, attribution and terms of use).
