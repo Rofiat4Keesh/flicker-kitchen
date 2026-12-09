@@ -246,6 +246,14 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Shipping, Billing and FAQ policies updated (set 4) with the provisional rate table; existing system-published texts upgrade as a new version, staff-edited policies are kept | Completed and verified | Integration test (new version published, history kept, staff draft blocks replacement, runs once); legal review pack regenerated |
 | Hero photo restoration | Blocked | The attached file is the same 1536×1024 brand moodboard already used (identical file), not a separate original photo. The hero stays cropped from the moodboard |
 
+## Step 18 (PR #12): new hero photo, Coolify checklist, PR #11 audit
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Homepage hero uses the photo supplied on 9 December 2026 (678×327, served as a 2× Lanczos upscale) as a full-width background: whole photo always visible (never cropped); below 1280 px a full-width band fading into the indigo text area; from 1280 px it fills the hero's full height, bleeds to the right edge and blends into the indigo behind the headline and buttons | Completed and verified | Playwright at 2560, 1920, 1536, 1440, 1366, 1280, 1024, 768 px, iPhone 13 and iPhone SE: photo box ratio 2.073 = image ratio (not cropped), photo touches the top and bottom of the hero from 1280 px, no overflow, no page errors. The photo has no empty area, so text cannot sit on top of it without covering the cook, pot or flowers; the text sits on the indigo blend instead. Source resolution is low (678 px wide), so it is softer on large screens |
+| Coolify requirements documented (docs/COOLIFY.md) | Completed | Not deployed: no Coolify access from this environment |
+| PR #11 audit (MPGS test-only, provisional rates, policies) | Completed and verified | Already merged as 3b40915 before this request. Re-checked on main: only TEST merchant IDs accepted, live refused (unit tests); full integration suite passes (see below) |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
