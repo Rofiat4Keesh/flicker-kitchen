@@ -6,14 +6,14 @@ import { formatDate } from '@/lib/format';
 import { roleOptions } from '@/lib/role-options';
 import { listAdminUsers } from '@/server/admin-users';
 
-export const metadata = { title: 'Admin users' };
+export const metadata = { title: 'Staff' };
 
 export default async function UsersPage() {
   const admin = await requireAdmin('adminUsers:manage');
   const users = await listAdminUsers();
   return (
     <>
-      <PageHeader title="Admin users" description={admin.role === 'SUPER_ADMIN' ? 'Manage every admin account and role.' : 'You can manage Product, Order, Finance and Support staff. Only a Super Admin can manage Super Admins and Admins.'} />
+      <PageHeader title="Staff" description={admin.role === 'SUPER_ADMIN' ? 'Manage every admin account and role.' : 'You can manage Product, Order, Finance and Support staff. Only a Super Admin can manage Super Admins and Admins.'} />
       <div className="grid gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">
           <TableWrap caption="Admin users">

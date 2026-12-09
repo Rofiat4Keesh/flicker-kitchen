@@ -4,7 +4,7 @@ import { Badge, EmptyState, PageHeader, Pagination, TableWrap } from '@/componen
 import { requireAdmin } from '@/lib/auth/current';
 import { listInventory } from '@/server/inventory';
 
-export const metadata = { title: 'Inventory' };
+export const metadata = { title: 'Stock' };
 
 export default async function InventoryPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdmin('inventory:manage');
@@ -13,7 +13,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   const r = await listInventory({ q: sp.q?.slice(0, 200) || null, lowStock: sp.lowStock === '1', includeArchived: sp.archived === '1', page });
   return (
     <>
-      <PageHeader title="Inventory" description={`Stock levels for ${r.total} product(s). Low stock means ${r.threshold} or fewer units.`} />
+      <PageHeader title="Stock" description={`Stock levels for ${r.total} product(s). Low stock means ${r.threshold} or fewer units.`} />
       <form className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow-soft" role="search" aria-label="Filter inventory">
         <div className="min-w-[14rem] flex-1">
           <label htmlFor="q" className="fk-label">Search</label>

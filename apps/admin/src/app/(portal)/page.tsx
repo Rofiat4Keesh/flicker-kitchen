@@ -121,7 +121,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <section className="xl:col-span-2" aria-labelledby="low-stock">
           <div className="mb-3 flex items-center justify-between">
             <h2 id="low-stock" className="text-lg font-semibold text-flicker-indigo">Low stock</h2>
-            <Link href="/inventory?lowStock=1" className="fk-link text-sm">Inventory →</Link>
+            <Link href="/inventory?lowStock=1" className="fk-link text-sm">Stock →</Link>
           </div>
           {d.lowStock.length === 0 ? (
             <EmptyState title="Stock levels look healthy" />
