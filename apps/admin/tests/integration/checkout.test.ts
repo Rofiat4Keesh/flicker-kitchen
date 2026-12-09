@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, prisma, STOREFRONT_URL, storefront, uid } from './helpers';
+import { call, loginAs, prisma, STOREFRONT_URL, storefront, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
 let adminCookie: string;
@@ -11,7 +11,7 @@ let draft: { id: string };
 /** Storefront JSON call with this site's Origin (or a forged one) and an optional customer cookie. */
 async function sf(path: string, opts: { json?: unknown; method?: string; cookie?: string; origin?: string | null } = {}) {
   const method = opts.method ?? (opts.json !== undefined ? 'POST' : 'GET');
-  const headers: Record<string, string> = { 'x-forwarded-for': `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+  const headers: Record<string, string> = { 'x-forwarded-for': `10.9.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, 'x-turnstile-token': TURNSTILE_TEST_TOKEN };
   if (opts.json !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = opts.cookie;
   const origin = opts.origin === undefined ? SF_ORIGIN : opts.origin;

@@ -5,6 +5,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { Prisma } from '@flicker/db';
 import { ZodError, z } from 'zod';
+import { tokenFrom, TURNSTILE_MESSAGES, verifyTurnstile } from '@flicker/db/turnstile';
 import { SESSION_COOKIE } from './config';
 import { can, type Permission } from './auth/permissions';
 import { getSessionAdmin, type SessionAdmin } from './auth/session';
@@ -88,4 +89,10 @@ export async function readJson(req: NextRequest): Promise<unknown> {
   const type = req.headers.get('content-type') ?? '';
   if (!type.includes('application/json')) throw new ServiceError(415, 'Expected a JSON request body.');
   return req.json();
+}
+
+/** Cloudflare Turnstile: refuses the request unless the security check token is valid (when enabled). */
+export async function requireTurnstile(req: NextRequest, body: unknown) {
+  const r = await verifyTurnstile(tokenFrom(body, req.headers), clientIp(req));
+  if (!r.ok) throw new ServiceError(r.reason === 'unavailable' ? 503 : 400, TURNSTILE_MESSAGES[r.reason]);
 }

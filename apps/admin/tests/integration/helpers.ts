@@ -7,6 +7,8 @@ export const ADMIN_URL = process.env.ADMIN_URL ?? 'http://127.0.0.1:3100/admin';
 export const STOREFRONT_URL = process.env.STOREFRONT_URL ?? 'http://127.0.0.1:3100';
 export const ORIGIN = new URL(ADMIN_URL).origin;
 export const PASSWORD = 'integration-test-password-123';
+/** Cloudflare's published Turnstile dummy token; the test servers verify it against a local mock siteverify. */
+export const TURNSTILE_TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 export { prisma };
 
 export const uid = () => randomBytes(4).toString('hex');
@@ -19,7 +21,7 @@ type ReqOpts = { method?: string; json?: unknown; form?: FormData; cookie?: stri
 
 export async function call(path: string, opts: ReqOpts = {}) {
   const method = opts.method ?? (opts.json !== undefined || opts.form ? 'POST' : 'GET');
-  const headers: Record<string, string> = { 'x-forwarded-for': opts.ip ?? defaultIp, ...opts.headers };
+  const headers: Record<string, string> = { 'x-forwarded-for': opts.ip ?? defaultIp, 'x-turnstile-token': TURNSTILE_TEST_TOKEN, ...opts.headers };
   if (opts.json !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = opts.cookie;
   const origin = opts.origin === undefined ? ORIGIN : opts.origin;

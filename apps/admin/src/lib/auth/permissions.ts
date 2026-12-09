@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   'shipping:manage',
   'reports:view',
   'payments:view',
+  'supplierOrders:approve',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -84,4 +85,5 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'shipping:manage': 'Manage shipping zones, couriers and suppliers',
   'reports:view': 'See sales reports and download CSV exports',
   'payments:view': 'See payment attempts and MPGS gateway results',
+  'supplierOrders:approve': 'Approve or reject sending paid orders to CJdropshipping, retry and sync supplier orders',
 };

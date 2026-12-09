@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { api } from '@/lib/api-client';
 import { btnDark, btnOutline, btnPrimary, Field, FormMessage } from './Field';
+import { useTurnstile } from './Turnstile';
 
 type FE = Record<string, string[]>;
 
@@ -21,20 +22,23 @@ function safeNext(next?: string | null) {
 
 export function LoginForm({ next }: { next?: string | null }) {
   const f = useForm();
+  const ts = useTurnstile('customer_login');
   return (
     <form noValidate className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       f.setBusy(true); f.setError(null);
-      const res = await api('/api/account/login', { json: { email: fd.get('email'), password: fd.get('password') } });
+      const res = await api('/api/account/login', { json: { email: fd.get('email'), password: fd.get('password'), turnstileToken: ts.token } });
       f.setBusy(false);
+      ts.reset();
       if (!res.ok) { f.setError(res.error); f.setFe(res.fieldErrors ?? {}); return; }
       window.location.assign(safeNext(next));
     }}>
       <Field label="Email" name="email" type="email" autoComplete="email" required error={f.fe.email} />
       <Field label="Password" name="password" type="password" autoComplete="current-password" required error={f.fe.password} />
+      {ts.widget}
       <FormMessage error={f.error} />
-      <button className={`${btnPrimary} w-full`} disabled={f.busy}>{f.busy ? 'Signing in…' : 'Sign in'}</button>
+      <button className={`${btnPrimary} w-full`} disabled={f.busy || !ts.ready}>{f.busy ? 'Signing in…' : 'Sign in'}</button>
       <p className="text-center text-sm text-stone-600"><Link href="/account/forgot" className="font-semibold text-flicker-indigo underline">Forgot your password?</Link></p>
     </form>
   );
@@ -42,14 +46,16 @@ export function LoginForm({ next }: { next?: string | null }) {
 
 export function RegisterForm({ next }: { next?: string | null }) {
   const f = useForm();
+  const ts = useTurnstile('customer_register');
   return (
     <form noValidate className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       if (fd.get('password') !== fd.get('confirm')) { f.setFe({ confirm: ['Passwords do not match.'] }); return; }
       f.setBusy(true); f.setError(null);
-      const res = await api('/api/account/register', { json: { firstName: fd.get('firstName'), lastName: fd.get('lastName'), email: fd.get('email'), phone: fd.get('phone'), password: fd.get('password') } });
+      const res = await api('/api/account/register', { json: { firstName: fd.get('firstName'), lastName: fd.get('lastName'), email: fd.get('email'), phone: fd.get('phone'), password: fd.get('password'), turnstileToken: ts.token } });
       f.setBusy(false);
+      ts.reset();
       if (!res.ok) { f.setError(res.error); f.setFe(res.fieldErrors ?? {}); return; }
       window.location.assign(safeNext(next));
     }}>
@@ -62,8 +68,9 @@ export function RegisterForm({ next }: { next?: string | null }) {
       <Field label="Password" name="password" type="password" autoComplete="new-password" required hint="At least 10 characters." error={f.fe.password} />
       <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" required error={f.fe.confirm} />
       <p className="text-xs leading-5 text-stone-500">By creating an account you agree to our <Link href="/policies/terms" className="underline">Terms</Link> and <Link href="/policies/privacy" className="underline">Privacy Policy</Link>.</p>
+      {ts.widget}
       <FormMessage error={f.error} />
-      <button className={`${btnPrimary} w-full`} disabled={f.busy}>{f.busy ? 'Creating account…' : 'Create account'}</button>
+      <button className={`${btnPrimary} w-full`} disabled={f.busy || !ts.ready}>{f.busy ? 'Creating account…' : 'Create account'}</button>
     </form>
   );
 }
@@ -114,21 +121,24 @@ export function PasswordForm() {
 
 export function ResetForm({ token }: { token: string }) {
   const f = useForm();
+  const ts = useTurnstile('password_reset');
   return (
     <form noValidate className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
       if (fd.get('password') !== fd.get('confirm')) { f.setFe({ confirm: ['Passwords do not match.'] }); return; }
       f.setBusy(true); f.setError(null);
-      const res = await api('/api/account/reset', { json: { token, password: fd.get('password') } });
+      const res = await api('/api/account/reset', { json: { token, password: fd.get('password'), turnstileToken: ts.token } });
       f.setBusy(false);
+      ts.reset();
       if (!res.ok) { f.setError(res.error); f.setFe(res.fieldErrors ?? {}); return; }
       f.setSuccess('Your password has been set. You can now sign in.');
     }}>
       <Field label="New password" name="password" type="password" autoComplete="new-password" required hint="At least 10 characters." error={f.fe.password} />
       <Field label="Confirm new password" name="confirm" type="password" autoComplete="new-password" required error={f.fe.confirm} />
+      {!f.success && ts.widget}
       <FormMessage error={f.error} success={f.success} />
-      {f.success ? <Link href="/account/login" className={btnPrimary}>Sign in</Link> : <button className={btnPrimary} disabled={f.busy}>{f.busy ? 'Saving…' : 'Set new password'}</button>}
+      {f.success ? <Link href="/account/login" className={btnPrimary}>Sign in</Link> : <button className={btnPrimary} disabled={f.busy || !ts.ready}>{f.busy ? 'Saving…' : 'Set new password'}</button>}
     </form>
   );
 }

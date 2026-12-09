@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireCustomer } from '@/lib/customer-auth';
-import { clientIp, jsonError, RateLimiter, readJson, route } from '@/lib/http';
+import { clientIp, jsonError, RateLimiter, readJson, requireTurnstile, route } from '@/lib/http';
 import { submitReview } from '@/lib/reviews';
 import { reviewInput } from '@/lib/validation';
 
@@ -13,6 +13,8 @@ export const POST = route(async (req) => {
   const key = `${customer.id}:${clientIp(req)}`;
   if (limiter.blockedFor(key)) return jsonError(429, 'Too many reviews. Please try again later.');
   limiter.hit(key);
-  const input = reviewInput.parse(await readJson(req));
+  const body = await readJson(req);
+  await requireTurnstile(req, body);
+  const input = reviewInput.parse(body);
   return NextResponse.json({ data: await submitReview(customer, input) }, { status: 201 });
 });

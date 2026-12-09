@@ -29,7 +29,7 @@ export default async function CjProductPage({ params }: { params: Promise<{ pid:
   return (
     <>
       {back}
-      <PageHeader title={product.name} description={`CJ product ${product.sku}${product.category ? ` · ${product.category}` : ''}. Importing creates a Draft product with the images, weight, size, stock and price; review it, then publish.`} />
+      <PageHeader title={product.name} description={`CJ product ${product.sku}${product.category ? ` · ${product.category}` : ''}. Importing creates and publishes a product with the images, weight, size, stock and price.`} />
       {!rate && <div className="mb-4"><Notice tone="warn">Record a USD rate on the <Link className="fk-link" href="/currency">Currency page</Link> before importing.</Notice></div>}
       <div className="mb-6 flex gap-3 overflow-x-auto">
         {product.images.slice(0, 6).map((u) => <img key={u} src={u} alt="" referrerPolicy="no-referrer" className="h-28 w-28 shrink-0 rounded-xl bg-stone-100 object-cover" />)}

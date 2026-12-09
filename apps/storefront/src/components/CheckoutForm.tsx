@@ -9,6 +9,7 @@ import AddressFields, { emptyAddress, type AddressValue, type CountryOption } fr
 import { useCart } from './CartProvider';
 import { btnPrimary, Field, FormMessage } from './Field';
 import { useQuote } from './useQuote';
+import { useTurnstile } from './Turnstile';
 
 type Saved = AddressValue & { id: string; label: string | null; isDefault: boolean };
 type Me = { email: string; firstName: string | null; lastName: string | null; phone: string | null } | null;
@@ -28,6 +29,7 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
   const { display } = useCurrency();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ts = useTurnstile('checkout');
   // One key per checkout page view: retries and double clicks return the same order.
   const idempotencyKey = useMemo(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`), []);
 
@@ -76,9 +78,11 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
           address: { ...addr, fullName: addr.fullName.trim() || `${contact.firstName} ${contact.lastName}`.trim(), line2: addr.line2 || undefined, postalCode: addr.postalCode || undefined, country: addr.country || 'NG' },
           deliveryOption: ship?.option ?? 'STANDARD', preferredCourier: international && courier ? courier : undefined,
           items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          turnstileToken: ts.token,
         },
       });
       if (!res.ok) {
+        ts.reset();
         setBusy(false); setError(res.error);
         setFe(res.fieldErrors ?? {});
         return;
@@ -177,7 +181,8 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-flicker-indigo" checked={accept} onChange={(x) => setAccept(x.target.checked)} /><span>I have read the <Link href="/policies/terms" className="underline" target="_blank">Terms</Link>, <Link href="/policies/shipping" className="underline" target="_blank">Shipping</Link>, <Link href="/policies/returns" className="underline" target="_blank">Returns</Link> and <Link href="/policies/privacy" className="underline" target="_blank">Privacy</Link> policies.</span></label>
         {fe.acceptTerms && <p className="text-xs font-medium text-[#9a4528]">{fe.acceptTerms[0]}</p>}
         <FormMessage error={error} />
-        <button className={`${btnPrimary} w-full`} disabled={busy || unavailable.length > 0}>{busy ? 'Placing order…' : 'Place order'}</button>
+        {ts.widget}
+        <button className={`${btnPrimary} w-full`} disabled={busy || unavailable.length > 0 || !ts.ready}>{busy ? 'Placing order…' : 'Place order'}</button>
         {unavailable.length > 0 && <p className="text-xs text-[#9a4528]">Reduce the quantity of items marked “Not enough stock” in your <Link href="/cart" className="underline">cart</Link>.</p>}
       </aside>
     </form>

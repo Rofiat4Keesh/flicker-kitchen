@@ -1,6 +1,8 @@
 /**
- * Flicker Kitchen logo: orange flame mark + FLICKER wordmark (Manrope) + company line.
- * Pure SVG/text so it stays sharp at any size and needs no image request.
+ * Flicker Kitchen logo: the approved logo artwork (flame mark, FLICKER wordmark and "KITCHEN SYNERGY LTD"),
+ * cut from the approved brand moodboard ("Flicker Kitchen Brand Identity Moodboard.png" in the repository root)
+ * with a transparent background. `tone="light"` uses the white-wordmark variant for dark backgrounds,
+ * matching the moodboard's dark logo variation. FlameMark (decorative icon only) is kept for placeholders.
  */
 export function FlameMark({ className = 'h-8 w-8' }: { className?: string }) {
   return (
@@ -11,16 +13,21 @@ export function FlameMark({ className = 'h-8 w-8' }: { className?: string }) {
   );
 }
 
-export default function Logo({ tone = 'dark', subtitle = 'KITCHEN SYNERGY LTD', size = 'md' }: { tone?: 'dark' | 'light'; subtitle?: string; size?: 'sm' | 'md' | 'lg' }) {
-  const word = size === 'lg' ? 'text-4xl' : size === 'sm' ? 'text-xl' : 'text-2xl sm:text-3xl';
-  const mark = size === 'lg' ? 'h-11 w-11' : size === 'sm' ? 'h-6 w-6' : 'h-8 w-8 sm:h-9 sm:w-9';
+const SIZES = { sm: 'h-9', md: 'h-10 sm:h-12', lg: 'h-16' } as const;
+
+export default function Logo({ tone = 'dark', subtitle, size = 'md' }: { tone?: 'dark' | 'light'; subtitle?: string; size?: 'sm' | 'md' | 'lg' }) {
   return (
-    <span className={`inline-flex items-end gap-1.5 leading-none ${tone === 'light' ? 'text-white' : 'text-flicker-indigo'}`}>
-      <FlameMark className={`${mark} shrink-0 -mb-0.5`} />
-      <span className="flex flex-col">
-        <span className={`font-heading font-extrabold tracking-[-.04em] ${word}`}>FLICKER</span>
-        {subtitle && <span className={`mt-1 text-[8px] font-semibold tracking-[.3em] ${tone === 'light' ? 'text-white/70' : 'text-flicker-indigo/80'}`}>{subtitle}</span>}
-      </span>
+    <span className="inline-flex flex-col items-start leading-none">
+      {/* eslint-disable-next-line @next/next/no-img-element -- small static brand asset; a plain img keeps it identical in both apps */}
+      <img
+        src={`/admin/brand/${tone === 'light' ? 'flicker-logo-light.png' : 'flicker-logo.png'}`}
+        alt="Flicker Kitchen Synergy Ltd"
+        width={800}
+        height={309}
+        className={`${SIZES[size]} w-auto`}
+        data-testid="brand-logo"
+      />
+      {subtitle && <span className={`mt-1.5 text-[9px] font-semibold tracking-[.3em] ${tone === 'light' ? 'text-white/70' : 'text-flicker-indigo/80'}`}>{subtitle}</span>}
     </span>
   );
 }

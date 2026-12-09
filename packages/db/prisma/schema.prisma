@@ -66,6 +66,8 @@ model Product {
   stockQuantity      Int               @default(0)
   supplierName       String?
   supplierSku        String?
+  /// Supplier's own variant id (CJdropshipping "vid"), used when placing supplier orders.
+  supplierVariantId  String?
   /// Shipping: actual weight and packed dimensions, used by the hybrid shipping calculation.
   weightKg           Decimal?          @db.Decimal(10, 3)
   lengthCm           Decimal?          @db.Decimal(10, 1)
@@ -226,6 +228,7 @@ model Order {
   shippingQuotedAt       DateTime?
   shippingQuotedByName   String?
   shipments              Shipment[]
+  supplierOrders         SupplierOrder[]
   // Guarantees stock is deducted once and restored at most once.
   stockDeducted          Boolean              @default(false)
   // One order per checkout attempt, even if the customer double-clicks or retries.
@@ -593,6 +596,7 @@ model Supplier {
   products          Product[]
   dispatchLocations DispatchLocation[]
   shipments         Shipment[]
+  supplierOrders    SupplierOrder[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
 }
@@ -647,6 +651,7 @@ model Shipment {
   deliveredAt        DateTime?
   createdByName      String
   items              ShipmentItem[]
+  supplierOrder      SupplierOrder?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
 
@@ -688,4 +693,63 @@ model PaymentTransaction {
   updatedAt         DateTime      @updatedAt
 
   @@index([orderId])
+}
+
+// ---------------------------------------------------------------------------
+// Supplier (dropshipping) orders: placed with a supplier ONLY after an admin approves the paid order.
+// ---------------------------------------------------------------------------
+
+enum SupplierOrderStatus {
+  /// Approved by an admin; about to be sent to the supplier.
+  APPROVED
+  REJECTED
+  /// A request to the supplier is in progress (guards against double submission).
+  SUBMITTING
+  /// The supplier accepted the order (not yet paid to the supplier).
+  SUBMITTED
+  /// The supplier request failed; an admin may retry.
+  FAILED
+  /// The supplier has been paid and is processing the order.
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model SupplierOrder {
+  id               String              @id @default(cuid())
+  orderId          String
+  order            Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  supplierId       String
+  supplier         Supplier            @relation(fields: [supplierId], references: [id])
+  status           SupplierOrderStatus
+  /// Order number sent to the supplier (unique there too: the supplier refuses a repeat).
+  externalNumber   String              @unique
+  /// Supplier's ids: CJ orderId and shipmentOrderId (used for supplier payment).
+  externalId       String?
+  externalPayId    String?
+  externalStatus   String?
+  /// true = supplier sandbox (simulated: nothing is bought or shipped).
+  sandbox          Boolean
+  shipTo           String
+  logisticName     String?
+  trackingNumber   String?
+  supplierPaidAt   DateTime?
+  /// Snapshot of what was (or will be) sent: items, address, logistics. No secrets.
+  request          Json?
+  attempts         Int                 @default(0)
+  lastError        String?
+  approvedById     String?
+  approvedByName   String?
+  approvedAt       DateTime?
+  rejectedByName   String?
+  rejectReason     String?
+  shipmentId       String?             @unique
+  shipment         Shipment?           @relation(fields: [shipmentId], references: [id], onDelete: SetNull)
+  lastSyncedAt     DateTime?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([orderId, supplierId])
+  @@index([status])
 }

@@ -1,3 +1,4 @@
+import { turnstileEnabled, turnstileSiteKey } from '@flicker/db/turnstile';
 import { prisma, type PaymentStatus, type Prisma } from '@flicker/db';
 import { paymentConfig, PAYMENT_DISABLED_TEXT, testDispatchAllowed } from '@flicker/db/payments';
 import { autoSourceLabel, getAutoStatus, getCurrencySetting } from '@flicker/db/rates';
@@ -6,6 +7,7 @@ import { can, type Permission } from '../lib/auth/permissions';
 import { config } from '../lib/config';
 import { getSystemStatus } from './system';
 import { cjConfigured, cjLinkedCount, getCjSettings } from './cj';
+import { cjOrderCounts, cjOrderMode, cjShipTo, cjSupplierPaymentsEnabled } from './cj-orders';
 
 // ---------------------------------------------------------------------------
 // Payments: every MPGS payment attempt recorded by the Storefront (read-only).
@@ -68,7 +70,10 @@ export async function getNotifications(role: AdminRole): Promise<Alert[]> {
     allow('products:manage') ? prisma.product.count({ where: { status: 'ACTIVE', images: { none: {} } } }) : zero,
     allow('policies:manage') ? prisma.policy.count({ where: { publishedRevisionId: null } }) : zero,
   ]);
+  const cjCounts = allow('supplierOrders:approve') ? await cjOrderCounts() : { awaiting: 0, failed: 0 };
   const alerts: Alert[] = [
+    { id: 'cj-approval', tone: 'warn', title: 'Paid orders waiting for CJ approval', detail: 'Orders with CJdropshipping products. Nothing is sent to CJ until an admin approves.', href: '/cj#cj-orders', count: cjCounts.awaiting },
+    { id: 'cj-failed', tone: 'warn', title: 'CJ supplier orders that failed', detail: 'Sending to CJdropshipping failed. Open the order to see the error and retry.', href: '/cj#cj-orders', count: cjCounts.failed },
     { id: 'dispatch', tone: 'warn', title: 'Orders waiting for dispatch', detail: 'Paid or processing orders that have not been shipped yet.', href: '/orders', count: toDispatch },
     { id: 'unpaid', tone: 'info', title: 'Unpaid orders older than 24 hours', detail: 'Customers placed these orders but no payment has been confirmed.', href: '/orders?status=PENDING', count: staleUnpaid },
     { id: 'failed-payments', tone: 'warn', title: 'Failed payment attempts (last 7 days)', detail: 'MPGS reported these attempts as failed or not captured.', href: '/payments?status=FAILED', count: failedPayments },
@@ -177,7 +182,8 @@ export async function getIntegrations(): Promise<Integration[]> {
     { name: `Exchange rates: ${autoSourceLabel()}`, kind: 'Currency · outbound HTTPS', status: setting.autoEnabled ? 'active' : 'manual', detail: setting.autoEnabled ? `Automatic updates on.${auto.lastSuccessAt ? ` Last success ${new Date(auto.lastSuccessAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}${auto.lastError ? ` Last error: ${auto.lastError}` : ''}` : 'Automatic updates off: staff enter rates manually.', href: '/currency' },
     { name: 'Couriers and shipping rates', kind: 'Shipping', status: 'manual', detail: 'No courier API is connected. Zones, rates and tracking numbers are maintained by staff.', href: '/shipping' },
     { name: 'Suppliers', kind: 'Purchasing', status: 'manual', detail: 'Automatic supplier ordering is disabled until approved. Supplier records are kept for reference.', href: '/suppliers' },
-    { name: 'CJdropshipping', kind: 'Supplier catalogue · API 2.0', status: cjOn ? 'active' : 'not-configured', detail: cjOn ? `Connected (CJ_API_KEY set). ${cjCount} product(s) imported; markup ${cj.markupPercent}%. Product search, import and price/stock updates only: orders are placed in CJ by staff.` : 'Not connected. Set CJ_API_KEY on the Admin Portal service to search and import CJ products.', href: '/cj' },
+    { name: 'CJdropshipping', kind: 'Supplier · API 2.0', status: cjOn ? 'active' : 'not-configured', detail: cjOn ? `Connected (CJ_API_KEY set). ${cjCount} product(s) imported; markup ${cj.markupPercent}%. Orders: ${cjOrderMode() === 'live' ? 'LIVE' : 'SANDBOX (simulated)'}, sent only after admin approval, shipped to ${cjShipTo()}; supplier payment ${cjOrderMode() === 'sandbox' ? 'simulated' : cjSupplierPaymentsEnabled() ? 'from CJ balance after approval' : 'manual in CJ'}.` : 'Not connected. Set CJ_API_KEY on the Admin Portal service to search and import CJ products and send approved orders.', href: '/cj' },
+    { name: 'Cloudflare Turnstile (CAPTCHA)', kind: 'Security · Siteverify (server-side)', status: turnstileEnabled() ? 'active' : 'not-configured', detail: turnstileEnabled() ? `On (site key ${turnstileSiteKey()!.slice(0, 6)}…). Admin sign-in and the Storefront sign-in, registration, password reset, checkout, review and order-tracking forms are verified with Cloudflare on the server; failed or missing checks are refused.` : 'Off. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on BOTH services to protect sign-in, registration, password reset, checkout, review and tracking forms.' },
     { name: 'Email delivery', kind: 'Notifications', status: 'not-configured', detail: 'No email provider is connected; the platform sends no email.', href: '/emails' },
     { name: 'Storefront health endpoint', kind: 'GET /api/health (Storefront)', status: 'active', detail: 'Used by Coolify health checks and the shop connection check. Returns product counts and a one-way catalogue fingerprint only.', href: '/system-health' },
     { name: 'Admin API', kind: 'REST · /admin/api/*', status: 'active', detail: 'Session-cookie authentication, same-origin checks on every change, and role permissions enforced on the server. No public API keys are issued.' },

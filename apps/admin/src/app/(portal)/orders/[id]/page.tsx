@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import OrderNoteForm from '@/components/OrderNoteForm';
+import { CjOrderPanel } from '@/components/CjForms';
+import { getCjOrderPanel, SUPPLIER_ORDER_LABEL } from '@/server/cj-orders';
 import OrderShipments, { ShippingQuoteForm } from '@/components/OrderShipments';
 import OrderStatusForm from '@/components/OrderStatusForm';
 import { prisma } from '@flicker/db';
@@ -53,13 +55,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   });
   const allowed = allowedNextStatuses(o.status, o.paymentStatus, o.paymentTestMode);
   const dispatchBlocked = dispatchBlockReason(o);
-  const [shipments, couriers, suppliers, locations, itemSources, payments] = await Promise.all([
+  const [shipments, couriers, suppliers, locations, itemSources, payments, cj] = await Promise.all([
     listOrderShipments(o.id),
     prisma.courier.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.supplier.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.dispatchLocation.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: 'asc' } }),
     prisma.orderItem.findMany({ where: { orderId: o.id }, select: { id: true, product: { select: { supplierId: true, dispatchLocationId: true, hsCode: true, originCountry: true } } } }),
     prisma.paymentTransaction.findMany({ where: { orderId: o.id }, orderBy: { createdAt: 'desc' }, take: 10 }),
+    getCjOrderPanel(o.id),
   ]);
   const sources = new Map(itemSources.map((i) => [i.id, i.product]));
   const shippedQty = new Map<string, number>();
@@ -103,6 +106,20 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
               </div>
             )}
           </section>
+          {cj && (
+            <section className="fk-card space-y-3" aria-labelledby="cj">
+              <h2 id="cj" className="text-lg font-semibold text-flicker-indigo">CJdropshipping supplier order</h2>
+              <p className="text-xs text-stone-600">CJ items: {cj.items.map((i) => `${i.name} × ${i.quantity} (${i.sku})`).join('; ')}.</p>
+              <CjOrderPanel
+                orderId={o.id}
+                canApprove={can(admin.role, 'supplierOrders:approve')}
+                block={cj.block}
+                mode={cj.mode}
+                paysSupplier={cj.paysSupplier}
+                supplierOrder={cj.supplierOrder ? { status: cj.supplierOrder.status, statusLabel: SUPPLIER_ORDER_LABEL[cj.supplierOrder.status], externalId: cj.supplierOrder.externalId, sandbox: cj.supplierOrder.sandbox, logisticName: cj.supplierOrder.logisticName, trackingNumber: cj.supplierOrder.trackingNumber, lastError: cj.supplierOrder.lastError, attempts: cj.supplierOrder.attempts, approvedByName: cj.supplierOrder.approvedByName, rejectedByName: cj.supplierOrder.rejectedByName, rejectReason: cj.supplierOrder.rejectReason, supplierPaidAt: cj.supplierOrder.supplierPaidAt?.toISOString() ?? null } : null}
+              />
+            </section>
+          )}
           <section className="fk-card space-y-3" aria-labelledby="parcels">
             <h2 id="parcels" className="text-lg font-semibold text-flicker-indigo">Parcels and tracking</h2>
             <OrderShipments

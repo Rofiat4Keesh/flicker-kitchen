@@ -8,8 +8,8 @@
  * - CJ prices are in US dollars. The shop sells in naira, so the selling price is
  *   CJ variant price × (1 + markup) × the shop's current USD rate (Currency page), rounded up to the
  *   whole naira. The markup is a store setting (default 10%).
- * - Imported products are created as Draft so staff can review them before they appear in the shop.
- * - Orders are NOT sent to CJ automatically (automatic supplier ordering needs management approval).
+ * - Imported products are published (Active) straight away with CJ's images, stock, weight and size.
+ * - Customer orders are sent to CJ only after an admin approves them (see cj-orders.ts).
  */
 import { prisma } from '@flicker/db';
 import { getEffectiveRates } from '@flicker/db/rates';
@@ -43,24 +43,40 @@ export function cjConfigured(): boolean {
   return Boolean(process.env.CJ_API_KEY?.trim());
 }
 
-export type CjSettings = { markupPercent: number };
+export type CjSettings = { markupPercent: number; fromCountryCode: string; logisticName: string | null };
+const DEFAULT_FROM_COUNTRY = 'CN';
 
 export async function getCjSettings(): Promise<CjSettings & { updatedByName?: string; updatedAt?: Date }> {
   const row = await prisma.storeSetting.findUnique({ where: { key: CJ_SETTINGS_KEY } });
   const v = (row?.value ?? {}) as Partial<CjSettings>;
   const m = Number(v.markupPercent);
-  return { markupPercent: Number.isFinite(m) && m >= 0 && m <= 500 ? m : DEFAULT_MARKUP_PERCENT, updatedByName: row?.updatedByName, updatedAt: row?.updatedAt };
+  return {
+    markupPercent: Number.isFinite(m) && m >= 0 && m <= 500 ? m : DEFAULT_MARKUP_PERCENT,
+    fromCountryCode: typeof v.fromCountryCode === 'string' && /^[A-Z]{2}$/.test(v.fromCountryCode) ? v.fromCountryCode : DEFAULT_FROM_COUNTRY,
+    logisticName: typeof v.logisticName === 'string' && v.logisticName.trim() ? v.logisticName.trim() : null,
+    updatedByName: row?.updatedByName, updatedAt: row?.updatedAt,
+  };
 }
 
-export async function saveCjSettings(input: CjSettings, actor: AuditActor) {
+export async function saveCjSettings(input: Partial<CjSettings>, actor: AuditActor) {
   const before = await getCjSettings();
+  const next: CjSettings = {
+    markupPercent: input.markupPercent ?? before.markupPercent,
+    fromCountryCode: input.fromCountryCode ?? before.fromCountryCode,
+    logisticName: input.logisticName !== undefined ? input.logisticName?.trim() || null : before.logisticName,
+  };
+  const changes = [
+    next.markupPercent !== before.markupPercent ? `markup ${before.markupPercent}% → ${next.markupPercent}%` : null,
+    next.fromCountryCode !== before.fromCountryCode ? `dispatch warehouse country ${before.fromCountryCode} → ${next.fromCountryCode}` : null,
+    next.logisticName !== before.logisticName ? `shipping method ${before.logisticName ?? 'cheapest quoted'} → ${next.logisticName ?? 'cheapest quoted'}` : null,
+  ].filter(Boolean);
   await prisma.$transaction(async (tx) => {
     await tx.storeSetting.upsert({
       where: { key: CJ_SETTINGS_KEY },
-      create: { key: CJ_SETTINGS_KEY, value: { markupPercent: input.markupPercent }, updatedByName: actor.name },
-      update: { value: { markupPercent: input.markupPercent }, updatedByName: actor.name },
+      create: { key: CJ_SETTINGS_KEY, value: next, updatedByName: actor.name },
+      update: { value: next, updatedByName: actor.name },
     });
-    await recordAudit(tx, actor, { action: 'cj.settings', entityType: 'Supplier', summary: `CJdropshipping markup changed from ${before.markupPercent}% to ${input.markupPercent}%.` });
+    await recordAudit(tx, actor, { action: 'cj.settings', entityType: 'Supplier', summary: `CJdropshipping settings changed: ${changes.join('; ') || 'no change'}.` });
   });
   return getCjSettings();
 }
@@ -150,7 +166,7 @@ async function accessToken(): Promise<string> {
 }
 
 /** Authenticated call; on an authentication error the token is renewed once. */
-async function call<T>(method: 'GET' | 'POST', path: string, opts: { query?: Record<string, string | number | undefined>; body?: unknown } = {}): Promise<T> {
+export async function cjCall<T>(method: 'GET' | 'POST', path: string, opts: { query?: Record<string, string | number | undefined>; body?: unknown } = {}): Promise<T> {
   try {
     return await raw<T>(method, path, opts);
   } catch (e) {
@@ -180,6 +196,8 @@ const num = (v: unknown): number | null => {
   const n = typeof v === 'number' ? v : Number(String(v ?? '').split('-')[0]);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+
+const call = cjCall;
 
 export async function searchCj(q: { keyWord?: string | null; page: number }) {
   const data = await call<{ pageNumber?: number; totalRecords?: number; totalPages?: number; content?: { productList?: Record<string, unknown>[] }[] }>('GET', '/product/listV2', {
@@ -252,10 +270,10 @@ export async function getCjProduct(where: { pid?: string; variantSku?: string })
 // Import and sync
 // ---------------------------------------------------------------------------
 
-async function cjSupplierId(): Promise<string> {
+export async function cjSupplierId(): Promise<string> {
   const s = await prisma.supplier.upsert({
     where: { name: CJ_SUPPLIER_NAME },
-    create: { name: CJ_SUPPLIER_NAME, notes: 'Dropshipping supplier connected through the CJdropshipping API. Products are imported as Draft; orders are placed with CJ by staff.' },
+    create: { name: CJ_SUPPLIER_NAME, notes: 'Dropshipping supplier connected through the CJdropshipping API. Products are imported and published automatically; customer orders are sent to CJ only after admin approval.' },
     update: {},
     select: { id: true },
   });
@@ -307,9 +325,9 @@ export async function importCjVariant(input: { pid: string; vid: string; categor
         sku: v.sku.slice(0, 64),
         priceAmount: price.toFixed(2),
         priceCurrency: 'NGN',
-        status: 'DRAFT',
+        status: 'ACTIVE',
         stockQuantity: Math.min(v.stock, 1_000_000),
-        supplierId, supplierName: CJ_SUPPLIER_NAME, supplierSku: v.sku,
+        supplierId, supplierName: CJ_SUPPLIER_NAME, supplierSku: v.sku, supplierVariantId: v.vid,
         hsCode: p.hsCode, originCountry: 'CN',
         categoryId: input.categoryId ?? null,
         weightKg: weightG ? (Math.round(weightG) / 1000).toFixed(3) : null,
@@ -321,7 +339,7 @@ export async function importCjVariant(input: { pid: string; vid: string; categor
     }
     await recordAudit(tx, actor, {
       action: 'cj.import', entityType: 'Product', entityId: created.id,
-      summary: `Imported "${name}" from CJdropshipping (${v.sku}) as Draft: cost US$${v.costUsd.toFixed(2)} + ${settings.markupPercent}% at ₦${rate.ngnPer}/US$ = ₦${price.toLocaleString('en-NG')}.`,
+      summary: `Imported "${name}" from CJdropshipping (${v.sku}) and published it: cost US$${v.costUsd.toFixed(2)} + ${settings.markupPercent}% at ₦${rate.ngnPer}/US$ = ₦${price.toLocaleString('en-NG')}.`,
     });
     return created;
   });
@@ -356,7 +374,7 @@ export async function syncCjProducts(actor: AuditActor): Promise<SyncResult> {
   const where = { supplierId, supplierSku: { not: null }, status: { not: 'ARCHIVED' as const } };
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
-    prisma.product.findMany({ where, orderBy: { updatedAt: 'asc' }, take: SYNC_BATCH, select: { id: true, name: true, supplierSku: true, priceAmount: true, stockQuantity: true } }),
+    prisma.product.findMany({ where, orderBy: { updatedAt: 'asc' }, take: SYNC_BATCH, select: { id: true, name: true, supplierSku: true, supplierVariantId: true, priceAmount: true, stockQuantity: true } }),
   ]);
   const result: SyncResult = { checked: 0, priceChanged: 0, stockChanged: 0, failed: [], remaining: Math.max(0, total - SYNC_BATCH) };
   for (const prod of products) {
@@ -369,7 +387,7 @@ export async function syncCjProducts(actor: AuditActor): Promise<SyncResult> {
       const priceChanged = Number(prod.priceAmount) !== price;
       const stockChanged = prod.stockQuantity !== stock;
       await prisma.$transaction(async (tx) => {
-        await tx.product.update({ where: { id: prod.id }, data: { priceAmount: price.toFixed(2), stockQuantity: stock } });
+        await tx.product.update({ where: { id: prod.id }, data: { priceAmount: price.toFixed(2), stockQuantity: stock, ...(prod.supplierVariantId !== v.vid ? { supplierVariantId: v.vid } : {}) } });
         if (stockChanged) await tx.stockMovement.create({ data: { productId: prod.id, change: stock - prod.stockQuantity, quantityAfter: stock, reason: 'ADMIN_SET', note: 'CJdropshipping stock sync', adminUserId: actor.id } });
         if (priceChanged) await recordAudit(tx, actor, { action: 'cj.price', entityType: 'Product', entityId: prod.id, summary: `CJ sync: price of "${prod.name}" ₦${Number(prod.priceAmount).toLocaleString('en-NG')} → ₦${price.toLocaleString('en-NG')} (cost US$${v.costUsd.toFixed(2)} + ${settings.markupPercent}% at ₦${rate.ngnPer}/US$).` });
       });

@@ -49,6 +49,13 @@ export CJ_API_BASE_URL="http://127.0.0.1:${CJ_MOCK_PORT}/api2.0/v1"
 export CJ_API_KEY="CJ-integration-mock-key"
 export CJ_MIN_INTERVAL_MS=0
 
+# Cloudflare Turnstile with Cloudflare's published TEST keys (always-pass site key/secret) verified
+# against a local mock Siteverify (scripts/turnstile-mock.mjs), so every protected form is exercised.
+export TURNSTILE_MOCK_PORT="${TURNSTILE_MOCK_PORT:-3196}"
+export TURNSTILE_SITE_KEY="1x00000000000000000000AA"
+export TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"
+export TURNSTILE_VERIFY_URL="http://127.0.0.1:${TURNSTILE_MOCK_PORT}/siteverify"
+
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
 
@@ -68,12 +75,15 @@ cleanup() {
 }
 trap cleanup EXIT
 
-for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK_PORT"; do
+for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK_PORT" "$TURNSTILE_MOCK_PORT"; do
   if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
     echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
     exit 1
   fi
 done
+
+node scripts/turnstile-mock.mjs > /tmp/flicker-turnstile-mock.log 2>&1 &
+PIDS+=($!)
 
 echo "==> Starting servers (storefront :$SF_PORT, admin :$ADMIN_PORT)"
 (cd apps/storefront && UPLOAD_DIR="$SF_UPLOAD_DIR" exec ../../node_modules/.bin/next start -p "$SF_PORT") > /tmp/flicker-storefront-test.log 2>&1 &

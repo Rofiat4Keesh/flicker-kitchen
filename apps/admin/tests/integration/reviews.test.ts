@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, prisma, STOREFRONT_URL, uid } from './helpers';
+import { call, loginAs, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
 let admin: string;
 
 async function sf(path: string, opts: { json?: unknown; cookie?: string } = {}) {
   const method = opts.json !== undefined ? 'POST' : 'GET';
-  const headers: Record<string, string> = { 'x-forwarded-for': `10.6.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+  const headers: Record<string, string> = { 'x-forwarded-for': `10.6.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, 'x-turnstile-token': TURNSTILE_TEST_TOKEN };
   if (opts.json !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: SF_ORIGIN });
   if (opts.cookie) headers.cookie = opts.cookie;
   const res = await fetch(`${STOREFRONT_URL}${path}`, { method, headers, body: opts.json !== undefined ? JSON.stringify(opts.json) : undefined, redirect: 'manual' });
