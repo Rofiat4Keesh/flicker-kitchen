@@ -4,6 +4,9 @@
 > production deployment has been performed. Dockerfiles are intentionally **not** included yet —
 > they are waiting on the DevOps team's preferred base image and Coolify setup. Production
 > deployment requires management approval.
+>
+> **Start here:** [COOLIFY.md](COOLIFY.md) is the step-by-step checklist (access needed, resources,
+> minimum variables, post-deploy checks).
 
 ## Architecture
 
