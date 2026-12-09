@@ -80,6 +80,16 @@ CAPTCHA and CJdropshipping (set as **secrets** where marked; never commit them):
 | `CJ_ORDER_MODE` | | ✔ | `sandbox` until live supplier orders are approved (default) |
 | `CJ_SUPPLIER_PAYMENTS` | | leave unset | `true` only after management approves real supplier payments |
 
+| `AUTOMATION_SECRET` | | ✔ | 32+ random characters (secret), e.g. `openssl rand -hex 32` |
+
+**Scheduled task** (Coolify → Admin service → Scheduled Tasks), every 30 minutes (`*/30 * * * *`):
+
+```
+curl -fsS -X POST -H "Authorization: Bearer $AUTOMATION_SECRET" http://127.0.0.1:3001/admin/api/automation/run
+```
+
+It refreshes CJ prices and stock and pulls CJ order status and tracking. The result appears in Admin → API & Integrations. Orders still need an admin to approve them.
+
 After deploying: in **Admin → CJdropshipping → Dispatch settings** check the CJ warehouse country (default CN) and, optionally, a fixed CJ shipping method.
 
 ## 4. After the first deploy: checks

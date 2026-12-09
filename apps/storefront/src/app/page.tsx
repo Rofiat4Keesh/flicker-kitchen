@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Icon, type IconName } from '@/components/Icons';
 import { FlameMark } from '@/components/Logo';
+import { placeholderImage } from '@/lib/placeholders';
 import ProductRail from '@/components/ProductRail';
 import SiteFooter from '@/components/SiteFooter';
 import SiteHeader from '@/components/SiteHeader';
@@ -95,7 +96,7 @@ export default async function HomePage() {
                       // Category images may be any https:// address set in the Admin Portal, so a plain img is used.
                       // eslint-disable-next-line @next/next/no-img-element
                       ? <img src={c.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                      : <FlameMark className="absolute left-1/2 top-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 opacity-60" />}
+                      : <img src={placeholderImage(c.name)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
                   </span>
                   <span className="mt-2 block text-sm font-semibold leading-tight text-flicker-indigo">{c.name}</span>
                   <span className="block text-[11px] text-stone-500">{c.productCount} item{c.productCount === 1 ? '' : 's'}</span>

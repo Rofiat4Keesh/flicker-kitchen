@@ -372,4 +372,29 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     assert.equal(so.shipment?.status, 'PENDING');
     assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: o.id } })).status, 'PAID');
   });
+
+  test('scheduled automation: refuses a wrong secret; syncs CJ stock, prices and tracking; never sends an order that awaits approval', async () => {
+    const url = `${STOREFRONT_URL}/admin/api/automation/run`;
+    assert.equal((await fetch(url, { method: 'POST' })).status, 401);
+    assert.equal((await fetch(url, { method: 'POST', headers: { authorization: 'Bearer wrong-secret-wrong-secret-wrong-secret' } })).status, 401);
+    const waiting = await cjOrder({ testPayment: false });
+    const shipped = await cjOrder({ testPayment: false });
+    const admin = await loginAs('ADMIN');
+    assert.equal((await act(admin.cookie!, shipped.id, { action: 'approve' })).status, 200);
+    const m = cjOrders.get(shipped.orderNumber)!;
+    m.orderStatus = 'SHIPPED'; m.trackNumber = 'CJAUTOTRACK9';
+    state.stockA = 64;
+    const c0 = state.createCalls;
+    const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } });
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ order status and tracking']);
+    assert.equal(state.createCalls, c0, 'automation never creates CJ orders');
+    assert.equal(await prisma.supplierOrder.count({ where: { orderId: waiting.id } }), 0, 'the unapproved order is still waiting');
+    assert.equal((await prisma.shipment.findFirstOrThrow({ where: { orderId: shipped.id } })).trackingNumber, 'CJAUTOTRACK9');
+    assert.equal((await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } })).stockQuantity, 64);
+    const integ = await call('/integrations', { cookie: (await loginAs('SUPER_ADMIN')).cookie });
+    assert.match(integ.body, /Scheduled automation/);
+    assert.doesNotMatch(integ.body, new RegExp(process.env.AUTOMATION_SECRET!));
+  });
 });

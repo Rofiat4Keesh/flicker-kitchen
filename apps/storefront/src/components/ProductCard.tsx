@@ -14,7 +14,7 @@ export default function ProductCard({ product, priority = false }: { product: St
     <article className="group relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-soft ring-1 ring-stone-100 transition hover:-translate-y-0.5 hover:shadow-lg">
       <div className="relative aspect-square overflow-hidden bg-[#eeeae1]">
         <Link href={href} tabIndex={-1} aria-hidden className="absolute inset-0">
-          <ProductImage src={product.image} alt={product.imageAlt ?? product.name} priority={priority} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className={`transition duration-500 group-hover:scale-105 ${soldOut ? 'opacity-60' : ''}`} />
+          <ProductImage category={product.category} src={product.image} alt={product.imageAlt ?? product.name} priority={priority} sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw" className={`transition duration-500 group-hover:scale-105 ${soldOut ? 'opacity-60' : ''}`} />
         </Link>
         <div className="pointer-events-none absolute left-2.5 top-2.5 flex flex-col items-start gap-1">
           {saving > 0 && <span className="rounded-full bg-flicker-orange px-2.5 py-1 text-[11px] font-bold text-flicker-indigo">−{saving}%</span>}

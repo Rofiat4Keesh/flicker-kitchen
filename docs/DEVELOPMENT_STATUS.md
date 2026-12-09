@@ -307,6 +307,18 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | Real CJ API (connectivity, imports, stock, sandbox orders) | **Not verified** | `CJ_API_KEY` is not available to this environment; every CJ test ran against a local mock built from CJ's documentation |
 | Coolify environment variables and deployment | **Blocked** | No Coolify URL or API token is available to this environment |
 
+## Step 22: placeholder tiles, photography brief, scheduled automation
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Branded **"Photo coming soon" tiles**: one text-free 1600 × 1600 tile per category (`public/placeholders/*.webp`). Shown only where a product or category has no photo, always labelled, never stored as a product image | Completed and verified | Unit test (category mapping, files present in both apps); integration suite |
+| **Photography brief** for the 200-product file: `docs/PRODUCT_PHOTOGRAPHY_BRIEF.md` + `docs/product-photography-shot-list.xlsx` (5 shots per product, backgrounds, lighting, export specs). Describes how to shoot, never what a product looks like: the file gives no colours, materials or finishes | Completed | Generated from the supplied spreadsheet |
+| **Supplier management** (create, edit, switch off, delete when unused; dispatch locations) | Already existed (Step 13), unchanged | Integration test in `shipping.test.ts` |
+| **Scheduled automation** `POST /admin/api/automation/run` (Bearer `AUTOMATION_SECRET`, constant-time check, one run at a time): CJ price/stock sync and CJ order status/tracking sync; last result on API & Integrations. Never approves, submits or pays supplier orders | Completed and verified (mock CJ) | Integration test: wrong/missing secret 401; stock and tracking updated; no CJ order created; unapproved order still waiting; secret not shown |
+| Email delivery | **Blocked** | Needs a chosen email provider and its credentials (none supplied). Customers see every update on their order page meanwhile |
+| Nigerian courier APIs | **Blocked** | Needs the chosen courier(s), their API documentation and credentials (none supplied). Couriers, rates and tracking numbers are maintained by staff |
+| Coolify variables and deployment | **Blocked** | No Coolify URL or API token in this environment |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |

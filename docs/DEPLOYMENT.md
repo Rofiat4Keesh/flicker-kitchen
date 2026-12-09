@@ -109,6 +109,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `CJ_SHIP_TO` | with CJ | `customer` (default, the only supported value): CJ ships straight to the customer's delivery address |
 | `CJ_ORDER_MODE` | with CJ | `sandbox` (default): approved orders become **CJ sandbox** orders (simulated: nothing bought or shipped). `live`: real CJ orders, and only for orders with a real (non-test) customer payment. Keep `sandbox` until management approves live supplier orders |
 | `CJ_SUPPLIER_PAYMENTS` | no | Leave unset. `true` makes the system pay CJ from the CJ balance right after an admin approves an order in **live** mode. Unset: staff pay each CJ order in the CJ account (sandbox payments are always simulated by CJ) |
+| `AUTOMATION_SECRET` | recommended | **Secret**, 32+ random characters (e.g. `openssl rand -hex 32`). Enables `POST /admin/api/automation/run` for the Coolify scheduled task: syncs CJ prices, stock, order status and tracking. It never approves, submits or pays supplier orders |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.
