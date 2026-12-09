@@ -9,14 +9,21 @@ export type NavItem = { href: string; label: string };
 
 /** Sections of the sidebar, in order. Items the signed-in role cannot use are already filtered out. */
 const GROUPS: { label: string; hrefs: string[] }[] = [
-  { label: 'Overview', hrefs: ['/'] },
-  { label: 'Sales', hrefs: ['/orders', '/customers', '/reviews'] },
-  { label: 'Catalogue', hrefs: ['/products', '/categories', '/inventory'] },
-  { label: 'Store setup', hrefs: ['/shipping', '/suppliers', '/currency', '/policies', '/cookies'] },
-  { label: 'Administration', hrefs: ['/users', '/audit', '/settings'] },
+  { label: 'Main', hrefs: ['/', '/notifications', '/orders', '/products', '/categories', '/inventory', '/customers', '/reviews'] },
+  { label: 'Money', hrefs: ['/payments', '/reports', '/currency'] },
+  { label: 'Team & Access', hrefs: ['/users', '/access-control', '/audit'] },
+  { label: 'System', hrefs: ['/system-health', '/emails', '/integrations', '/settings'] },
+  { label: 'More', hrefs: ['/shipping', '/suppliers', '/policies', '/cookies'] },
 ];
 
 const ICONS: Record<string, string> = {
+  '/notifications': 'M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0',
+  '/payments': 'M2 6h20v12H2zM2 10h20M6 15h4',
+  '/reports': 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
+  '/access-control': 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4',
+  '/system-health': 'M3 12h4l3-8 4 16 3-8h4',
+  '/emails': 'M3 5h18v14H3zM3 6l9 7 9-7',
+  '/integrations': 'M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0V7zM12 16v5',
   '/': 'M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10',
   '/orders': 'M6 7h12l-1 13H7L6 7zM9 7a3 3 0 016 0',
   '/customers': 'M16 19v-1a4 4 0 00-8 0v1M12 11a3 3 0 100-6 3 3 0 000 6zM20 19v-1a3 3 0 00-2-2.8M17 5.2a3 3 0 010 5.6',
@@ -68,7 +75,11 @@ export default function NavShell({ items, user, children }: { items: NavItem[]; 
   const byHref = new Map(items.map((i) => [i.href, i]));
   const grouped = GROUPS.map((g) => ({ label: g.label, items: g.hrefs.map((h) => byHref.get(h)).filter((i): i is NavItem => !!i) })).filter((g) => g.items.length);
   const ungrouped = items.filter((i) => !GROUPS.some((g) => g.hrefs.includes(i.href)));
-  if (ungrouped.length) grouped.push({ label: 'More', items: ungrouped });
+  if (ungrouped.length) {
+    const more = grouped.find((g) => g.label === 'More');
+    if (more) more.items.push(...ungrouped);
+    else grouped.push({ label: 'More', items: ungrouped });
+  }
 
   const nav = (
     <nav aria-label="Admin sections" className="space-y-5">

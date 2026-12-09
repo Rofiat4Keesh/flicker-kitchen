@@ -254,14 +254,31 @@ No online payment is taken. Orders are created as **Pending / Unpaid**, the deli
 | Coolify requirements documented (docs/COOLIFY.md) | Completed | Not deployed: no Coolify access from this environment |
 | PR #11 audit (MPGS test-only, provisional rates, policies) | Completed and verified | Already merged as 3b40915 before this request. Re-checked on main: only TEST merchant IDs accepted, live refused (unit tests); full integration suite passes (see below) |
 
+## Step 19: Admin sidebar sections and new admin pages
+
+Sidebar sections (in order): **Main** (Dashboard, Notifications, Orders, Products, Categories, Stock, Customers, Reviews), **Money** (Payments, Reports, Currency), **Team & Access** (Staff, Access Control, Activity), **System** (System Health, Emails, API & Integrations, Settings), **More** (Shipping, Suppliers, Policies, Cookie consent). Existing routes are reused: Stock = `/inventory`, Staff = `/users`, Activity = `/audit` (page headings renamed to match). No item appears twice, and every existing page, permission and integration is unchanged.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Sidebar regrouped; items still filtered per role on the server | Completed and verified | Integration test: section order, every requested label present, no duplicate links, Product Manager sees no Money / Team & Access / System. Playwright: desktop 1440 px and iPhone 13 drawer |
+| New permissions `reports:view` and `payments:view` (Super Admin, Admin, Finance Manager, Order Manager; not Product Manager or Support Staff) | Completed and verified | Unit tests. Granting Order Manager these is a default and can be changed in `apps/admin/src/lib/auth/permissions.ts` |
+| Reports (`/reports`): orders and value placed and paid per currency (never converted), by Lagos day, status, payment status, category, delivery state or country, top products; date range up to 366 days; CSV download (`/admin/api/reports/export`) with no names, emails, phones or street addresses, formula-injection safe | Completed and verified | Integration test: figures equal direct database counts; invalid or reversed dates fall back; CSV contains the fixture order and none of its contact details; 403 for roles without `reports:view`, 401 signed out |
+| Payments (`/payments`): every MPGS payment attempt (reference, amount, status, gateway result, verified time) with status filters and the gateway status | Completed and verified | Integration test with a fixture FAILED attempt. Read-only: refunds stay in the bank's MPGS portal |
+| Access Control (`/access-control`): the role × permission table rendered from the same code the server enforces, with active staff per role | Completed and verified | Integration test. Roles cannot be edited (fixed in this release); staff change roles on Staff |
+| Notifications (`/notifications`): live list of work needing attention (orders to dispatch, unpaid > 24 h, failed payments in 7 days, out-of-stock and low-stock products, reviews to moderate, Active products without images, unpublished policies), each shown only to roles that can act on it | Completed and verified | Integration test (Finance Manager sees failed payments; Product Manager does not). In-portal only: no email, SMS or push is sent |
+| System Health (`/system-health`, Super Admin): database response time, migrations applied or failed, upload storage, product image files, MPGS configuration, storefront connection check, server runtime | Completed and verified | Integration test (database and migrations OK). Playwright screenshot |
+| Emails (`/emails`, Super Admin): no email provider is configured. Lists each message the platform would send, how many such events happened in 30 days, and what happens instead | Completed and verified (status page) | Sending email is **not implemented**: needs an approved provider and credentials |
+| API & Integrations (`/integrations`, Super Admin): MPGS, MPGS notifications, test-dispatch switch, exchange-rate provider, couriers, suppliers, email, storefront health endpoint, Admin API; real status, no secrets | Completed and verified | Integration test checks no credentials appear |
+| Coolify deployment | Blocked | No Coolify URL or API token is available to this environment (see docs/COOLIFY.md) |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 48 tests, 48 passed (Step 17) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all 10 migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 89 tests, 89 passed (Step 17, database `fk_test_p26`) |
+| `npm run test:unit` | 50 tests, 50 passed (Step 19) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 94 tests, 94 passed (Step 19, database `fk_test_p31`) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

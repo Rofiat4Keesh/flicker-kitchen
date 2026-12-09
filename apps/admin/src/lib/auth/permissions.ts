@@ -22,6 +22,8 @@ export const PERMISSIONS = [
   'pricing:manage',
   'reviews:moderate',
   'shipping:manage',
+  'reports:view',
+  'payments:view',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -33,8 +35,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   // Everything except system settings. Admin-user management is limited to junior roles (see admin-users service).
   ADMIN: PERMISSIONS.filter((p) => p !== 'settings:view'),
   PRODUCT_MANAGER: ['dashboard:view', 'products:manage', 'categories:manage', 'inventory:manage', 'reviews:moderate'],
-  ORDER_MANAGER: ['dashboard:view', 'orders:view', 'orders:update', 'customers:view', 'inventory:manage', 'shipping:manage'],
-  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view', 'pricing:manage', 'shipping:manage'],
+  ORDER_MANAGER: ['dashboard:view', 'orders:view', 'orders:update', 'customers:view', 'inventory:manage', 'shipping:manage', 'reports:view', 'payments:view'],
+  FINANCE_MANAGER: ['dashboard:view', 'orders:view', 'customers:view', 'pricing:manage', 'shipping:manage', 'reports:view', 'payments:view'],
   SUPPORT_STAFF: ['dashboard:view', 'orders:view', 'customers:view', 'customers:support', 'reviews:moderate'],
 };
 
@@ -60,4 +62,26 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
   ORDER_MANAGER: 'Order Manager',
   FINANCE_MANAGER: 'Finance Manager',
   SUPPORT_STAFF: 'Support Staff',
+};
+
+/** Plain-English description of each permission, shown on the Access Control page. */
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  'dashboard:view': 'See the dashboard and notifications',
+  'products:manage': 'Add, edit, publish and archive products and images',
+  'categories:manage': 'Manage categories',
+  'inventory:manage': 'Adjust stock levels',
+  'orders:view': 'See orders',
+  'orders:update': 'Update order status, shipments and delivery quotes',
+  'customers:view': 'See customer records',
+  'customers:support': 'Customer support actions (password reset links)',
+  'adminUsers:manage': 'Manage staff accounts and see access control',
+  'settings:view': 'System settings, system health, emails and integrations',
+  'policies:manage': 'Edit policy drafts and cookie consent',
+  'policies:publish': 'Publish policies',
+  'audit:view': 'See the activity log',
+  'pricing:manage': 'Manage currencies and exchange rates',
+  'reviews:moderate': 'Moderate product reviews',
+  'shipping:manage': 'Manage shipping zones, couriers and suppliers',
+  'reports:view': 'See sales reports and download CSV exports',
+  'payments:view': 'See payment attempts and MPGS gateway results',
 };

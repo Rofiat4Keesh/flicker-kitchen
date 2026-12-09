@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { can, canManageRole, PERMISSIONS, ROLES } from '../../src/lib/auth/permissions';
+import { can, canManageRole, PERMISSION_LABELS, PERMISSIONS, ROLES } from '../../src/lib/auth/permissions';
 
 test('SUPER_ADMIN has every permission and can manage every role', () => {
   for (const p of PERMISSIONS) assert.equal(can('SUPER_ADMIN', p), true, p);
@@ -31,6 +31,21 @@ test('specialist roles only get their own area', () => {
     assert.equal(can(r, 'settings:view'), false, r);
     assert.equal(canManageRole(r, 'SUPPORT_STAFF'), false, r);
   }
+});
+
+test('reports and payments: finance and order managers, not product or support staff', () => {
+  for (const r of ['SUPER_ADMIN', 'ADMIN', 'FINANCE_MANAGER', 'ORDER_MANAGER'] as const) {
+    assert.equal(can(r, 'reports:view'), true, r);
+    assert.equal(can(r, 'payments:view'), true, r);
+  }
+  for (const r of ['PRODUCT_MANAGER', 'SUPPORT_STAFF'] as const) {
+    assert.equal(can(r, 'reports:view'), false, r);
+    assert.equal(can(r, 'payments:view'), false, r);
+  }
+});
+
+test('every permission has a plain-English label for the Access Control page', () => {
+  for (const p of PERMISSIONS) assert.ok(PERMISSION_LABELS[p]?.length > 5, p);
 });
 
 test('unknown roles get nothing', () => {

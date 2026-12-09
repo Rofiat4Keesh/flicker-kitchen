@@ -21,14 +21,24 @@ describe('role enforcement (server-side)', () => {
     const pm = await loginAs('PRODUCT_MANAGER');
     const html = (await call('/products', { cookie: pm.cookie })).body as string;
     const sidebar = html.slice(html.indexOf('data-testid="admin-sidebar"'));
-    assert.match(sidebar, />Catalogue</);
+    assert.match(sidebar, />Main</);
     assert.match(sidebar, /href="\/admin\/products"/);
-    assert.doesNotMatch(sidebar, /href="\/admin\/users"|href="\/admin\/orders"|>Administration</);
+    assert.doesNotMatch(sidebar, /href="\/admin\/users"|href="\/admin\/orders"|>Team &amp; Access<|>Money<|>System</);
     assert.match(sidebar, /aria-current="page"/);
     assert.match(sidebar, /Sign out/);
     const sa = await loginAs('SUPER_ADMIN');
     const all = (await call('/', { cookie: sa.cookie })).body as string;
-    for (const g of ['Overview', 'Sales', 'Catalogue', 'Store setup', 'Administration']) assert.match(all, new RegExp(`>${g}<`), g);
+    for (const g of ['Main', 'Money', 'Team &amp; Access', 'System', 'More']) assert.match(all, new RegExp(`>${g}<`), g);
+    // Each section appears once, each destination once (no duplicates), in the requested order.
+    const saSidebar = all.slice(all.indexOf('data-testid="admin-sidebar"'));
+    const groupOrder = ['Main', 'Money', 'Team &amp; Access', 'System', 'More'].map((g) => saSidebar.indexOf(`>${g}<`));
+    assert.deepEqual([...groupOrder].sort((a, b) => a - b), groupOrder);
+    for (const label of ['Stock', 'Reports', 'Payments', 'Staff', 'Access Control', 'Notifications', 'System Health', 'Emails', 'Activity', 'API &amp; Integrations']) assert.match(saSidebar, new RegExp(`>${label}<`), label);
+    const navStart = saSidebar.indexOf('aria-label="Admin sections"');
+    const desktopNav = saSidebar.slice(navStart, saSidebar.indexOf('</nav>', navStart));
+    const hrefs = [...desktopNav.matchAll(/href="(\/admin[^"]*)"/g)].map((m) => m[1]);
+    assert.equal(new Set(hrefs).size, hrefs.length, `duplicate links: ${hrefs.join(' ')}`);
+    for (const h of ['/admin/inventory', '/admin/users', '/admin/audit', '/admin/reports', '/admin/payments', '/admin/access-control', '/admin/notifications', '/admin/system-health', '/admin/emails', '/admin/integrations']) assert.ok(hrefs.includes(h), h);
   });
 
   test('specialist roles are limited to their own area (API 403, pages -> /forbidden)', async () => {
