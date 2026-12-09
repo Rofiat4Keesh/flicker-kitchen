@@ -69,6 +69,19 @@ Payments stay **off** unless these are set, and only in **test mode**:
 Live payments are not enabled and cannot be switched on by configuration: a live (non-TEST)
 merchant ID is refused until a code change approved by management.
 
+CAPTCHA and CJdropshipping (set as **secrets** where marked; never commit them):
+
+| Variable | Storefront | Admin | Value |
+| --- | --- | --- | --- |
+| `TURNSTILE_SITE_KEY` | ✔ | ✔ | Cloudflare Turnstile site key for the shop hostname |
+| `TURNSTILE_SECRET_KEY` | ✔ | ✔ | Turnstile secret (secret) |
+| `CJ_API_KEY` | | ✔ | CJdropshipping API key (secret) |
+| `CJ_SHIP_TO` | | ✔ | `customer` |
+| `CJ_ORDER_MODE` | | ✔ | `sandbox` until live supplier orders are approved (default) |
+| `CJ_SUPPLIER_PAYMENTS` | | leave unset | `true` only after management approves real supplier payments |
+
+After deploying: in **Admin → CJdropshipping → Dispatch settings** check the CJ warehouse country (default CN) and, optionally, a fixed CJ shipping method.
+
 ## 4. After the first deploy: checks
 
 | Check | Expected |

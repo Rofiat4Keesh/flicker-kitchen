@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, prisma, STOREFRONT_URL, uid } from './helpers';
+import { call, loginAs, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
 const MERCHANT = process.env.MPGS_MERCHANT_ID ?? 'TESTMOCKMERCHANT';
@@ -20,7 +20,7 @@ const orderAs = new Map<string, Partial<{ status: string; result: string; amount
 
 async function sf(path: string, opts: { json?: unknown; origin?: string | null; headers?: Record<string, string>; raw?: string } = {}) {
   const post = opts.json !== undefined || opts.raw !== undefined;
-  const headers: Record<string, string> = { 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, ...(opts.headers ?? {}) };
+  const headers: Record<string, string> = { 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, 'x-turnstile-token': TURNSTILE_TEST_TOKEN, ...(opts.headers ?? {}) };
   if (post) headers['content-type'] = 'application/json';
   const origin = opts.origin === undefined ? SF_ORIGIN : opts.origin;
   if (post && origin) headers.origin = origin;

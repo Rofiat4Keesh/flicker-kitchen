@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { btnDark, Field, FormMessage } from './Field';
+import { useTurnstile } from './Turnstile';
 
 type Eligibility = { eligible: boolean; reason: 'signin' | 'already' | 'not_purchased' | null; status?: string };
 
@@ -16,6 +17,7 @@ export default function ReviewForm({ productId }: { productId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<Record<string, string[]>>({});
   const [done, setDone] = useState(false);
+  const ts = useTurnstile('product_review');
 
   useEffect(() => {
     fetch(`/api/reviews/eligibility?productId=${encodeURIComponent(productId)}`, { cache: 'no-store' }).then((r) => r.json()).then((b) => setElig(b.data)).catch(() => {});
@@ -34,9 +36,10 @@ export default function ReviewForm({ productId }: { productId: string }) {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setError(null);
-    const res = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId, rating, title, body }) });
+    const res = await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId, rating, title, body, turnstileToken: ts.token }) });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
+    ts.reset();
     if (!res.ok) { setError(data.error ?? 'Could not send your review.'); setFe(data.fieldErrors ?? {}); return; }
     setDone(true);
   }
@@ -64,8 +67,9 @@ export default function ReviewForm({ productId }: { productId: string }) {
         {fe.body && <p className="mt-1 text-xs font-medium text-[#9a4528]">{fe.body.join(' ')}</p>}
       </div>
       <p className="text-xs text-stone-500">Shown with your first name and last initial after our team checks it.</p>
+      {ts.widget}
       <FormMessage error={error} />
-      <button type="submit" className={btnDark} disabled={busy}>{busy ? 'Sending…' : 'Submit review'}</button>
+      <button type="submit" className={btnDark} disabled={busy || !ts.ready}>{busy ? 'Sending…' : 'Submit review'}</button>
     </form>
   );
 }

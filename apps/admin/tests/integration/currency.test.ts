@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, prisma, STOREFRONT_URL, uid } from './helpers';
+import { call, loginAs, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
 let admin: string;
 
 async function sf(path: string, json?: unknown) {
-  const headers: Record<string, string> = { 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+  const headers: Record<string, string> = { 'x-forwarded-for': `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, 'x-turnstile-token': TURNSTILE_TEST_TOKEN };
   if (json !== undefined) Object.assign(headers, { 'content-type': 'application/json', origin: SF_ORIGIN });
   const res = await fetch(`${STOREFRONT_URL}${path}`, { method: json !== undefined ? 'POST' : 'GET', headers, body: json !== undefined ? JSON.stringify(json) : undefined });
   return { status: res.status, body: await res.json().catch(() => null) };

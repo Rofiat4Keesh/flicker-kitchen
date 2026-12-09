@@ -3,20 +3,23 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from './api-client';
 import { FormMessage, TextField } from './form';
+import { useTurnstile } from './Turnstile';
 
 export default function LoginForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
+  const ts = useTurnstile('admin_login');
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
-    const res = await api('/auth/login', { json: { email: fd.get('email'), password: fd.get('password') } });
+    const res = await api('/auth/login', { json: { email: fd.get('email'), password: fd.get('password'), turnstileToken: ts.token } });
     setBusy(false);
+    ts.reset();
     if (!res.ok) {
       setError(res.error);
       setFieldErrors(res.fieldErrors ?? {});
@@ -40,8 +43,9 @@ export default function LoginForm() {
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <TextField label="Email" name="email" type="email" autoComplete="username" required error={fieldErrors.email} />
       <TextField label="Password" name="password" type="password" autoComplete="current-password" required error={fieldErrors.password} />
+      {ts.widget}
       <FormMessage error={error} />
-      <button type="submit" className="fk-btn-primary w-full py-2.5" disabled={busy}>
+      <button type="submit" className="fk-btn-primary w-full py-2.5" disabled={busy || !ts.ready}>
         {busy ? 'Signing in…' : 'Sign in'}
       </button>
     </form>

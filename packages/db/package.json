@@ -17,7 +17,8 @@
     "./health": "./src/health.ts",
     "./countries": "./src/countries.ts",
     "./shipping-settings": "./src/shipping-settings.ts",
-    "./payments": "./src/payments.ts"
+    "./payments": "./src/payments.ts",
+    "./turnstile": "./src/turnstile.ts"
   },
   "engines": {
     "node": ">=20.9.0"

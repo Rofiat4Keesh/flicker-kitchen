@@ -1,6 +1,7 @@
 /** Small helpers shared by the Storefront's API route handlers. */
 import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
+import { tokenFrom, TURNSTILE_MESSAGES, verifyTurnstile } from '@flicker/db/turnstile';
 
 export class HttpError extends Error {
   constructor(public status: number, message: string, public fieldErrors?: Record<string, string[] | undefined>) {
@@ -95,4 +96,10 @@ export class RateLimiter {
   reset(key: string) {
     this.hits.delete(key);
   }
+}
+
+/** Cloudflare Turnstile: refuses the request unless the security check token is valid (when enabled). */
+export async function requireTurnstile(req: Request, body: unknown) {
+  const r = await verifyTurnstile(tokenFrom(body, req.headers), clientIp(req));
+  if (!r.ok) throw new HttpError(r.reason === 'unavailable' ? 503 : 400, TURNSTILE_MESSAGES[r.reason]);
 }

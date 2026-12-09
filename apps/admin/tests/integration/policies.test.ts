@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, prisma, STOREFRONT_URL, uid } from './helpers';
+import { call, loginAs, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 const SF_ORIGIN = new URL(STOREFRONT_URL).origin;
 const REQUIRED = ['terms', 'privacy', 'cookies', 'billing', 'shipping', 'order-processing', 'returns', 'cancellation', 'warranty', 'complaints', 'acceptable-use', 'faq'];
@@ -8,7 +8,7 @@ let admin: string;
 
 async function sf(path: string, opts: { json?: unknown; cookie?: string; origin?: string | null } = {}) {
   const method = opts.json !== undefined ? 'POST' : 'GET';
-  const headers: Record<string, string> = { 'x-forwarded-for': `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}` };
+  const headers: Record<string, string> = { 'x-forwarded-for': `10.8.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`, 'x-turnstile-token': TURNSTILE_TEST_TOKEN };
   if (opts.json !== undefined) headers['content-type'] = 'application/json';
   if (opts.cookie) headers.cookie = opts.cookie;
   const origin = opts.origin === undefined ? SF_ORIGIN : opts.origin;
