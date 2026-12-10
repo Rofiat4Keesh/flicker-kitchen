@@ -9,18 +9,20 @@ import { Checkbox, FormMessage, SelectField, TextArea, TextField } from './form'
  * the same-origin API, the field is cleared straight after, and no API ever sends a saved value back.
  */
 
-export type ProviderOption = { key: string; serviceName: string; category: string; fixedEnvironment: string | null; fields: { name: string; label: string; type: string; hint?: string }[] };
+export type ProviderOption = { key: string; serviceName: string; category: string; fixedEnvironment: string | null; fields: { name: string; label: string; type: string; hint?: string; display?: 'full'; choices?: string[] }[] };
+export type LinkOption = { key: string; name: string; kind: 'supplier' | 'courier' };
 
 const CATEGORIES: [string, string][] = [['PAYMENT', 'Payment'], ['SHIPPING', 'Shipping'], ['SUPPLIER', 'Supplier'], ['EMAIL', 'Email'], ['SECURITY', 'Security'], ['ANALYTICS', 'Analytics'], ['OTHER', 'Other']];
 const TYPES: [string, string][] = [['API_KEY', 'API Key'], ['SECRET_KEY', 'Secret Key'], ['USERNAME', 'Username'], ['PASSWORD', 'Password'], ['SMTP', 'SMTP'], ['WEBHOOK', 'Webhook']];
 
 type FE = Record<string, string[]>;
 
-export function AddCredential({ providers, keyReady }: { providers: ProviderOption[]; keyReady: boolean }) {
+export function AddCredential({ providers, links = [], keyReady }: { providers: ProviderOption[]; links?: LinkOption[]; keyReady: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState(providers[0]?.key ?? 'other');
   const known = providers.find((p) => p.key === provider) ?? null;
+  const link = links.find((l) => l.key === provider) ?? null;
   const [serviceName, setServiceName] = useState('');
   const [category, setCategory] = useState('SHIPPING');
   const [type, setType] = useState('API_KEY');
@@ -36,8 +38,9 @@ export function AddCredential({ providers, keyReady }: { providers: ProviderOpti
   const pick = (key: string) => {
     setProvider(key);
     const p = providers.find((x) => x.key === key);
-    setName(p?.fields[0]?.name ?? '');
+    setName(p?.fields[0]?.name ?? (key.includes(':') ? 'API_KEY' : ''));
     if (p?.fixedEnvironment) setEnvironment(p.fixedEnvironment);
+    setValue('');
     setFe({});
   };
   const field = known?.fields.find((f) => f.name === name);
@@ -53,8 +56,8 @@ export function AddCredential({ providers, keyReady }: { providers: ProviderOpti
           setBusy(true); setError(null); setSuccess(null);
           const res = await api('/integrations/credentials', {
             json: {
-              provider: known ? known.key : 'other', serviceName: known ? known.serviceName : serviceName,
-              category: known ? known.category : category, type: known ? field?.type ?? type : type,
+              provider: known ? known.key : link ? link.key : 'other', serviceName: known ? known.serviceName : link ? link.name : serviceName,
+              category: known ? known.category : link ? (link.kind === 'supplier' ? 'SUPPLIER' : 'SHIPPING') : category, type: known ? field?.type ?? type : type,
               name, value, environment, description: description || null,
             },
           });
@@ -62,21 +65,23 @@ export function AddCredential({ providers, keyReady }: { providers: ProviderOpti
           setValue(''); // never keep the secret after sending it
           if (!res.ok) { setError(res.error); setFe(res.fieldErrors ?? {}); return; }
           setFe({}); setDescription('');
-          setSuccess('Credential saved and encrypted. Use Test connection to verify it.');
+          setSuccess(field?.display === 'full' ? 'Setting saved. Use Test connection to verify it.' : 'Credential saved and encrypted. Use Test connection to verify it.');
           router.refresh();
         }}>
           {!keyReady && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Saving is disabled: CREDENTIALS_ENCRYPTION_KEY is not set on the Admin service.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField label="Integration / service" value={provider} onChange={(e) => pick(e.target.value)} error={fe.provider}>
               {providers.map((p) => <option key={p.key} value={p.key}>{p.serviceName}</option>)}
-              <option value="other">Other service (courier, analytics…)</option>
+              {links.some((l) => l.kind === 'supplier') && <optgroup label="Supplier / reseller">{links.filter((l) => l.kind === 'supplier').map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}</optgroup>}
+              {links.some((l) => l.kind === 'courier') && <optgroup label="Courier">{links.filter((l) => l.kind === 'courier').map((l) => <option key={l.key} value={l.key}>{l.name}</option>)}</optgroup>}
+              <option value="other">Other service (analytics…)</option>
             </SelectField>
-            {known ? (
-              <TextField label="Category" value={CATEGORIES.find(([k]) => k === known.category)?.[1] ?? known.category} readOnly />
+            {known || link ? (
+              <TextField label="Category" value={CATEGORIES.find(([k]) => k === (known ? known.category : link!.kind === 'supplier' ? 'SUPPLIER' : 'SHIPPING'))?.[1] ?? ''} readOnly />
             ) : (
               <TextField label="Service name" required maxLength={80} value={serviceName} onChange={(e) => setServiceName(e.target.value)} error={fe.serviceName} hint="e.g. GIG Logistics" />
             )}
-            {!known && (
+            {!known && !link && (
               <SelectField label="Category" value={category} onChange={(e) => setCategory(e.target.value)} error={fe.category}>
                 {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </SelectField>
@@ -100,7 +105,16 @@ export function AddCredential({ providers, keyReady }: { providers: ProviderOpti
               <option value="PRODUCTION">Production</option>
             </SelectField>
           </div>
-          <TextField label="Credential value" required type="password" autoComplete="new-password" spellCheck={false} maxLength={4096} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint={`${field?.hint ? `${field.hint}. ` : ''}Encrypted before it is stored. After saving, only the last few characters are shown.`} data-testid="credential-value" />
+          {field?.choices ? (
+            <SelectField label="Value" value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint={field.hint} data-testid="credential-value">
+              <option value="">Choose…</option>
+              {field.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+            </SelectField>
+          ) : field?.display === 'full' ? (
+            <TextField label="Value" required spellCheck={false} maxLength={200} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint={`${field.hint ? `${field.hint}. ` : ''}Not a secret: shown in full after saving (stored encrypted like every credential).`} data-testid="credential-value" />
+          ) : (
+            <TextField label="Credential value" required type="password" autoComplete="new-password" spellCheck={false} maxLength={4096} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint={`${field?.hint ? `${field.hint}. ` : ''}Encrypted before it is stored. After saving, only the last few characters are shown.`} data-testid="credential-value" />
+          )}
           <TextArea label="Description (optional)" rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} error={fe.description} />
           <FormMessage error={error} success={success} />
           <button className="fk-btn-primary" disabled={busy || !keyReady}>{busy ? 'Saving…' : 'Save credential'}</button>
@@ -110,12 +124,12 @@ export function AddCredential({ providers, keyReady }: { providers: ProviderOpti
   );
 }
 
-export function CredentialActions({ id, label, description, isActive }: { id: string; label: string; description: string | null; isActive: boolean }) {
+export function CredentialActions({ id, label, description, isActive, visible = false, current = '', choices = null }: { id: string; label: string; description: string | null; isActive: boolean; visible?: boolean; current?: string; choices?: string[] | null }) {
   const router = useRouter();
   const [mode, setMode] = useState<'none' | 'edit' | 'replace'>('none');
   const [desc, setDesc] = useState(description ?? '');
   const [active, setActive] = useState(isActive);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(visible ? current : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fe, setFe] = useState<FE>({});
@@ -124,7 +138,7 @@ export function CredentialActions({ id, label, description, isActive }: { id: st
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         <button type="button" className="fk-btn-secondary !px-3 !py-1 text-xs" onClick={() => setMode(mode === 'edit' ? 'none' : 'edit')} aria-expanded={mode === 'edit'}>Edit</button>
-        <button type="button" className="fk-btn-secondary !px-3 !py-1 text-xs" onClick={() => setMode(mode === 'replace' ? 'none' : 'replace')} aria-expanded={mode === 'replace'}>Replace</button>
+        <button type="button" className="fk-btn-secondary !px-3 !py-1 text-xs" onClick={() => setMode(mode === 'replace' ? 'none' : 'replace')} aria-expanded={mode === 'replace'}>{visible ? 'Change' : 'Replace'}</button>
         <button type="button" className="fk-btn-danger !px-3 !py-1 text-xs" disabled={busy} onClick={async () => {
           if (!window.confirm(`Delete the credential "${label}"? Integrations using it stop working until a new one is saved. This cannot be undone.`)) return;
           setBusy(true);
@@ -154,12 +168,20 @@ export function CredentialActions({ id, label, description, isActive }: { id: st
           setBusy(true);
           const res = await api(`/integrations/credentials/${id}`, { method: 'PUT', json: { value } });
           setBusy(false);
-          setValue('');
+          if (!visible) setValue('');
           if (!res.ok) { setError(res.error); setFe(res.fieldErrors ?? {}); return; }
           done();
         }}>
-          <TextField label="New value" type="password" autoComplete="new-password" spellCheck={false} required maxLength={4096} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint="Rotates the credential: the old value is overwritten and never shown." />
-          <button className="fk-btn-primary !px-3 !py-1 text-xs" disabled={busy}>Replace value</button>
+          {choices ? (
+            <SelectField label="New value" value={value} onChange={(e) => setValue(e.target.value)} error={fe.value}>
+              {choices.map((c) => <option key={c} value={c}>{c}</option>)}
+            </SelectField>
+          ) : visible ? (
+            <TextField label="New value" spellCheck={false} required maxLength={200} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} />
+          ) : (
+            <TextField label="New value" type="password" autoComplete="new-password" spellCheck={false} required maxLength={4096} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint="Rotates the credential: the old value is overwritten and never shown." />
+          )}
+          <button className="fk-btn-primary !px-3 !py-1 text-xs" disabled={busy}>{visible ? 'Save value' : 'Replace value'}</button>
         </form>
       )}
       <FormMessage error={error} />
@@ -167,7 +189,7 @@ export function CredentialActions({ id, label, description, isActive }: { id: st
   );
 }
 
-export function ProviderControls({ provider, environment, fixedEnvironment, testable }: { provider: string; environment: string; fixedEnvironment: string | null; testable: boolean }) {
+export function ProviderControls({ provider, environment, fixedEnvironment, testable, switchable = false, enabled = true }: { provider: string; environment: string; fixedEnvironment: string | null; testable: boolean; switchable?: boolean; enabled?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
@@ -188,6 +210,16 @@ export function ProviderControls({ provider, environment, fixedEnvironment, test
             <option value="PRODUCTION">Production</option>
           </select>
         </label>
+        {switchable && (
+          <button type="button" className={enabled ? 'fk-btn-secondary' : 'fk-btn-primary'} disabled={busy} data-testid={`switch-${provider}`} aria-pressed={enabled} onClick={async () => {
+            if (enabled && !window.confirm('Switch this integration off? Its credentials are kept, but it stops being used until you switch it on again.')) return;
+            setBusy(true); setError(null); setResult(null);
+            const res = await api('/integrations/switch', { method: 'PUT', json: { provider, enabled: !enabled } });
+            setBusy(false);
+            if (!res.ok) return setError(res.error);
+            router.refresh();
+          }}>{enabled ? 'Switch off' : 'Switch on'}</button>
+        )}
         {testable && (
           <button type="button" className="fk-btn-secondary" disabled={busy} data-testid={`test-${provider}`} onClick={async () => {
             setBusy(true); setError(null); setResult(null);
@@ -202,5 +234,28 @@ export function ProviderControls({ provider, environment, fixedEnvironment, test
       {result && <p role="status" className={`text-sm ${result.ok ? 'text-emerald-700' : 'text-[#9a4528]'}`}>{result.ok ? 'Connected: ' : 'Failed: '}{result.message}</p>}
       <FormMessage error={error} />
     </div>
+  );
+}
+
+/** Real delivery test: sends one email with the settings in use (same path as order emails). */
+export function TestEmail() {
+  const [to, setTo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [fe, setFe] = useState<FE>({});
+  return (
+    <form className="flex flex-wrap items-end gap-2" noValidate onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true); setError(null); setSuccess(null);
+      const res = await api('/integrations/test-email', { json: { to } });
+      setBusy(false);
+      if (!res.ok) { setError(res.error); setFe(res.fieldErrors ?? {}); return; }
+      setFe({}); setSuccess(`Test email sent to ${to}. Check that inbox (and spam).`);
+    }}>
+      <div className="min-w-56 flex-1"><TextField label="Send a test email to" type="email" required maxLength={254} value={to} onChange={(e) => setTo(e.target.value)} error={fe.to} /></div>
+      <button className="fk-btn-secondary" disabled={busy} data-testid="send-test-email">{busy ? 'Sending…' : 'Send test email'}</button>
+      <div className="w-full"><FormMessage error={error} success={success} /></div>
+    </form>
   );
 }

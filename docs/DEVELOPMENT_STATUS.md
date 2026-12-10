@@ -371,6 +371,21 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | Duplicate records (same provider, environment and name) are refused with a pointer to Replace | Completed and verified | |
 | Deployment and `CREDENTIALS_ENCRYPTION_KEY` in Coolify | **Blocked** | No Coolify access from this environment |
 
+### Step 26: Expanded API & Integrations settings
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| **SMTP email card**: SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_FROM_NAME, SMTP_FROM_EMAIL, SMTP_REPLY_TO added next to the existing SMTP_USER / SMTP_PASSWORD (no duplicates). Each field is checked (host name, port 1–65535, true/false, email addresses, safe sender name). The settings are stored encrypted like every credential; non-secret settings are also shown in full, and the user name and password stay masked. Editable in place (“Change”) | Completed and verified | `integration-settings.test.ts`, unit tests |
+| SMTP settings used by **both apps** for real delivery: Admin “Send test email” and the Storefront password-reset email go out with the saved server, login, sender name/address and reply-to | Completed and verified against the local SMTP server stand-in | Mail captured by `scripts/smtp-mock.mjs` |
+| **Resend SMTP** via the SMTP card (smtp.resend.com, 465/TLS, user resend, password = API key); **Resend (API key)** card kept as the alternative (supplies password + documented SMTP settings, takes precedence; fields it supplies show “Set by Resend (API key)”) | Completed and verified (smtp.resend.com redirected to the stand-in in tests) | Real Resend not contacted from this environment. There is no Resend HTTP API transport in the codebase; “Resend API” means the API-key-as-SMTP-password card |
+| **Turnstile** site key (shown in full) and secret key (masked); **Switch off / on** without deleting keys; both apps follow (Admin at once, Storefront within the refresh interval). Verified forms: Admin sign-in; Storefront sign-in, registration, password reset (request and new password), checkout, reviews, order tracking | Completed and verified | Audited as `integration.switch` |
+| **CJdropshipping** switch: off stops every CJ call (import, sync, orders); imported products stay | Completed and verified | |
+| **Resellers / suppliers** on the page: add, edit, enable/disable using the existing supplier forms; API credentials can be attached to a specific supplier (encrypted, linked to the supplier record) | Completed and verified | The full API integration (catalogue, inventory, orders, tracking) exists for **CJdropshipping only**. Other suppliers: **Not implemented** (their credentials are stored for future integrations) |
+| **Couriers and shipping rates**: add, edit, enable/disable using the existing courier forms; tracking link template; zone/rate summary linked to Shipping (where methods, zones and weight-band rates are configured); per-courier API credentials | Completed and verified | **No courier rate or tracking API is connected** (Not implemented): no courier provider has been chosen and capabilities are not invented |
+| **MPGS**: unchanged; test gateway only, live merchant profiles refused, real card payments disabled | Completed and verified (existing tests) | |
+| **Exchange rates**: status (automatic/manual, last success/error) shown on API & Integrations for Admin and Super Admin; settings stay on Currency | Completed and verified | |
+| Deployment | Not deployed | Waiting for approval; needs CREDENTIALS_ENCRYPTION_KEY on both Coolify services (Step 25) |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -380,6 +395,7 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | `npm run test:unit` | 72 tests, 72 passed (Step 23) |
 | `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 112 tests, 112 passed (Step 23, database `fk_test_p38`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock; SMTP against a local mock server that stores messages) |
 | `npm run test:unit` + `npm run test:integration` (Step 25) | Unit 81 of 81 passed; integration 121 of 121 passed (fresh database `fk_test_c4`, both apps rebuilt). Browser check of Admin → API & Integrations (Playwright, Admin role): a CJ key added through the form is cleared from the field, never appears in the page, and shows as `••••••••` + last 4; no page errors |
+| `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

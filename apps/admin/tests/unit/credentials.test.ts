@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { afterEach, describe, test } from 'node:test';
 import { runtimeEnv, setCredentialOverlay, settingSource } from '@flicker/db/credential-runtime';
-import { CredentialKeyError, customProviderKey, decryptValue, encryptionKey, encryptionKeyStatus, encryptValue, hintFor, maskedValue, normaliseFieldName, PROVIDERS } from '@flicker/db/credentials';
+import { CredentialKeyError, customProviderKey, decryptValue, encryptionKey, encryptionKeyStatus, encryptValue, checkFieldValue, displayHint, displayValue, hintFor, maskedValue, normaliseFieldName, PROVIDERS } from '@flicker/db/credentials';
 import { paymentConfig } from '@flicker/db/payments';
 import { smtpStatus } from '@flicker/db/smtp';
-import { turnstileSiteKey } from '@flicker/db/turnstile';
+import { turnstileSiteKey, turnstileSwitchedOff } from '@flicker/db/turnstile';
 
 const keyB64 = randomBytes(32).toString('base64');
 const keyHex = randomBytes(32).toString('hex');
@@ -92,5 +92,58 @@ describe('runtime overlay: Admin-saved credentials reach the integrations', () =
       for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];
       Object.assign(process.env, before);
     }
+  });
+});
+
+describe('integration settings catalogue: SMTP fields, display and switches', () => {
+  afterEach(() => setCredentialOverlay({}, {}));
+
+  test('SMTP email card has every SMTP_* setting exactly once, and no setting is defined twice for one provider', () => {
+    const smtp = PROVIDERS.find((p) => p.key === 'smtp')!;
+    assert.deepEqual(smtp.fields.map((f) => f.env).sort(), ['SMTP_FROM_EMAIL', 'SMTP_FROM_NAME', 'SMTP_HOST', 'SMTP_PASSWORD', 'SMTP_PORT', 'SMTP_REPLY_TO', 'SMTP_SECURE', 'SMTP_USER']);
+    for (const p of PROVIDERS) assert.equal(new Set(p.fields.map((f) => f.env)).size, p.fields.length, p.key);
+    // Resend stays as the API-key alternative and only supplies the password + documented SMTP settings.
+    const resend = PROVIDERS.find((p) => p.key === 'resend')!;
+    assert.deepEqual(resend.fields.map((f) => f.env), ['SMTP_PASSWORD']);
+    assert.deepEqual(resend.implies, { SMTP_HOST: 'smtp.resend.com', SMTP_PORT: '465', SMTP_SECURE: 'true', SMTP_USER: 'resend' });
+  });
+
+  test('non-secret settings are shown in full; secrets only by their last characters', () => {
+    assert.equal(displayHint('smtp', 'HOST', 'smtp.resend.com'), 'smtp.resend.com');
+    assert.equal(displayValue('smtp', 'HOST', 'smtp.resend.com'), 'smtp.resend.com');
+    assert.equal(displayValue('smtp', 'FROM_EMAIL', displayHint('smtp', 'FROM_EMAIL', 'orders@qch.fyi')), 'orders@qch.fyi');
+    const secret = 're_abcdefghijklmnopqrstuv1234';
+    assert.equal(displayHint('smtp', 'PASSWORD', secret), '1234');
+    assert.equal(displayValue('smtp', 'PASSWORD', displayHint('smtp', 'PASSWORD', secret)), '••••••••1234');
+    assert.equal(displayValue('smtp', 'USERNAME', displayHint('smtp', 'USERNAME', 'resend')), '••••••••');
+    assert.equal(displayValue('cj', 'API_KEY', displayHint('cj', 'API_KEY', 'CJ-key-0000000000009999')), '••••••••9999');
+  });
+
+  test('field checks refuse malformed values', () => {
+    assert.equal(checkFieldValue('smtp', 'HOST', 'smtp.resend.com'), null);
+    assert.match(checkFieldValue('smtp', 'HOST', 'https://smtp.resend.com')!, /host name/);
+    assert.equal(checkFieldValue('smtp', 'PORT', '465'), null);
+    assert.match(checkFieldValue('smtp', 'PORT', '70000')!, /port/);
+    assert.equal(checkFieldValue('smtp', 'SECURE', 'false'), null);
+    assert.match(checkFieldValue('smtp', 'SECURE', 'yes')!, /true, false/);
+    assert.match(checkFieldValue('smtp', 'FROM_EMAIL', 'not-an-email')!, /valid email/);
+    assert.match(checkFieldValue('smtp', 'FROM_NAME', 'Bad\r\nBcc: x@y.z')!, /80 characters/);
+    assert.match(checkFieldValue('resend', 'API_KEY', 'sk_live')!, /re_/);
+    assert.equal(checkFieldValue('some-courier', 'API_KEY', 'anything'), null);
+  });
+
+  test('Admin-saved SMTP settings drive smtpStatus (host, port, TLS, sender, reply-to)', () => {
+    setCredentialOverlay({ SMTP_HOST: 'smtp.resend.com', SMTP_PORT: '2587', SMTP_SECURE: 'false', SMTP_USER: 'resend', SMTP_PASSWORD: 're_x', SMTP_FROM_NAME: 'Flicker Orders', SMTP_FROM_EMAIL: 'orders@qch.fyi', SMTP_REPLY_TO: 'help@qch.fyi' }, {});
+    const s = smtpStatus();
+    assert.ok(s.enabled);
+    assert.deepEqual({ ...s.config, password: undefined }, { host: 'smtp.resend.com', port: 2587, secure: false, user: 'resend', password: undefined, fromName: 'Flicker Orders', fromEmail: 'orders@qch.fyi', replyTo: 'help@qch.fyi' });
+  });
+
+  test('Turnstile switched off in the Admin: no challenge even with both keys set', () => {
+    setCredentialOverlay({ TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA' }, {});
+    assert.equal(turnstileSiteKey(), '1x00000000000000000000AA');
+    setCredentialOverlay({ TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA', TURNSTILE_ENABLED: 'false' }, {});
+    assert.equal(turnstileSiteKey(), null);
+    assert.equal(turnstileSwitchedOff(), true);
   });
 });

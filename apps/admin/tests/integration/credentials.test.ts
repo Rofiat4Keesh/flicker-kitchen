@@ -181,7 +181,14 @@ describe('API & Integrations: encrypted credentials', () => {
     assert.equal(t.body.data.ok, false);
     assert.match(t.body.data.message, /login refused: 535/);
 
-    // Other SMTP server with the mock's real login: connected, and no email is sent.
+    // SMTP email card configured for Resend SMTP (smtp.resend.com is redirected to the local mock in tests,
+    // which requires its own login): connected, and no email is sent.
+    t = await testConn('smtp');
+    assert.equal(t.body.data.ok, false);
+    assert.match(t.body.data.message, /Missing: SMTP server/, 'Test environment has no SMTP settings yet');
+    for (const [name, value] of [['HOST', 'smtp.resend.com'], ['PORT', '465'], ['SECURE', 'true'], ['FROM_EMAIL', 'orders@qch.fyi']]) {
+      assert.equal((await call('/api/integrations/credentials', { cookie: admin, json: { provider: 'smtp', serviceName: '', category: 'EMAIL', type: 'SMTP', environment: 'TEST', name, value } })).status, 201, name);
+    }
     await create(admin, { provider: 'smtp', name: 'USERNAME', value: process.env.SMTP_USER! });
     await create(admin, { provider: 'smtp', name: 'PASSWORD', value: process.env.SMTP_PASSWORD! });
     t = await testConn('smtp');
