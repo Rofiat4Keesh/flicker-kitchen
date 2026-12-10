@@ -4,7 +4,7 @@ What is needed to put FLICKER (Storefront + Admin Portal) on Coolify, who has to
 to check the result. The full reference (every variable, routing options, migrations) is in
 [DEPLOYMENT.md](DEPLOYMENT.md).
 
-> **Status (9 December 2026): not deployed.** The development environment has no access to a
+> **Status (10 December 2026): not deployed.** Both apps were built from `main` without a database and started against a fresh PostgreSQL 16 database (migrations, first Super Admin, health check and `/admin` sign-in through the Storefront all worked); Coolify itself has not been tested. The development environment has no access to a
 > Coolify instance (no URL, no API token, no server credentials), so no deployment has been made
 > from it. `flickerkitchensyn.com` currently serves a separate WordPress site (`/api/health` and
 > `/admin/login` return 404) and `staging.flickerkitchensyn.com` has no DNS record. DNS has not been
@@ -54,7 +54,8 @@ Deploy the **Admin Portal first** (it creates the tables), then the Storefront.
 | `ADMIN_INTERNAL_URL` | ✔ (build + run) | | `http://<admin-service>:3001` |
 | `ADMIN_SUPERADMIN_EMAIL` / `ADMIN_SUPERADMIN_PASSWORD` / `ADMIN_SUPERADMIN_NAME` | | ✔ first deploy | Temporary password, changed at first sign-in; delete the password variable afterwards |
 | `ADMIN_ADMIN_EMAIL` / `ADMIN_ADMIN_PASSWORD` / `ADMIN_ADMIN_NAME` | | optional | Same |
-| `NODE_ENV` | ✔ | ✔ | `production` |
+| `NODE_ENV` | ✔ run time only | ✔ run time only | `production`. **Do not tick "Build variable"**: at build time it makes `npm ci` skip the dev packages (Tailwind, PostCSS) and the build fails with `Cannot find module 'tailwindcss'` |
+| `NIXPACKS_NODE_VERSION` | ✔ | ✔ | `22` (recommended: the version the builds and tests are run on; `engines` only says `>=20.9.0`) |
 
 Payments stay **off** unless these are set, and only in **test mode**:
 
@@ -103,6 +104,12 @@ Check: **Admin → Emails** shows "SMTP connected" and the sender; use **Send te
 
 ```
 curl -fsS -X POST -H "Authorization: Bearer $AUTOMATION_SECRET" http://127.0.0.1:3001/admin/api/automation/run
+```
+
+If the container has no `curl`, use Node (always present) instead:
+
+```
+node -e "fetch('http://127.0.0.1:3001/admin/api/automation/run',{method:'POST',headers:{Authorization:'Bearer '+process.env.AUTOMATION_SECRET}}).then(r=>{console.log(r.status);process.exit(r.ok?0:1)},e=>{console.error(e.message);process.exit(1)})"
 ```
 
 It refreshes CJ prices and stock, pulls CJ order status and tracking, and retries emails that failed to send. The result appears in Admin → API & Integrations. Orders still need an admin to approve them.
