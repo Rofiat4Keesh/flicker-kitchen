@@ -67,7 +67,7 @@ export function FormMessage({ error, success }: { error?: string | null; success
   return (
     <div aria-live="polite">
       {error && <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 ring-1 ring-rose-200">{error}</p>}
-      {success && !error && <p className="rounded-xl bg-flicker-grey/70 px-4 py-3 text-sm font-medium text-flicker-indigo">{success}</p>}
+      {success && !error && <p role="status" className="rounded-xl bg-flicker-grey/70 px-4 py-3 text-sm font-medium text-flicker-indigo">{success}</p>}
     </div>
   );
 }

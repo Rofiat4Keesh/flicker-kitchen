@@ -154,7 +154,7 @@ describe('CJdropshipping integration (mock API)', () => {
 
   test('import creates and publishes a product priced at CJ cost + 10% in naira, with stock, weight, size and copied images; no duplicates', async () => {
     const fin = await loginAs('FINANCE_MANAGER');
-    const today = new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
+    const today = new Date().toISOString().slice(0, 10); // UTC date: never in the future, whatever the time of day
     assert.equal((await call('/api/currency/rates', { cookie: fin.cookie, json: { rate: '1500', source: 'CJ test rate', observedAt: today } })).status, 201);
     const rate = await usdRate();
     assert.ok(rate);

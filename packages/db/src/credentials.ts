@@ -9,7 +9,7 @@
  * accepted for decryption while rotating the key; values are re-encrypted with the current key when saved.
  */
 import { isEmailAddress } from './smtp';
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
 
 type Env = Record<string, string | undefined>;
 
@@ -127,7 +127,12 @@ function parseKey(raw: string | undefined): EncryptionKey | null {
     const b = Buffer.from(v.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
     if (b.length === 32) key = b;
   }
-  if (!key) throw new CredentialKeyError('CREDENTIALS_ENCRYPTION_KEY must be 32 random bytes, as 64 hex characters or base64 (e.g. openssl rand -base64 32).');
+  if (!key) {
+    // Any other value (a password-manager passphrase, openssl rand -hex 16, base64 of another length…) is
+    // accepted when it is long enough to be a strong secret: a 32-byte key is derived from it with HKDF-SHA256.
+    if (v.length < 32) throw new CredentialKeyError(`CREDENTIALS_ENCRYPTION_KEY is too short (${v.length} characters): use at least 32 random characters, e.g. the output of openssl rand -base64 32.`);
+    key = Buffer.from(hkdfSync('sha256', Buffer.from(v, 'utf8'), Buffer.from('flicker-credentials-v1'), Buffer.from('aes-256-gcm'), 32));
+  }
   // The id identifies which key encrypted a value without revealing anything about the key.
   return { key, id: createHash('sha256').update('flicker-credential-key:').update(key).digest('hex').slice(0, 12) };
 }

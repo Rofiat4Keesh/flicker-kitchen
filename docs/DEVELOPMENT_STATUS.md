@@ -386,6 +386,17 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | **Exchange rates**: status (automatic/manual, last success/error) shown on API & Integrations for Admin and Super Admin; settings stay on Currency | Completed and verified | |
 | Deployment | Not deployed | Waiting for approval; needs CREDENTIALS_ENCRYPTION_KEY on both Coolify services (Step 25) |
 
+### Step 27: “Save credential” button disabled (fix)
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| Cause: the button was disabled whenever the Admin server could not load `CREDENTIALS_ENCRYPTION_KEY` (missing, or set in a format other than 64 hex / 32-byte base64, e.g. a passphrase or `openssl rand -hex 16`). No form field or validation rule disabled it; the message always said “not set”, even for a rejected format | Fixed | |
+| Button now disabled only while a request runs; the exact key problem is shown in the form and the server refuses with the same reason (nothing saved, typed secret cleared) | Completed and verified | Browser check with no key |
+| Any key of at least 32 characters accepted (HKDF-SHA256 derivation); existing hex/base64 keys unchanged | Completed and verified | Unit tests |
+| Storefront key check: `/api/health` reports the one-way key id; the page warns when the Storefront has no key or a different one | Completed and verified | Browser check with mismatched keys; `credentials-ui.test.ts` |
+| Required vs optional: description optional (empty saves as none); for catalogue integrations only the value is required; for other services the service name, credential name and value; empty values are reported next to the field | Completed and verified | `credentials-ui.test.ts`: add, save, edit, replace and change in a real browser |
+| Existing test `cj.test.ts` dated a rate “now + 1 hour”, which fails between 23:00 and 24:00 UTC (future dates are refused); now uses today's UTC date | Fixed | |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -396,6 +407,7 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 112 tests, 112 passed (Step 23, database `fk_test_p38`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock; SMTP against a local mock server that stores messages) |
 | `npm run test:unit` + `npm run test:integration` (Step 25) | Unit 81 of 81 passed; integration 121 of 121 passed (fresh database `fk_test_c4`, both apps rebuilt). Browser check of Admin → API & Integrations (Playwright, Admin role): a CJ key added through the form is cleared from the field, never appears in the page, and shows as `••••••••` + last 4; no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
+| `npm run test:unit` + `npm run test:integration` (Step 27) | Unit 88 of 88 passed; integration 129 of 129 passed (fresh database `fk_test_c8`; build from the same code). Browser: Admin with no key (button enabled, exact reason, nothing saved); Storefront with a different key (warning shown) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
