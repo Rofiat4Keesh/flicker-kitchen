@@ -228,51 +228,69 @@ Do not fabricate test results or claim successful integrations without evidence.
 
 Clearly distinguish between implemented functionality and functionality that has been verified.
 
-## 9. EXTERNAL SERVICES AND MANAGEMENT APPROVALS
+## 9. EXTERNAL SERVICES AND INTEGRATION CONFIGURATION
+Claude is authorised to configure, implement, enable and test all approved integrations using credentials already available in Coolify.
 
-Respect all existing business and operational restrictions.
+This includes:
 
-Keep the following inactive until explicitly approved:
+CJdropshipping API 2.0.
 
-- Live payment processing.
-- Real financial transactions.
-- Automatic supplier ordering.
-- Production supplier integrations.
-- Unverified shipping services.
-- Unverified international shipping rates.
-- Production deployment.
-- Changes to live credentials or production configurations.
+Cloudflare Turnstile.
 
-Use sandbox or controlled simulation for testing.
+Resend email.
 
-Verify external provider responses server-side.
+Scheduled automation.
 
-If credentials, permissions or external services are unavailable, document the exact blocker and continue implementing everything that can safely be completed.
+Shipping and courier integrations where credentials are available.
 
-Never invent external service capabilities, prices, delivery commitments or business rules.
+Production application configuration.
 
-## 10. GIT AND CHANGE MANAGEMENT
+Do not leave an integration disabled simply because it requires configuration or deployment.
 
-Work within the existing Git repository.
+Verify that environment variables are correctly mapped to the running application containers. Restart or redeploy services when necessary.
 
-Before making changes:
+Distinguish between an enabled integration and an enabled financial transaction.
 
-- Check the current branch.
-- Check the working tree.
-- Identify existing commits and pull requests.
-- Preserve unrelated user changes.
+Mandatory financial safeguards:
 
-Use appropriately named development branches.
+Keep MPGS in test mode until explicitly authorised to accept real payments.
 
-Keep commits focused and descriptive.
+Preserve Admin approval before every CJ supplier order.
 
-Do not overwrite another branch's work.
+Never automatically initiate supplier payments before approval.
 
-Do not merge pull requests, push to a protected production branch or deploy to production without the required authorisation.
+Never allow scheduled automation to bypass approval.
 
-Preserve existing pull-request dependencies and review requirements.
+Do not invent credentials, shipping rates or external service capabilities.
 
-Provide a clear summary of the changes made.
+
+## 10. GIT, RELEASE AND DEPLOYMENT AUTHORISATION
+
+Claude is authorised to independently:
+
+Create development branches.
+
+Implement and fix functionality.
+
+Run tests and resolve failures.
+
+Commit and push completed changes.
+
+Create and merge pull requests when all required checks pass.
+
+Deploy completed changes through the existing Coolify project.
+
+Configure existing production environment variables where authorised access is available.
+
+Redeploy applications when configuration changes require it.
+
+Perform post-deployment testing.
+
+Preserve unrelated changes and existing business data.
+
+Do not switch hosting providers. Use the existing Coolify infrastructure.
+
+Do not report a deployment as successful until both Storefront and Admin have been verified.
 
 ## 11. DEVELOPMENT DOCUMENTATION
 
@@ -340,30 +358,21 @@ Use these status classifications:
 - Blocked.
 - Requires management approval.
 
-## 13. APPROVAL AND EXECUTION BOUNDARIES
+## 13. APPROVAL AND AUTONOMOUS EXECUTION
 
-Follow the approval requirements in the main Flicker Kitchen project instruction.
+Claude is authorised to proceed with all remaining approved development, integration, configuration, testing and deployment work without repeatedly requesting routine approvals.
 
-During Phase 0:
+The Phase 0 audit requirement must not prevent implementation of already-approved features.
 
-- Conduct the comprehensive project audit.
-- Inspect the repository and existing implementation.
-- Produce the required audit documentation.
-- Identify risks, missing functionality and dependencies.
-- Present the implementation roadmap.
-- Identify management decisions and approvals required.
+Use existing project documentation and previously approved decisions as the source of truth.
 
-**Do not begin Phase 1 implementation until explicit approval is received.**
+Where credentials and access are available, complete the actual configuration and verification.
 
-After Phase 0 approval, execute the authorised development phases systematically.
+Where external access or credentials are unavailable, continue all independent work and report the precise blocker.
 
-Do not repeatedly request approval for ordinary technical decisions that are already covered by the approved specifications.
+Only decisions involving new financial commitments, live customer payment activation, changes to supplier payment safeguards, destructive database operations or changes to approved business requirements require further management approval.
 
-Use safe and maintainable defaults where appropriate.
-
-When a decision genuinely requires management approval, document it and continue with independent tasks that do not depend on that decision.
-
-Do not ask me to perform coding, file creation, debugging, installation or infrastructure tasks that you can safely execute using the available tools.
+Do not stop completed implementation work at the documentation or recommendation stage.
 
 ## 14. FINAL DELIVERY STANDARD
 
