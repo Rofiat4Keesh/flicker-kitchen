@@ -17,6 +17,7 @@
  * order from MPGS and records the verified result. MPGS can also send a notification, which is checked
  * with the shared notification secret and then verified the same way.
  */
+import { runtimeEnv } from './credential-runtime';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const DEFAULT_MPGS_GATEWAY = 'https://test-gateway.mastercard.com';
@@ -46,7 +47,7 @@ function gatewayAllowed(raw: string) {
   return u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === 'localhost');
 }
 
-export function paymentConfig(env: Env = process.env): PaymentConfig {
+export function paymentConfig(env: Env = runtimeEnv()): PaymentConfig {
   const merchantId = (env.MPGS_MERCHANT_ID ?? '').trim();
   const apiPassword = (env.MPGS_API_PASSWORD ?? '').trim();
   if (!merchantId || !apiPassword) return { enabled: false, reason: 'NOT_CONFIGURED' };
@@ -140,6 +141,25 @@ export type MpgsOrder = {
 };
 
 /** Retrieve Order: the authoritative payment result for an order ID. */
+/**
+ * "Test connection": asks MPGS for an order that cannot exist. Valid merchant credentials get an
+ * "order not found" style error back; wrong credentials get HTTP 401/403. No payment is created.
+ */
+export async function verifyMpgsCredentials(cfg: MpgsConfig, f: Fetch = fetch): Promise<{ ok: boolean; message: string }> {
+  const url = `${cfg.gatewayUrl}/api/rest/version/${cfg.apiVersion}/merchant/${encodeURIComponent(cfg.merchantId)}/order/fk-connection-check-${Date.now()}`;
+  let res: Response;
+  try {
+    res = await f(url, { headers: { Authorization: `Basic ${Buffer.from(`merchant.${cfg.merchantId}:${cfg.apiPassword}`).toString('base64')}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  } catch (e) {
+    return { ok: false, message: `MPGS could not be reached: ${e instanceof Error ? e.message : 'network error'}.` };
+  }
+  const body = (await res.json().catch(() => null)) as { result?: string; error?: { cause?: string; explanation?: string } } | null;
+  if (res.status === 401 || res.status === 403) return { ok: false, message: `MPGS refused the merchant ID or API password (HTTP ${res.status}${body?.error?.explanation ? `: ${body.error.explanation}` : ''}).` };
+  if (!body) return { ok: false, message: `MPGS returned an unexpected response (HTTP ${res.status}).` };
+  if (res.ok || body.error?.cause === 'INVALID_REQUEST') return { ok: true, message: `MPGS accepted the test merchant credentials (gateway answered: ${body.error?.explanation ?? body.result ?? 'OK'}).` };
+  return { ok: false, message: `MPGS answered HTTP ${res.status}: ${body.error?.cause ?? 'error'}${body.error?.explanation ? ` – ${body.error.explanation}` : ''}.` };
+}
+
 export function retrieveOrder(cfg: MpgsConfig, orderId: string, f?: Fetch) {
   if (!validOrderId(orderId)) throw new MpgsError(400, 'Invalid order reference.');
   return mpgs<MpgsOrder>(cfg, 'GET', `/order/${encodeURIComponent(orderId)}`, undefined, f);

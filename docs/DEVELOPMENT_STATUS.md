@@ -355,6 +355,22 @@ Management instruction (10 December 2026): use only the existing Flicker Kitchen
 
 Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 passed; `npm run test:integration` 112 of 112 passed (fresh PostgreSQL 16 database).
 
+## Step 25: API & Integrations credential management
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| **Admin → API & Integrations** (Super Admin and Admin, permission `integrations:manage`, enforced on every API route and the page): “Add a Credential”, one card per integration (CJdropshipping API 2.0, Resend SMTP, other SMTP server, Cloudflare Turnstile, MPGS) with environment in use, field sources (saved here / Coolify variable / missing), status and Test connection; table of saved credentials with service, category, type, environment, status, masked key, Edit / Replace / Delete | Completed and verified | `credentials.test.ts`; other roles get 403 / forbidden page |
+| Form: integration or other service (couriers, analytics…), category (Payment, Shipping, Supplier, Email, Security, Analytics, Other), type (API Key, Secret Key, Username, Password, SMTP, Webhook), credential name, value, environment (Test / Production), description | Completed and verified | |
+| **Encryption**: AES-256-GCM, random IV, provider/environment/name as authenticated data, key only in `CREDENTIALS_ENCRYPTION_KEY` (Coolify, both services); previous key accepted during rotation. Table `IntegrationCredential` (migration `20261215000000_integration_credentials`, additive only) stores ciphertext, IV, tag, key id and the last characters | Completed and verified | Unit tests: round trip, no plaintext in ciphertext, moved/altered values refused, wrong key refused without revealing the value, rotation |
+| **No plaintext exposure**: no API, page, audit entry, error or log contains a saved value; values are cleared from the browser form after sending; only `••••••••` + last 4 (long values) / 2 (medium) / none (short) is shown; saved values can never be retrieved | Completed and verified | Integration test checks create/list/test responses, the page HTML, the audit log and the database row |
+| **Audit**: create, edit, replace (rotation), delete, environment change and connection tests are logged without values | Completed and verified | |
+| **Used by the real integrations**: both servers load saved credentials into server memory at start-up and every 30 s (and the Admin immediately after a change); they override the matching Coolify variables (CJ_API_KEY, SMTP_* for Resend/SMTP, TURNSTILE_*, MPGS_* test). CJ access tokens are renewed when the key is rotated. Storefront code never receives them in the browser | Completed and verified | Integration test: a Turnstile secret saved in the Admin is used by the Storefront within the refresh interval; deleting it restores the Coolify variable |
+| **Status**: Configured (saved, not tested since the last change), Connected / Failed (last Test connection for the current value), Inactive (switched off, or saved for the environment not in use), Missing credentials per integration. Saving never marks an integration connected; replacing a value clears its test result | Completed and verified | |
+| **Test connection** (real provider requests): CJ token exchange; Cloudflare Siteverify secret check; MPGS authenticated lookup of a non-existent order (401 = refused); Resend / SMTP connect + TLS + login, no email sent. Other services (couriers) are stored for their future integrations and report that no automatic test exists | Completed and verified against local stand-ins | Real providers not contacted from this environment |
+| **MPGS** stays test-only: production MPGS credentials can be stored but are marked Inactive, never loaded and never tested; switching MPGS to Production is refused | Completed and verified | |
+| Duplicate records (same provider, environment and name) are refused with a pointer to Replace | Completed and verified | |
+| Deployment and `CREDENTIALS_ENCRYPTION_KEY` in Coolify | **Blocked** | No Coolify access from this environment |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -363,6 +379,7 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | `npm run build:storefront`, `npm run build:admin` | passed |
 | `npm run test:unit` | 72 tests, 72 passed (Step 23) |
 | `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 112 tests, 112 passed (Step 23, database `fk_test_p38`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock; SMTP against a local mock server that stores messages) |
+| `npm run test:unit` + `npm run test:integration` (Step 25) | Unit 81 of 81 passed; integration 121 of 121 passed (fresh database `fk_test_c4`, both apps rebuilt). Browser check of Admin → API & Integrations (Playwright, Admin role): a CJ key added through the form is cleared from the field, never appears in the page, and shows as `••••••••` + last 4; no page errors |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

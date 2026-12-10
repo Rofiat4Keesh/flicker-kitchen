@@ -11,6 +11,8 @@
  * - Imported products are published (Active) straight away with CJ's images, stock, weight and size.
  * - Customer orders are sent to CJ only after an admin approves them (see cj-orders.ts).
  */
+import { createHash } from 'node:crypto';
+import { runtimeEnv } from '@flicker/db/credential-runtime';
 import { prisma } from '@flicker/db';
 import { getEffectiveRates } from '@flicker/db/rates';
 import { deleteUpload, getMaxUploadBytes, saveImage } from '@flicker/db/storage';
@@ -41,7 +43,7 @@ export function cjBaseUrl(): string {
 
 /** The key as Coolify passes it: surrounding whitespace or quotes (a common copy-paste slip) are ignored. */
 export function cjApiKey(): string | null {
-  const v = process.env.CJ_API_KEY?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  const v = runtimeEnv().CJ_API_KEY?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   return v ? v : null;
 }
 
@@ -139,7 +141,7 @@ export async function usdRate(): Promise<{ ngnPer: number; source: string; obser
 
 type Envelope<T> = { code: number; result?: boolean; success?: boolean; message?: string | null; data: T; requestId?: string };
 
-let token: { value: string; expiresAt: number } | null = null;
+let token: { value: string; expiresAt: number; keyHash: string } | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 let lastCall = 0;
 
@@ -189,14 +191,36 @@ async function raw<T>(method: 'GET' | 'POST', path: string, opts: { query?: Reco
 }
 
 async function accessToken(): Promise<string> {
-  if (token && token.expiresAt > Date.now() + 60_000) return token.value;
   const apiKey = cjApiKey();
-  if (!apiKey) throw new ServiceError(503, 'CJdropshipping is not configured. Set CJ_API_KEY on the Admin Portal service.');
+  if (!apiKey) throw new ServiceError(503, 'CJdropshipping is not configured. Save the CJ API key in API & Integrations or set CJ_API_KEY on the Admin Portal service.');
+  // A rotated key (Admin → API & Integrations) gets its own token.
+  const keyHash = createHash('sha256').update(apiKey).digest('hex');
+  if (token && token.keyHash === keyHash && token.expiresAt > Date.now() + 60_000) return token.value;
   const data = await raw<{ accessToken: string; accessTokenExpiryDate?: string }>('POST', '/authentication/getAccessToken', { body: { apiKey }, auth: false });
   if (!data?.accessToken) throw new CjError('CJdropshipping did not return an access token.');
   const exp = Date.parse(data.accessTokenExpiryDate ?? '');
-  token = { value: data.accessToken, expiresAt: Number.isFinite(exp) ? exp : Date.now() + 24 * 3600_000 };
+  token = { value: data.accessToken, expiresAt: Number.isFinite(exp) ? exp : Date.now() + 24 * 3600_000, keyHash };
   return token.value;
+}
+
+/**
+ * "Test connection" for a given key: exchanges it for an access token (CJ's own authentication endpoint).
+ * CJ limits how often a token can be requested, so a rate-limit answer is reported as such. The key and the
+ * token are never returned.
+ */
+export async function verifyCjApiKey(apiKey: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const data = await raw<{ accessToken: string; accessTokenExpiryDate?: string }>('POST', '/authentication/getAccessToken', { body: { apiKey }, auth: false });
+    if (!data?.accessToken) return { ok: false, message: 'CJdropshipping did not return an access token.' };
+    if (apiKey === cjApiKey()) {
+      const exp = Date.parse(data.accessTokenExpiryDate ?? '');
+      token = { value: data.accessToken, expiresAt: Number.isFinite(exp) ? exp : Date.now() + 24 * 3600_000, keyHash: createHash('sha256').update(apiKey).digest('hex') };
+    }
+    return { ok: true, message: `CJdropshipping accepted the API key and issued an access token${data.accessTokenExpiryDate ? ` (valid until ${data.accessTokenExpiryDate.slice(0, 10)})` : ''}.` };
+  } catch (e) {
+    const m = e instanceof Error ? e.message : 'CJdropshipping could not be reached.';
+    return { ok: false, message: m.split(apiKey).join('[hidden]') };
+  }
 }
 
 /** Authenticated call; on an authentication error the token is renewed once. */

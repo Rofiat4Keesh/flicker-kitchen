@@ -25,7 +25,7 @@ const NAV: (NavItem & { permission: Permission })[] = [
   // System
   { href: '/system-health', label: 'System Health', permission: 'settings:view' },
   { href: '/emails', label: 'Emails', permission: 'settings:view' },
-  { href: '/integrations', label: 'API & Integrations', permission: 'settings:view' },
+  { href: '/integrations', label: 'API & Integrations', permission: 'integrations:manage' },
   { href: '/settings', label: 'Settings', permission: 'settings:view' },
   // More
   { href: '/shipping', label: 'Shipping', permission: 'shipping:manage' },
