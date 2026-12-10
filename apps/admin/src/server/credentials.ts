@@ -8,10 +8,10 @@
  *    successful answer from the provider for the value currently saved.
  */
 import { prisma, type CredentialEnvironment, type IntegrationCredential, type Prisma } from '@flicker/db';
-import { activeEnvironments, ENVIRONMENTS_SETTING, refreshCredentials } from '@flicker/db/credential-store';
+import { activeEnvironments, ENVIRONMENTS_SETTING, integrationSwitches, refreshCredentials, SWITCHES_SETTING } from '@flicker/db/credential-store';
 import { overlayStatus, runtimeEnv } from '@flicker/db/credential-runtime';
 import {
-  CATEGORY_LABEL, CredentialKeyError, customProviderKey, decryptValue, encryptionKeyStatus, encryptValue, ENVIRONMENT_LABEL, hintFor, maskedValue,
+  CATEGORY_LABEL, checkFieldValue, CredentialKeyError, customProviderKey, decryptValue, displayHint, displayValue, encryptionKeyStatus, encryptValue, ENVIRONMENT_LABEL,
   normaliseFieldName, PROVIDERS, providerByKey, TYPE_LABEL, type Category, type CredentialTypeName, type EnvironmentName,
 } from '@flicker/db/credentials';
 import { paymentConfig, verifyMpgsCredentials } from '@flicker/db/payments';
@@ -29,7 +29,15 @@ export type PublicCredential = {
   name: string; label: string; environment: EnvironmentName; environmentLabel: string; description: string | null; masked: string; isActive: boolean;
   status: CredentialStatus; statusNote: string | null; testMessage: string | null; testedAt: string | null; valueUpdatedAt: string;
   createdByName: string; updatedByName: string; updatedAt: string; known: boolean;
+  /** Non-secret setting shown in full (host, port, sender…); its current value may be edited in place. */
+  visible: boolean; choices: string[] | null; linkedTo: { kind: 'supplier' | 'courier'; id: string } | null;
 };
+
+/** Credentials can be attached to a supplier/reseller or courier record: provider "supplier:<id>" / "courier:<id>". */
+export function linkOf(provider: string): { kind: 'supplier' | 'courier'; id: string } | null {
+  const m = /^(supplier|courier):([A-Za-z0-9_-]{1,64})$/.exec(provider);
+  return m ? { kind: m[1] as 'supplier' | 'courier', id: m[2] } : null;
+}
 
 function wrapKeyError<T>(fn: () => T): T {
   try {
@@ -54,12 +62,14 @@ function statusOf(row: IntegrationCredential, envs: Record<string, EnvironmentNa
 function toPublic(row: IntegrationCredential, envs: Record<string, EnvironmentName>): PublicCredential {
   const p = providerByKey(row.provider);
   const s = statusOf(row, envs);
+  const field = p?.fields.find((f) => f.name === row.name);
   return {
     id: row.id, provider: row.provider, serviceName: row.serviceName, category: row.category, categoryLabel: CATEGORY_LABEL[row.category], type: row.type, typeLabel: TYPE_LABEL[row.type],
     name: row.name, label: p?.fields.find((f) => f.name === row.name)?.label ?? row.name, environment: row.environment, environmentLabel: ENVIRONMENT_LABEL[row.environment],
-    description: row.description, masked: maskedValue(row.hint), isActive: row.isActive, status: s.status, statusNote: s.note,
+    description: row.description, masked: displayValue(row.provider, row.name, row.hint), isActive: row.isActive, status: s.status, statusNote: s.note,
     testMessage: row.testedAt && row.testedAt >= row.valueUpdatedAt ? row.testMessage : null, testedAt: row.testedAt && row.testedAt >= row.valueUpdatedAt ? row.testedAt.toISOString() : null,
     valueUpdatedAt: row.valueUpdatedAt.toISOString(), createdByName: row.createdByName, updatedByName: row.updatedByName, updatedAt: row.updatedAt.toISOString(), known: !!p,
+    visible: field?.display === 'full', choices: field?.choices ?? null, linkedTo: linkOf(row.provider),
   };
 }
 
@@ -80,16 +90,26 @@ async function lastTests(): Promise<Record<string, LastTest>> {
 
 /** Each catalogue integration: environment in use, where each field comes from, what is missing, overall status. */
 export async function providerOverview() {
-  const [rows, envs, tests] = await Promise.all([prisma.integrationCredential.findMany({ where: { provider: { in: PROVIDERS.map((p) => p.key) } } }), activeEnvironments(), lastTests()]);
+  const [rows, envs, tests, switches] = await Promise.all([prisma.integrationCredential.findMany({ where: { provider: { in: PROVIDERS.map((p) => p.key) } } }), activeEnvironments(), lastTests(), integrationSwitches()]);
+  // Settings another integration supplies while it is in use (e.g. a Resend API key sets the SMTP server and login).
+  const impliedBy: Record<string, string> = {};
+  for (const q of PROVIDERS) {
+    if (!q.implies || !rows.some((r) => r.provider === q.key && r.environment === envs[q.key] && r.isActive)) continue;
+    for (const k of Object.keys(q.implies)) impliedBy[k] = q.serviceName;
+    for (const f of q.fields) impliedBy[f.env] = q.serviceName;
+  }
   return PROVIDERS.map((p) => {
     const env = envs[p.key];
     const fields = p.fields.map((f) => {
       const row = rows.find((r) => r.provider === p.key && r.name === f.name && r.environment === env);
-      let from: 'admin' | 'admin-inactive' | 'environment' | 'missing';
-      if (row && row.isActive) from = 'admin';
+      let from: 'admin' | 'admin-inactive' | 'environment' | 'implied' | 'missing';
+      const implied = impliedBy[f.env] && impliedBy[f.env] !== p.serviceName ? impliedBy[f.env] : null;
+      if (implied) from = 'implied';
+      else if (row && row.isActive) from = 'admin';
       else if (process.env[f.env]?.trim()) from = 'environment';
       else from = row ? 'admin-inactive' : 'missing';
-      return { name: f.name, label: f.label, required: f.required, env: f.env, from, masked: row ? maskedValue(row.hint) : null };
+      const shown = f.display === 'full' && from === 'environment' ? (process.env[f.env]?.trim() ?? '').slice(0, 200) : null;
+      return { name: f.name, label: f.label, required: f.required, env: f.env, from, impliedBy: implied, masked: row ? displayValue(p.key, f.name, row.hint) : shown };
     });
     const missing = fields.filter((f) => f.required && (f.from === 'missing' || f.from === 'admin-inactive')).map((f) => f.label);
     const test = tests[`${p.key}:${env}`];
@@ -102,6 +122,7 @@ export async function providerOverview() {
       key: p.key, serviceName: p.serviceName, category: p.category, categoryLabel: CATEGORY_LABEL[p.category], summary: p.summary, testable: p.testable,
       environment: env, environmentLabel: ENVIRONMENT_LABEL[env], fixedEnvironment: p.fixedEnvironment ?? null, fields, missing, status, lastTest: validTest,
       savedCount: rows.filter((r) => r.provider === p.key).length,
+      switchable: !!p.switchable, enabled: p.switchable ? switches[p.key] !== false : true,
     };
   });
 }
@@ -120,7 +141,17 @@ export type CreateInput = {
 };
 
 /** Resolves the provider key and checks the field against the catalogue for known integrations. */
-function resolve(input: Pick<CreateInput, 'provider' | 'serviceName' | 'category' | 'type' | 'name' | 'environment'>) {
+async function resolve(input: Pick<CreateInput, 'provider' | 'serviceName' | 'category' | 'type' | 'name' | 'environment'>) {
+  const link = input.provider ? linkOf(input.provider) : null;
+  if (link) {
+    const rec = link.kind === 'supplier'
+      ? await prisma.supplier.findUnique({ where: { id: link.id }, select: { name: true } })
+      : await prisma.courier.findUnique({ where: { id: link.id }, select: { name: true } });
+    if (!rec) throw new ServiceError(400, 'Please correct the highlighted fields.', { provider: [`That ${link.kind} no longer exists.`] });
+    const name = normaliseFieldName(input.name);
+    if (!name) throw new ServiceError(400, 'Please correct the highlighted fields.', { name: ['Enter a credential name, e.g. API_KEY.'] });
+    return { provider: `${link.kind}:${link.id}`, serviceName: rec.name, category: (link.kind === 'supplier' ? 'SUPPLIER' : 'SHIPPING') as Category, type: input.type, name, known: null };
+  }
   const known = input.provider ? providerByKey(input.provider) : null;
   if (input.provider && !known && input.provider !== 'other') throw new ServiceError(400, 'Unknown integration.', { provider: ['Choose an integration from the list, or Other.'] });
   if (known) {
@@ -141,16 +172,18 @@ function checkValue(provider: string, name: string, environment: EnvironmentName
   if (provider === 'mpgs' && name === 'MERCHANT_ID' && environment === 'TEST' && !/^TEST[A-Za-z0-9_-]{1,36}$/.test(value)) {
     throw new ServiceError(400, 'Please correct the highlighted fields.', { value: ['MPGS test merchant IDs start with TEST (live payments are not approved).'] });
   }
-  if (provider === 'resend' && !/^re_[A-Za-z0-9_]+$/.test(value)) {
-    throw new ServiceError(400, 'Please correct the highlighted fields.', { value: ['A Resend API key starts with re_.'] });
-  }
+  const problem = checkFieldValue(provider, name, value);
+  if (problem) throw new ServiceError(400, 'Please correct the highlighted fields.', { value: [problem] });
 }
 
 const describe = (r: { serviceName: string; name: string; environment: CredentialEnvironment }) => `${r.serviceName} ${r.name} (${ENVIRONMENT_LABEL[r.environment]})`;
 
 export async function createCredential(input: CreateInput, actor: AuditActor) {
-  const r = resolve(input);
+  const r = await resolve(input);
   const value = input.value.trim();
+  if (!r.known && !linkOf(r.provider) && (await prisma.supplier.findFirst({ where: { name: { equals: r.serviceName, mode: 'insensitive' } }, select: { id: true } }))) {
+    throw new ServiceError(400, 'Please correct the highlighted fields.', { serviceName: ['This is a supplier: choose it under “Supplier / reseller” instead, so its credentials stay linked to it.'] });
+  }
   checkValue(r.provider, r.name, input.environment, value);
   const existing = await prisma.integrationCredential.findUnique({ where: { provider_environment_name: { provider: r.provider, environment: input.environment, name: r.name } }, select: { id: true } });
   if (existing) throw new ServiceError(409, `${r.serviceName} already has a ${r.name} credential for ${ENVIRONMENT_LABEL[input.environment]}. Use Replace on that credential to rotate it.`);
@@ -159,7 +192,7 @@ export async function createCredential(input: CreateInput, actor: AuditActor) {
     const created = await tx.integrationCredential.create({
       data: {
         provider: r.provider, serviceName: r.serviceName, category: r.category, type: r.type, name: r.name, environment: input.environment,
-        description: input.description?.trim() || null, ...enc, hint: hintFor(value), createdByName: actor.name, updatedByName: actor.name,
+        description: input.description?.trim() || null, ...enc, hint: displayHint(r.provider, r.name, value), createdByName: actor.name, updatedByName: actor.name,
       },
     });
     await recordAudit(tx, actor, { action: 'credential.create', entityType: 'IntegrationCredential', entityId: created.id, summary: `Added credential ${describe(created)}. Value encrypted; not shown.` });
@@ -207,7 +240,7 @@ export async function replaceCredential(id: string, newValue: string, actor: Aud
   const row = await prisma.$transaction(async (tx) => {
     const updated = await tx.integrationCredential.update({
       where: { id },
-      data: { ...enc, hint: hintFor(value), valueUpdatedAt: new Date(), testStatus: null, testMessage: null, testedAt: null, updatedByName: actor.name },
+      data: { ...enc, hint: displayHint(before.provider, before.name, value), valueUpdatedAt: new Date(), testStatus: null, testMessage: null, testedAt: null, updatedByName: actor.name },
     });
     await recordAudit(tx, actor, { action: 'credential.replace', entityType: 'IntegrationCredential', entityId: id, summary: `Replaced (rotated) credential ${describe(before)}. New value encrypted; not shown. Needs a new connection test.` });
     return updated;
@@ -241,6 +274,23 @@ export async function setProviderEnvironment(providerKey: string, environment: E
   return activeEnvironments();
 }
 
+/** Switches an integration on or off without deleting its credentials (Turnstile, CJdropshipping). */
+export async function setProviderSwitch(providerKey: string, enabled: boolean, actor: AuditActor) {
+  const p = providerByKey(providerKey);
+  if (!p) throw notFound('Integration');
+  if (!p.switchable) throw new ServiceError(409, `${p.serviceName} cannot be switched off here.`);
+  const current = await integrationSwitches();
+  if (current[p.key] === enabled) return current;
+  const row = await prisma.storeSetting.findUnique({ where: { key: SWITCHES_SETTING } });
+  const value = { ...((row?.value ?? {}) as Record<string, boolean>), [p.key]: enabled };
+  await prisma.$transaction(async (tx) => {
+    await tx.storeSetting.upsert({ where: { key: SWITCHES_SETTING }, create: { key: SWITCHES_SETTING, value, updatedByName: actor.name }, update: { value, updatedByName: actor.name } });
+    await recordAudit(tx, actor, { action: 'integration.switch', entityType: 'Integration', entityId: p.key, summary: `${p.serviceName} switched ${enabled ? 'on' : 'off'}.` });
+  });
+  await refreshCredentials();
+  return integrationSwitches();
+}
+
 // ---------------------------------------------------------------------------
 // Test connection: always a real request to the provider (or to the local mocks in automated tests).
 // ---------------------------------------------------------------------------
@@ -258,6 +308,14 @@ async function valuesFor(providerKey: string, environment: EnvironmentName) {
     else out[f.name] = null;
   }
   return out;
+}
+
+/** Automated tests may redirect smtp.resend.com to a local mock server (localhost only). */
+function smtpTarget(cfg: SmtpConfig): SmtpConfig {
+  const override = process.env.RESEND_SMTP_HOST?.trim();
+  if (cfg.host !== 'smtp.resend.com' || !override || !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) return cfg;
+  const [host, port] = override.split(':');
+  return { ...cfg, host, port: Number(port || cfg.port), secure: process.env.RESEND_SMTP_SECURE === 'true' };
 }
 
 /** Resend's documented SMTP endpoint; automated tests may point it at a local mock server only. */
@@ -295,9 +353,12 @@ async function runTest(providerKey: string, environment: EnvironmentName): Promi
     case 'resend':
       return verifySmtp(resendSmtp(v.API_KEY!));
     case 'smtp': {
-      const base = smtpStatus({ ...runtimeEnv(), SMTP_USER: v.USERNAME!, SMTP_PASSWORD: v.PASSWORD! });
+      // Exactly the values of this card (saved here or, for the environment in use, the Coolify variables).
+      const fields: Record<string, string | undefined> = {};
+      for (const f of p.fields) fields[f.env] = v[f.name] ?? undefined;
+      const base = smtpStatus(fields);
       if (!base.enabled) return { ok: false, message: base.reason };
-      return verifySmtp({ ...base.config, user: v.USERNAME!, password: v.PASSWORD! });
+      return verifySmtp(smtpTarget(base.config));
     }
     default:
       return { ok: false, message: 'No connection test exists for this service.' };

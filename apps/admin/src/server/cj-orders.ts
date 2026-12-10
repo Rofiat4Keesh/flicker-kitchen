@@ -25,7 +25,7 @@ import { notifyAdmins } from '@flicker/db/email';
 import { countryName } from '@flicker/db/countries';
 import { dispatchBlockReason } from '@flicker/db/payments';
 import { recordAudit, type AuditActor } from './audit';
-import { cjCall, CjError, cjConfigured, cjSupplierId, getCjProduct, getCjSettings } from './cj';
+import { cjCall, CjError, cjConfigured, cjSupplierId, cjSwitchedOff, getCjProduct, getCjSettings } from './cj';
 import { notFound, ServiceError } from './errors';
 import { updateShipment } from './shipments';
 
@@ -63,7 +63,7 @@ function cjItems(order: OrderWithItems, supplierId: string) {
 
 /** Why this order cannot be approved now, or null. Checked again inside the approval transaction. */
 export function approvalBlock(order: Pick<OrderWithItems, 'status' | 'paymentStatus' | 'paymentTestMode' | 'shippingAddress' | 'contactPhone'>, itemCount: number): string | null {
-  if (!cjConfigured()) return 'CJdropshipping is not connected (CJ_API_KEY is not set on the Admin Portal service).';
+  if (!cjConfigured()) return cjSwitchedOff() ? 'CJdropshipping is switched off in API & Integrations.' : 'CJdropshipping is not connected (CJ_API_KEY is not set on the Admin Portal service).';
   if (cjShipTo() !== 'customer') return `CJ_SHIP_TO="${cjShipTo()}" is not supported: set CJ_SHIP_TO=customer so CJ ships straight to the customer.`;
   if (itemCount === 0) return 'This order has no CJdropshipping products.';
   if (order.paymentStatus !== 'SUCCESSFUL') return 'Only paid orders can be sent to CJ. This order has no confirmed payment.';

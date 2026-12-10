@@ -7,6 +7,15 @@ import { decryptValue, PROVIDERS, providerByKey, type EnvironmentName } from './
 import { prisma } from './index';
 
 export const ENVIRONMENTS_SETTING = 'integrations.environments';
+/** Integrations staff switched off in the Admin (provider key → false). Missing means on. */
+export const SWITCHES_SETTING = 'integrations.switches';
+
+/** On/off state of each switchable integration (default: on). */
+export async function integrationSwitches(): Promise<Record<string, boolean>> {
+  const row = await prisma.storeSetting.findUnique({ where: { key: SWITCHES_SETTING } });
+  const saved = (row?.value ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(PROVIDERS.filter((p) => p.switchable).map((p) => [p.key, saved[p.key] !== false]));
+}
 
 /** Which environment (Test / Production) each provider currently uses. MPGS is always Test. */
 export async function activeEnvironments(): Promise<Record<string, EnvironmentName>> {
@@ -26,8 +35,9 @@ export async function activeEnvironments(): Promise<Record<string, EnvironmentNa
  */
 export async function refreshCredentials(): Promise<{ loaded: number; skipped: string[] }> {
   try {
-    const [envs, rows] = await Promise.all([
+    const [envs, switches, rows] = await Promise.all([
       activeEnvironments(),
+      integrationSwitches(),
       prisma.integrationCredential.findMany({ where: { isActive: true, provider: { in: PROVIDERS.map((p) => p.key) } } }),
     ]);
     const values: Record<string, string> = {};
@@ -50,6 +60,13 @@ export async function refreshCredentials(): Promise<{ loaded: number; skipped: s
       } catch {
         skipped.push(`${p.serviceName} ${row.name} (${row.environment})`);
       }
+    }
+    // Switched off in the Admin: e.g. TURNSTILE_ENABLED=false makes both apps skip the challenge.
+    for (const [key, on] of Object.entries(switches)) {
+      if (on) continue;
+      const name = `${key.toUpperCase()}_ENABLED`;
+      values[name] = 'false';
+      sources[name] = `${key}:switch`;
     }
     setCredentialOverlay(values, sources);
     if (skipped.length) console.error(`[credentials] Could not decrypt: ${skipped.join(', ')}`);

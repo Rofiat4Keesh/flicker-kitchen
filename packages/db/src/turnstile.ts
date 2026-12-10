@@ -2,7 +2,7 @@
  * Cloudflare Turnstile (CAPTCHA) server-side verification, shared by the Storefront and Admin Portal.
  *
  * - Enabled only when both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are set (otherwise forms work
- *   without a challenge, as before). The secret never leaves the server.
+ *   without a challenge, as before) and it has not been switched off in the Admin (TURNSTILE_ENABLED=false). The secret never leaves the server.
  * - Every protected form sends the widget's one-time token; the server checks it with Cloudflare's
  *   Siteverify API before doing anything else. Network errors fail closed (the request is refused).
  * - TURNSTILE_VERIFY_URL may point to a local mock for automated tests (localhost only).
@@ -18,7 +18,13 @@ function envValue(name: string): string | null {
   return v ? v : null;
 }
 
+/** Staff can switch Turnstile off in Admin → API & Integrations (or with TURNSTILE_ENABLED=false). */
+export function turnstileSwitchedOff(): boolean {
+  return envValue('TURNSTILE_ENABLED')?.toLowerCase() === 'false';
+}
+
 export function turnstileSiteKey(): string | null {
+  if (turnstileSwitchedOff()) return null;
   const site = envValue('TURNSTILE_SITE_KEY');
   return site && envValue('TURNSTILE_SECRET_KEY') ? site : null;
 }
@@ -32,7 +38,7 @@ export function turnstileConfigStatus(): { siteKey: boolean; secretKey: boolean;
     siteKey: envValue('TURNSTILE_SITE_KEY') !== null,
     secretKey: envValue('TURNSTILE_SECRET_KEY') !== null,
     lookalikes: Object.keys(process.env)
-      .filter((k) => !['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_VERIFY_URL'].includes(k) && /TURNSTILE|CAPTCHA|CLOUDFLARE|CF_.*(SITE|SECRET)/i.test(k))
+      .filter((k) => !['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_VERIFY_URL', 'TURNSTILE_ENABLED'].includes(k) && /TURNSTILE|CAPTCHA|CLOUDFLARE|CF_.*(SITE|SECRET)/i.test(k))
       .sort(),
   };
 }

@@ -24,3 +24,5 @@ export const credentialUpdateInput = z.object({
 
 export const credentialReplaceInput = z.object({ value: secretValue });
 export const providerEnvironmentInput = z.object({ provider: z.string().trim().min(1).max(60), environment: z.enum(ENVIRONMENTS) });
+export const providerSwitchInput = z.object({ provider: z.string().trim().min(1).max(60), enabled: z.boolean() });
+export const testEmailInput = z.object({ to: z.string().trim().toLowerCase().email('Enter a valid email address.').max(254) });

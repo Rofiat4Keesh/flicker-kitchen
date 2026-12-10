@@ -8,6 +8,7 @@
  * value cannot be moved to another credential record. CREDENTIALS_ENCRYPTION_KEY_PREVIOUS (optional) is
  * accepted for decryption while rotating the key; values are re-encrypted with the current key when saved.
  */
+import { isEmailAddress } from './smtp';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 
 type Env = Record<string, string | undefined>;
@@ -23,7 +24,21 @@ export const CATEGORY_LABEL: Record<Category, string> = { PAYMENT: 'Payment', SH
 export const TYPE_LABEL: Record<CredentialTypeName, string> = { API_KEY: 'API Key', SECRET_KEY: 'Secret Key', USERNAME: 'Username', PASSWORD: 'Password', SMTP: 'SMTP', WEBHOOK: 'Webhook' };
 export const ENVIRONMENT_LABEL: Record<EnvironmentName, string> = { TEST: 'Test', PRODUCTION: 'Production' };
 
-export type ProviderField = { name: string; label: string; type: CredentialTypeName; env: string; required: boolean; secret: boolean; hint?: string };
+export type ProviderField = {
+  name: string; label: string; type: CredentialTypeName; env: string; required: boolean; secret: boolean; hint?: string;
+  /** Non-secret settings (host, port, sender address…) are shown in full after saving; everything else is masked. */
+  display?: 'full';
+  /** Fixed list of allowed values (shown as a drop-down). */
+  choices?: string[];
+  /** Returns an error message when the value is not acceptable for this field. */
+  check?: (value: string) => string | null;
+};
+const HOST = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
+const checkHost = (v: string) => (HOST.test(v) && v.length <= 253 ? null : 'Enter a host name such as smtp.resend.com (no https:// or port).');
+const checkPort = (v: string) => (/^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? null : 'Enter a port number between 1 and 65535 (Resend: 465 or 2465 with TLS, 587 or 2587 with STARTTLS).');
+const checkEmail = (v: string) => (isEmailAddress(v.toLowerCase()) ? null : 'Enter a valid email address.');
+const checkName = (v: string) => (v.length <= 80 && !/[\r\n"<>]/.test(v) ? null : 'Use up to 80 characters, without quotes or < >.');
+
 export type ProviderDef = {
   key: string;
   serviceName: string;
@@ -36,34 +51,42 @@ export type ProviderDef = {
   fixedEnvironment?: EnvironmentName;
   defaultEnvironment: EnvironmentName;
   testable: boolean;
+  /** Staff can switch the integration off without deleting its credentials (e.g. Turnstile). */
+  switchable?: boolean;
 };
 
 /** Integrations the platform actually uses. Credentials for any other service can still be stored (see getCredential). */
 export const PROVIDERS: ProviderDef[] = [
   {
-    key: 'cj', serviceName: 'CJdropshipping API 2.0', category: 'SUPPLIER', defaultEnvironment: 'PRODUCTION', testable: true,
-    summary: 'Product search and import, prices, stock, freight and supplier orders (orders still follow the supplier-order rules on the CJ page).',
+    key: 'cj', serviceName: 'CJdropshipping API 2.0', category: 'SUPPLIER', defaultEnvironment: 'PRODUCTION', testable: true, switchable: true,
+    summary: 'Product catalogue search and import, price and stock (inventory) sync, freight quotes, supplier orders and tracking (orders follow the supplier-order rules on the CJ page). Switching it off stops every CJ call; imported products stay in the catalogue.',
     fields: [{ name: 'API_KEY', label: 'API key', type: 'API_KEY', env: 'CJ_API_KEY', required: true, secret: true, hint: 'CJ account → Authorization → API' }],
   },
   {
-    key: 'resend', serviceName: 'Resend (SMTP)', category: 'EMAIL', defaultEnvironment: 'PRODUCTION', testable: true,
-    summary: 'Order, receipt, password and shipping emails through Resend’s SMTP service (smtp.resend.com, port 465, user “resend”). The sender address stays SMTP_FROM_EMAIL.',
-    fields: [{ name: 'API_KEY', label: 'Resend API key (SMTP password)', type: 'SMTP', env: 'SMTP_PASSWORD', required: true, secret: true, hint: 'Starts with re_' }],
+    key: 'resend', serviceName: 'Resend (API key)', category: 'EMAIL', defaultEnvironment: 'PRODUCTION', testable: true,
+    summary: 'Shortcut for Resend: only the API key is needed. It is used as the SMTP password with Resend’s documented SMTP settings (smtp.resend.com, port 465, TLS, user “resend”), which then take precedence over the server, port, security and login of the SMTP email card. Sender name, address and reply-to always come from the SMTP email card (or SMTP_FROM_* variables).',
+    fields: [{ name: 'API_KEY', label: 'Resend API key (SMTP password)', type: 'SMTP', env: 'SMTP_PASSWORD', required: true, secret: true, hint: 'Starts with re_', check: (v) => (/^re_[A-Za-z0-9_]+$/.test(v) ? null : 'A Resend API key starts with re_.') }],
     implies: { SMTP_HOST: 'smtp.resend.com', SMTP_PORT: '465', SMTP_SECURE: 'true', SMTP_USER: 'resend' },
   },
   {
-    key: 'smtp', serviceName: 'Other SMTP server', category: 'EMAIL', defaultEnvironment: 'PRODUCTION', testable: true,
-    summary: 'Mailbox login for another SMTP provider. Host, port and security come from SMTP_HOST, SMTP_PORT and SMTP_SECURE. Use either this or Resend, not both.',
+    key: 'smtp', serviceName: 'SMTP email', category: 'EMAIL', defaultEnvironment: 'PRODUCTION', testable: true,
+    summary: 'Order, receipt, password-reset and shipping emails from the Storefront and Admin. Works with Resend SMTP (server smtp.resend.com, port 465, TLS on, username “resend”, password = Resend API key) or any other SMTP provider. Sender name, address and reply-to are used for every email.',
     fields: [
-      { name: 'USERNAME', label: 'SMTP username', type: 'USERNAME', env: 'SMTP_USER', required: true, secret: false },
-      { name: 'PASSWORD', label: 'SMTP password', type: 'PASSWORD', env: 'SMTP_PASSWORD', required: true, secret: true },
+      { name: 'HOST', label: 'SMTP server (SMTP_HOST)', type: 'SMTP', env: 'SMTP_HOST', required: true, secret: false, display: 'full', hint: 'e.g. smtp.resend.com', check: checkHost },
+      { name: 'PORT', label: 'Port (SMTP_PORT)', type: 'SMTP', env: 'SMTP_PORT', required: true, secret: false, display: 'full', hint: '465 or 2465 with TLS; 587 or 2587 with STARTTLS', check: checkPort },
+      { name: 'SECURE', label: 'TLS from the start (SMTP_SECURE)', type: 'SMTP', env: 'SMTP_SECURE', required: false, secret: false, display: 'full', choices: ['true', 'false'], hint: 'true for 465/2465; false = STARTTLS (587/2587). If not set: true for 465/2465' },
+      { name: 'USERNAME', label: 'Username (SMTP_USER)', type: 'USERNAME', env: 'SMTP_USER', required: false, secret: false, hint: 'Resend: resend' },
+      { name: 'PASSWORD', label: 'Password (SMTP_PASSWORD)', type: 'PASSWORD', env: 'SMTP_PASSWORD', required: false, secret: true, hint: 'Resend: your API key (re_…)' },
+      { name: 'FROM_NAME', label: 'Sender name (SMTP_FROM_NAME)', type: 'SMTP', env: 'SMTP_FROM_NAME', required: false, secret: false, display: 'full', hint: 'Default: Flicker Kitchen', check: checkName },
+      { name: 'FROM_EMAIL', label: 'Sender address (SMTP_FROM_EMAIL)', type: 'SMTP', env: 'SMTP_FROM_EMAIL', required: true, secret: false, display: 'full', hint: 'Must be on a domain verified with your provider, e.g. orders@qch.fyi', check: checkEmail },
+      { name: 'REPLY_TO', label: 'Reply-to address (SMTP_REPLY_TO)', type: 'SMTP', env: 'SMTP_REPLY_TO', required: false, secret: false, display: 'full', check: checkEmail },
     ],
   },
   {
-    key: 'turnstile', serviceName: 'Cloudflare Turnstile', category: 'SECURITY', defaultEnvironment: 'PRODUCTION', testable: true,
+    key: 'turnstile', serviceName: 'Cloudflare Turnstile', category: 'SECURITY', defaultEnvironment: 'PRODUCTION', testable: true, switchable: true,
     summary: 'CAPTCHA on sign-in, registration, password reset, checkout, reviews and tracking. Verified server-side with Cloudflare Siteverify.',
     fields: [
-      { name: 'SITE_KEY', label: 'Site key', type: 'API_KEY', env: 'TURNSTILE_SITE_KEY', required: true, secret: false },
+      { name: 'SITE_KEY', label: 'Site key', type: 'API_KEY', env: 'TURNSTILE_SITE_KEY', required: true, secret: false, display: 'full', hint: 'Public key shown to browsers, e.g. 0x4AAAAAAA…' },
       { name: 'SECRET_KEY', label: 'Secret key', type: 'SECRET_KEY', env: 'TURNSTILE_SECRET_KEY', required: true, secret: true },
     ],
   },
@@ -160,3 +183,23 @@ export function hintFor(value: string): string {
 }
 
 export const maskedValue = (hint: string) => (hint ? `••••••••${hint}` : '••••••••');
+
+export const fieldOf = (provider: string, name: string) => providerByKey(provider)?.fields.find((f) => f.name === name) ?? null;
+
+/** What is stored next to the ciphertext for display: the whole value for non-secret settings, otherwise the last characters. */
+export function displayHint(provider: string, name: string, value: string): string {
+  return fieldOf(provider, name)?.display === 'full' ? value.slice(0, 200) : hintFor(value);
+}
+
+/** What staff see after saving. */
+export function displayValue(provider: string, name: string, hint: string): string {
+  return fieldOf(provider, name)?.display === 'full' ? hint : maskedValue(hint);
+}
+
+/** Checks a value against its catalogue field (format, allowed choices). Returns an error message or null. */
+export function checkFieldValue(provider: string, name: string, value: string): string | null {
+  const f = fieldOf(provider, name);
+  if (!f) return null;
+  if (f.choices && !f.choices.includes(value)) return `Choose one of: ${f.choices.join(', ')}.`;
+  return f.check ? f.check(value) : null;
+}

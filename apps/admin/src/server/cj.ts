@@ -42,7 +42,13 @@ export function cjBaseUrl(): string {
 }
 
 /** The key as Coolify passes it: surrounding whitespace or quotes (a common copy-paste slip) are ignored. */
+/** Switched off in Admin → API & Integrations (CJ_ENABLED=false): no CJ calls at all (import, sync, orders). */
+export function cjSwitchedOff(): boolean {
+  return runtimeEnv().CJ_ENABLED?.trim().toLowerCase() === 'false';
+}
+
 export function cjApiKey(): string | null {
+  if (cjSwitchedOff()) return null;
   const v = runtimeEnv().CJ_API_KEY?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   return v ? v : null;
 }
@@ -63,7 +69,7 @@ export function cjLookalikeEnvNames(): string[] {
 
 /** One real catalogue request, used by "Test CJ connection". Reports CJ's own answer. */
 export async function testCjConnection(): Promise<{ ok: true; total: number; sample: string[] } | { ok: false; error: string }> {
-  if (!cjConfigured()) return { ok: false, error: 'CJ_API_KEY is not set on the Admin Portal service.' };
+  if (!cjConfigured()) return { ok: false, error: cjSwitchedOff() ? 'CJdropshipping is switched off in API & Integrations.' : 'CJ_API_KEY is not set on the Admin Portal service.' };
   try {
     const r = await searchCj({ keyWord: 'kitchen', page: 1 });
     return { ok: true, total: r.total, sample: r.items.slice(0, 3).map((i) => i.name) };
