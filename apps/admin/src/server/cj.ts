@@ -70,7 +70,11 @@ export async function testCjConnection(): Promise<{ ok: true; total: number; sam
   }
 }
 
-export type CjSettings = { markupPercent: number; fromCountryCode: string; logisticName: string | null };
+/**
+ * autoOrder (owner instruction, 10 Dec 2026 20:37, repeated after a warning): paid orders with CJ items are sent
+ * to CJ automatically, without waiting for an admin. On by default; staff can switch it off on the CJ page.
+ */
+export type CjSettings = { markupPercent: number; fromCountryCode: string; logisticName: string | null; autoOrder: boolean };
 const DEFAULT_FROM_COUNTRY = 'CN';
 
 export async function getCjSettings(): Promise<CjSettings & { updatedByName?: string; updatedAt?: Date }> {
@@ -81,6 +85,7 @@ export async function getCjSettings(): Promise<CjSettings & { updatedByName?: st
     markupPercent: Number.isFinite(m) && m >= 0 && m <= 500 ? m : DEFAULT_MARKUP_PERCENT,
     fromCountryCode: typeof v.fromCountryCode === 'string' && /^[A-Z]{2}$/.test(v.fromCountryCode) ? v.fromCountryCode : DEFAULT_FROM_COUNTRY,
     logisticName: typeof v.logisticName === 'string' && v.logisticName.trim() ? v.logisticName.trim() : null,
+    autoOrder: typeof v.autoOrder === 'boolean' ? v.autoOrder : true,
     updatedByName: row?.updatedByName, updatedAt: row?.updatedAt,
   };
 }
@@ -91,11 +96,13 @@ export async function saveCjSettings(input: Partial<CjSettings>, actor: AuditAct
     markupPercent: input.markupPercent ?? before.markupPercent,
     fromCountryCode: input.fromCountryCode ?? before.fromCountryCode,
     logisticName: input.logisticName !== undefined ? input.logisticName?.trim() || null : before.logisticName,
+    autoOrder: input.autoOrder ?? before.autoOrder,
   };
   const changes = [
     next.markupPercent !== before.markupPercent ? `markup ${before.markupPercent}% → ${next.markupPercent}%` : null,
     next.fromCountryCode !== before.fromCountryCode ? `dispatch warehouse country ${before.fromCountryCode} → ${next.fromCountryCode}` : null,
     next.logisticName !== before.logisticName ? `shipping method ${before.logisticName ?? 'cheapest quoted'} → ${next.logisticName ?? 'cheapest quoted'}` : null,
+    next.autoOrder !== before.autoOrder ? `automatic supplier ordering ${before.autoOrder ? 'on' : 'off'} → ${next.autoOrder ? 'on' : 'off'}` : null,
   ].filter(Boolean);
   await prisma.$transaction(async (tx) => {
     await tx.storeSetting.upsert({

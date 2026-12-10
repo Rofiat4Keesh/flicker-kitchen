@@ -228,3 +228,31 @@ export function CjTestButton() {
     </div>
   );
 }
+
+/** Switch for automatic supplier ordering (Super Admin / Admin). */
+export function CjAutoOrderSwitch({ autoOrder }: { autoOrder: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ error?: string; success?: string }>({});
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        className={autoOrder ? 'fk-btn-secondary' : 'fk-btn-primary'}
+        disabled={busy}
+        data-testid="cj-auto-toggle"
+        onClick={async () => {
+          setBusy(true); setMsg({});
+          const res = await api('/cj/settings', { method: 'PUT', json: { autoOrder: !autoOrder } });
+          setBusy(false);
+          if (!res.ok) return setMsg({ error: res.error });
+          setMsg({ success: !autoOrder ? 'Automatic supplier ordering is on.' : 'Automatic supplier ordering is off: paid orders wait for an admin.' });
+          router.refresh();
+        }}
+      >
+        {busy ? 'Saving…' : autoOrder ? 'Turn off automatic ordering' : 'Turn on automatic ordering'}
+      </button>
+      <FormMessage error={msg.error} success={msg.success} />
+    </div>
+  );
+}

@@ -7,6 +7,7 @@
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { deliverPendingEmails } from '@flicker/db/email';
+import { autoApproveCjOrders } from './cj-orders';
 import { prisma } from '@flicker/db';
 import { cjConfigured, cjLinkedCount, syncCjProducts } from './cj';
 import { syncCjOrders } from './cj-orders';
@@ -41,6 +42,12 @@ export async function runAutomation() {
       }
     } catch (e) {
       steps.push({ name: 'CJ prices and stock', ok: false, detail: e instanceof Error ? e.message : 'failed' });
+    }
+    try {
+      const r = await autoApproveCjOrders();
+      steps.push({ name: 'Automatic supplier ordering', ok: true, detail: !r.enabled ? 'Off: paid orders wait for an admin.' : `${r.sent} paid order(s) sent to CJ${r.skipped.length ? `; ${r.skipped.length} left for staff (${r.skipped.slice(0, 3).map((x) => `${x.orderNumber}: ${x.reason}`).join('; ')})` : ''}.` });
+    } catch (e) {
+      steps.push({ name: 'Automatic supplier ordering', ok: false, detail: e instanceof Error ? e.message : 'failed' });
     }
     try {
       const r = await syncCjOrders(ACTOR);

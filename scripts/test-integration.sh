@@ -48,6 +48,8 @@ export CJ_MOCK_PORT="${CJ_MOCK_PORT:-3197}"
 export CJ_API_BASE_URL="http://127.0.0.1:${CJ_MOCK_PORT}/api2.0/v1"
 export CJ_API_KEY="CJ-integration-mock-key"
 export CJ_MIN_INTERVAL_MS=0
+# Automatic supplier ordering runs through the automation endpoint in tests, not the 2-minute timer.
+export CJ_AUTO_ORDER_INTERVAL_MINUTES=600
 # Scheduled automation endpoint (test-only secret).
 export AUTOMATION_SECRET="integration-test-automation-secret-0123456789"
 
