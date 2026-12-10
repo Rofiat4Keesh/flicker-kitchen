@@ -1,12 +1,12 @@
 /* eslint-disable @next/next/no-img-element -- CJ catalogue thumbnails are shown from CJ's CDN for browsing only; imported images are copied into the shop's storage. */
 import Link from 'next/link';
-import { CjDispatchForm, CjMarkupForm, CjOrdersSyncButton, CjSyncButton } from '@/components/CjForms';
+import { CjDispatchForm, CjMarkupForm, CjOrdersSyncButton, CjSyncButton, CjTestButton } from '@/components/CjForms';
 import { cjOrderMode, cjShipTo, cjSupplierPaymentsEnabled, listCjOrderQueue, SUPPLIER_ORDER_LABEL } from '@/server/cj-orders';
 import { EmptyState, Notice, PageHeader, Pagination } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { can } from '@/lib/auth/permissions';
 import { formatDate, formatMoney } from '@/lib/format';
-import { cjConfigured, cjLinkedCount, cjSellingPriceNgn, getCjSettings, searchCj, SYNC_BATCH, usdRate } from '@/server/cj';
+import { cjConfigured, cjLookalikeEnvNames, cjLinkedCount, cjSellingPriceNgn, getCjSettings, searchCj, SYNC_BATCH, usdRate } from '@/server/cj';
 
 export const metadata = { title: 'CJdropshipping' };
 
@@ -16,6 +16,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
   const q = (sp.q ?? '').trim().slice(0, 200);
   const page = Math.min(1000, Math.max(1, Number(sp.page) || 1));
   const configured = cjConfigured();
+  const lookalikes = configured ? [] : cjLookalikeEnvNames();
   const [settings, rate, linked, queue] = await Promise.all([getCjSettings(), usdRate(), cjLinkedCount(), listCjOrderQueue()]);
   const mode = cjOrderMode();
   const canApprove = can(admin.role, 'supplierOrders:approve');
@@ -36,7 +37,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
     <>
       <PageHeader title="CJdropshipping" description="Find products in your CJdropshipping catalogue and import them into the shop. Prices are CJ's US-dollar cost plus your markup, converted to naira at the shop's current USD rate." />
       {!configured && (
-        <div className="mb-6"><Notice tone="warn"><span data-testid="cj-not-configured">Not connected.</span> Ask DevOps to set <code>CJ_API_KEY</code> (your CJ API key, from CJdropshipping → Authorization → API) as a secret environment variable on the Admin Portal service, then restart it. The key is never shown or stored in the database.</Notice></div>
+        <div className="mb-6"><Notice tone="warn"><span data-testid="cj-not-configured">Not connected: this Admin Portal does not have <code>CJ_API_KEY</code>, so search is switched off.</span> In Coolify, open the <strong>Admin</strong> application (not the Storefront), add <code>CJ_API_KEY</code> (your key from CJdropshipping → Authorization → API) as a runtime environment variable, then <strong>Redeploy</strong> (a restart alone does not load new variables). The key is never shown or stored in the database.{lookalikes.length > 0 && <> This service has similar variables named <code data-testid="cj-lookalikes">{lookalikes.join(', ')}</code>: rename the right one to <code>CJ_API_KEY</code>.</>}</Notice></div>
       )}
       {!rate && <div className="mb-6"><Notice tone="warn">No USD exchange rate is recorded. <Link className="fk-link" href="/currency">Record one on the Currency page</Link> before importing: CJ prices are in US dollars.</Notice></div>}
       <div className="mb-6 grid gap-6 xl:grid-cols-2">
@@ -93,9 +94,12 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
         )}
       </section>
       <form method="get" className="fk-card mb-4 flex flex-wrap items-end gap-3" role="search" aria-label="Search CJdropshipping">
-        <div className="min-w-64 flex-1"><label htmlFor="q" className="fk-label">Search CJ products</label><input id="q" name="q" defaultValue={q} placeholder="e.g. non-stick pan, knife set" className="fk-input" disabled={!configured} /></div>
+        <div className="min-w-64 flex-1"><label htmlFor="q" className="fk-label">Search CJ products</label><input id="q" name="q" defaultValue={q} placeholder="e.g. non-stick pan, knife set" className="fk-input" disabled={!configured} aria-describedby={configured ? undefined : 'cj-search-off'} /></div>
         <button className="fk-btn-primary" type="submit" disabled={!configured}>Search</button>
+        {configured && <button className="fk-btn-secondary" type="submit" name="browse" value="1" formNoValidate>Browse all</button>}
+        {!configured && <p id="cj-search-off" className="w-full text-sm text-red-700" data-testid="cj-search-off">Search is off because <code>CJ_API_KEY</code> is missing on the Admin service (see the notice above).</p>}
       </form>
+      <div className="mb-6"><CjTestButton /></div>
       {error && <div className="mb-4"><Notice tone="warn">{error}</Notice></div>}
       {results && (results.items.length === 0 ? <EmptyState title="No CJ products found">Try another search word.</EmptyState> : (
         <>
@@ -110,7 +114,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
               </li>
             ))}
           </ul>
-          <Pagination page={results.page} pageCount={results.pageCount} basePath="/cj" params={{ q }} />
+          <Pagination page={results.page} pageCount={results.pageCount} basePath="/cj" params={{ q, browse: q ? undefined : '1' }} />
         </>
       ))}
     </>

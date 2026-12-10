@@ -343,6 +343,7 @@ Management instruction (10 December 2026): use only the existing Flicker Kitchen
 | **Emails** use a 192 px PNG of the same icon (`/brand/flicker-icon.png`) instead of the wordmark image. The old wordmark files stay on disk so emails already sent still display | Completed and verified | `email.test.ts` asserts the icon |
 | **DigitalOcean**: the repository has no DigitalOcean deployment configuration, package or variable. The only mentions were SMTP help text explaining blocked mail ports; reworded to "cloud servers". The Coolify server itself runs on a DigitalOcean machine (165.232.42.99), which is why outbound 465 is blocked | Completed | `grep -ri digitalocean` returns nothing |
 | PR #18 (live MPGS merchants) | Not merged on purpose | Management instruction: keep MPGS in test mode |
+| **CJ Search button disabled**: the button is switched off only when the Admin service has no `CJ_API_KEY`. The page now says so beside the button, names any similar variables found on the service (names only, never values), ignores quotes around the key, and adds **Test CJ connection** (one real catalogue request, shows CJ's own answer) and **Browse all**. Search requests category names (`features=enable_category`) | Implemented and verified (mock CJ in tests) | Integration test (113 of 113). A real CJ search needs the live Admin with the key: not yet run |
 
 Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 passed; `npm run test:integration` 112 of 112 passed (fresh PostgreSQL 16 database).
 
