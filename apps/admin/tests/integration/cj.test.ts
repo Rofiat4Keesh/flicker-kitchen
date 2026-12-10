@@ -13,7 +13,7 @@ const TOKEN = `mock-token-${uid()}`;
 const PID = `PID-${uid()}`;
 const SKU_A = `CJTEST${uid()}-Black`;
 const SKU_B = `CJTEST${uid()}-Red`;
-const state = { tokenCalls: 0, unauthorised: 0, priceA: 10, stockA: 120, lastQuery: '', createCalls: 0, payCalls: 0, failCreate: 0, loseResponse: 0, freightCalls: 0 };
+const state = { tokenCalls: 0, unauthorised: 0, priceA: 10, stockA: 120, lastQuery: '', createCalls: 0, payCalls: 0, failCreate: 0, loseResponse: 0, freightCalls: 0, lastProductQuery: '' };
 type MockCjOrder = { orderId: string; orderNum: string; shipmentOrderId: string; orderStatus: string; trackNumber: string | null; logisticName: string; body: Record<string, any> };
 const cjOrders = new Map<string, MockCjOrder>();
 const findMockOrder = (id: string) => cjOrders.get(id) ?? [...cjOrders.values()].find((o) => o.orderId === id);
@@ -59,6 +59,7 @@ before(async () => {
       return res.end(ok({ pageSize: 20, pageNumber: 1, totalRecords: 1, totalPages: 1, content: [{ productList: [{ id: PID, nameEn: 'Mock Non-stick Frying Pan', sku: 'CJTESTPAN', bigImage: `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}/img/main.png`, sellPrice: '10.00', threeCategoryName: 'Cookware' }] }] }));
     }
     if (url.pathname === '/api2.0/v1/product/query') {
+      state.lastProductQuery = url.searchParams.toString();
       const known = url.searchParams.get('pid') === PID || [SKU_A, SKU_B].includes(url.searchParams.get('variantSku') ?? '');
       if (!known) return res.end(JSON.stringify({ code: 1602001, result: false, message: 'Product not found', data: null }));
       return res.end(ok(product()));
@@ -115,7 +116,10 @@ describe('CJdropshipping integration (mock API)', () => {
     const detail = await call(`/cj/${PID}`, { cookie });
     assert.equal(detail.status, 200);
     assert.match(detail.body, new RegExp(SKU_A));
+    assert.match(detail.body, /CJ shipping to Nigeria/);
+    assert.match(String(detail.body).replace(/<!-- -->/g, ''), /CJPacket Sensitive: US\$5\.25/, 'CJ freight quotes shown, cheapest first');
     assert.equal(state.tokenCalls, 1, 'token is reused');
+    assert.match(state.lastProductQuery ?? '', /features=enable_inventory/, 'stock is requested from CJ');
     const support = await loginAs('SUPPORT_STAFF');
     assert.match((await call('/cj', { cookie: support.cookie })).headers.get('location') ?? '', /\/admin\/forbidden$/);
     assert.equal((await call('/api/cj/import', { cookie: support.cookie, json: { pid: PID, vid: 'VID-A' } })).status, 403);

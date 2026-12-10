@@ -5,7 +5,7 @@ import { CjImportButton } from '@/components/CjForms';
 import { Notice, PageHeader, TableWrap } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatMoney } from '@/lib/format';
-import { CJ_SUPPLIER_NAME, cjConfigured, cjSellingPriceNgn, getCjProduct, getCjSettings, usdRate } from '@/server/cj';
+import { CJ_SUPPLIER_NAME, cjConfigured, cjFreightOptions, cjSellingPriceNgn, getCjProduct, getCjSettings, usdRate, type CjFreightOption } from '@/server/cj';
 
 export const metadata = { title: 'CJdropshipping product' };
 
@@ -25,6 +25,12 @@ export default async function CjProductPage({ params }: { params: Promise<{ pid:
     prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } }),
     prisma.supplier.findUnique({ where: { name: CJ_SUPPLIER_NAME }, select: { id: true } }),
   ]);
+  // CJ's real freight to Nigeria for one unit of the first variant, so staff see the supplier's delivery cost before importing.
+  let freight: CjFreightOption[] | null = null;
+  let freightError: string | null = null;
+  if (product.variants[0]) {
+    try { freight = await cjFreightOptions(product.variants[0].vid, settings.fromCountryCode, 'NG'); } catch (e) { freightError = e instanceof Error ? e.message : 'CJ freight quote unavailable.'; }
+  }
   const imported = supplier ? await prisma.product.findMany({ where: { supplierId: supplier.id, supplierSku: { in: product.variants.map((v) => v.sku) } }, select: { id: true, supplierSku: true } }) : [];
   return (
     <>
@@ -53,6 +59,19 @@ export default async function CjProductPage({ params }: { params: Promise<{ pid:
           })}
         </tbody>
       </TableWrap>
+      <section className="fk-card mt-6 space-y-2" aria-labelledby="cj-freight" data-testid="cj-freight">
+        <h2 id="cj-freight" className="text-lg font-semibold text-flicker-indigo">CJ shipping to Nigeria (1 unit of {product.variants[0]?.key ?? product.variants[0]?.sku ?? 'this product'}, from {settings.fromCountryCode})</h2>
+        {freightError ? <Notice tone="warn">{freightError}</Notice> : freight && freight.length === 0 ? (
+          <Notice tone="warn"><span data-testid="cj-no-ng">CJdropshipping offers no shipping method to Nigeria for this product from {settings.fromCountryCode}.</span> Customer orders could not be sent to CJ: do not import it, or change the warehouse country in Dispatch settings.</Notice>
+        ) : freight && (
+          <>
+            <ul className="text-sm text-stone-700">
+              {freight.slice(0, 5).map((o) => <li key={o.name}>{o.name}: US${o.priceUsd.toFixed(2)}{rate ? ` (≈ ${formatMoney(Math.ceil(o.priceUsd * rate.ngnPer), 'NGN', { whole: true })})` : ''}{o.days ? `, ${o.days} days` : ''}</li>)}
+            </ul>
+            <p className="text-xs text-stone-500">This is what CJ charges you to ship straight to the customer. It is not added to the product price; customers pay the shop&apos;s own delivery fee from Shipping.</p>
+          </>
+        )}
+      </section>
       {product.description && <section className="fk-card mt-6"><h2 className="mb-2 text-lg font-semibold text-flicker-indigo">CJ description</h2><p className="whitespace-pre-line text-sm text-stone-700">{product.description.slice(0, 3000)}</p></section>}
     </>
   );
