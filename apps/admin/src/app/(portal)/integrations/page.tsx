@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PageHeader } from '@/components/ui';
+import TurnstileCheck from '@/components/TurnstileCheck';
 import { requireAdmin } from '@/lib/auth/current';
 import { getIntegrations, type Integration } from '@/server/operations';
 
@@ -33,6 +34,7 @@ export default async function IntegrationsPage() {
           </li>
         ))}
       </ul>
+      <TurnstileCheck />
     </>
   );
 }

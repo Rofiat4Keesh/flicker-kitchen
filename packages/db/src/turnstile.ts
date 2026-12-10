@@ -10,10 +10,51 @@
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 export const TOKEN_HEADER = 'x-turnstile-token';
 
+/** Reads a variable as Coolify passes it; surrounding whitespace or quotes (a copy-paste slip) are ignored. */
+function envValue(name: string): string | null {
+  const v = process.env[name]?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  return v ? v : null;
+}
+
 export function turnstileSiteKey(): string | null {
-  const site = process.env.TURNSTILE_SITE_KEY?.trim();
-  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
-  return site && secret ? site : null;
+  const site = envValue('TURNSTILE_SITE_KEY');
+  return site && envValue('TURNSTILE_SECRET_KEY') ? site : null;
+}
+
+/**
+ * Which Turnstile variables this service can see (true/false only, never values), plus the NAMES of other
+ * variables that look like Turnstile keys, so staff can spot a key saved under the wrong name.
+ */
+export function turnstileConfigStatus(): { siteKey: boolean; secretKey: boolean; lookalikes: string[] } {
+  return {
+    siteKey: envValue('TURNSTILE_SITE_KEY') !== null,
+    secretKey: envValue('TURNSTILE_SECRET_KEY') !== null,
+    lookalikes: Object.keys(process.env)
+      .filter((k) => !['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY', 'TURNSTILE_VERIFY_URL'].includes(k) && /TURNSTILE|CAPTCHA|CLOUDFLARE|CF_.*(SITE|SECRET)/i.test(k))
+      .sort(),
+  };
+}
+
+/** Cloudflare error codes that mean OUR configuration is wrong, not the visitor's check. */
+const CONFIG_ERROR_CODES = ['missing-input-secret', 'invalid-input-secret'];
+
+/**
+ * Asks Cloudflare Siteverify whether this service's secret key is accepted, using a deliberately invalid
+ * visitor token: a valid secret answers "invalid-input-response", a wrong one "invalid-input-secret".
+ * Never returns or logs the secret.
+ */
+export async function checkTurnstileSecret(fetchImpl: typeof fetch = fetch): Promise<'not-configured' | 'accepted' | 'rejected' | 'unreachable'> {
+  const secret = envValue('TURNSTILE_SECRET_KEY');
+  if (!secret) return 'not-configured';
+  try {
+    const res = await fetchImpl(verifyUrl(), { method: 'POST', body: new URLSearchParams({ secret, response: 'flicker-config-check' }), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000) });
+    const body = (await res.json().catch(() => null)) as { success?: boolean; 'error-codes'?: string[] } | null;
+    if (!body) return 'unreachable';
+    const codes = body['error-codes'] ?? [];
+    return codes.some((c) => CONFIG_ERROR_CODES.includes(c)) ? 'rejected' : 'accepted';
+  } catch {
+    return 'unreachable';
+  }
 }
 
 export function turnstileEnabled(): boolean {
@@ -40,13 +81,20 @@ export function tokenFrom(body: unknown, headers: Headers): string | null {
 export async function verifyTurnstile(token: string | null, remoteIp?: string | null, fetchImpl: typeof fetch = fetch): Promise<TurnstileResult> {
   if (!turnstileEnabled()) return { ok: true };
   if (!token) return { ok: false, reason: 'missing' };
-  const form = new URLSearchParams({ secret: process.env.TURNSTILE_SECRET_KEY!.trim(), response: token });
+  const form = new URLSearchParams({ secret: envValue('TURNSTILE_SECRET_KEY')!, response: token });
   if (remoteIp && remoteIp !== 'unknown') form.set('remoteip', remoteIp);
   try {
     const res = await fetchImpl(verifyUrl(), { method: 'POST', body: form, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000) });
     const body = (await res.json().catch(() => null)) as { success?: boolean; 'error-codes'?: string[] } | null;
     if (!body) return { ok: false, reason: 'unavailable' };
-    return body.success === true ? { ok: true } : { ok: false, reason: 'invalid', codes: body['error-codes'] ?? [] };
+    if (body.success === true) return { ok: true };
+    const codes = body['error-codes'] ?? [];
+    if (codes.some((c) => CONFIG_ERROR_CODES.includes(c))) {
+      // Our secret key is wrong: refuse (fail closed) but say so in the server log, without the key.
+      console.error(`[turnstile] Cloudflare rejected this service's TURNSTILE_SECRET_KEY (${codes.join(', ')}). Check the variable in Coolify.`);
+      return { ok: false, reason: 'unavailable', codes };
+    }
+    return { ok: false, reason: 'invalid', codes };
   } catch {
     return { ok: false, reason: 'unavailable' };
   }
