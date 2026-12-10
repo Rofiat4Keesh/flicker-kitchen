@@ -15,6 +15,7 @@
  * the agreed fee here before payment, which updates the order total once and records who set it.
  */
 import { dispatchBlockReason } from '@flicker/db/payments';
+import { notifyShipment } from '@flicker/db/email';
 import { prisma, Prisma, type ShipmentStatus } from '@flicker/db';
 import type { ShipmentCreateInput, ShipmentUpdateInput } from '../lib/validation';
 import { recordAudit, type AuditActor } from './audit';
@@ -100,7 +101,8 @@ export async function createShipment(orderId: string, input: ShipmentCreateInput
 }
 
 export async function updateShipment(orderId: string, shipmentId: string, input: ShipmentUpdateInput, actor: AuditActor) {
-  return prisma.$transaction(async (tx) => {
+  const before = await prisma.shipment.findFirst({ where: { id: shipmentId, orderId }, select: { status: true } });
+  const updated = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
     const sh = await tx.shipment.findFirst({ where: { id: shipmentId, orderId }, include: { order: { select: { orderNumber: true, status: true, paymentStatus: true, paymentTestMode: true } }, courier: true } });
     if (!sh) throw notFound('Shipment');
@@ -139,6 +141,9 @@ export async function updateShipment(orderId: string, shipmentId: string, input:
     if (to) await syncOrderStatus(tx, orderId, actor);
     return updated;
   });
+  // Customer email when the parcel is dispatched or delivered (once per parcel and status).
+  if (before && before.status !== updated.status && (updated.status === 'SHIPPED' || updated.status === 'DELIVERED')) notifyShipment(orderId, shipmentId, updated.status);
+  return updated;
 }
 
 /** Moves the order to Shipped / Delivered when its parcels say so (never backwards). */

@@ -11,6 +11,7 @@
  *  - the idempotency key makes retries / double clicks return the same order.
  */
 import { ratesSnapshot } from '@flicker/db/rates';
+import { notifyAdmins, notifyOrderPlaced } from '@flicker/db/email';
 import { currencyConfig } from './currency';
 import { countryCodeByName } from '@flicker/db/countries';
 import { shippingForCart } from './shipping';
@@ -166,6 +167,8 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
       }
       return created;
     });
+    notifyOrderPlaced(order.id, guestToken);
+    notifyAdmins({ subject: `New order ${order.orderNumber}`, lines: [`A new order ${order.orderNumber} was placed on the Storefront.`], adminPath: `/orders/${order.id}`, dedupeKey: `admin-new-order:${order.id}`, orderId: order.id });
     return { orderNumber: order.orderNumber, guestToken, duplicate: false };
   } catch (e) {
     // Two identical submissions at the same instant: the second one loses the unique race.

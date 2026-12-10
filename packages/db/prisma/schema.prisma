@@ -753,3 +753,38 @@ model SupplierOrder {
   @@unique([orderId, supplierId])
   @@index([status])
 }
+
+// ---------------------------------------------------------------------------
+// Email: every message is stored here first (outbox), then sent over SMTP; failures are retried.
+// ---------------------------------------------------------------------------
+
+enum EmailStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  /// SMTP is not configured: recorded, not sent.
+  SKIPPED
+}
+
+model EmailMessage {
+  id        String      @id @default(cuid())
+  /// ORDER_CONFIRMATION, PAYMENT_RECEIPT, PASSWORD_RESET, SHIPPING_UPDATE, ADMIN_NOTIFICATION, TEST
+  kind      String
+  toEmail   String
+  subject   String
+  textBody  String
+  htmlBody  String
+  /// Prevents the same notification being queued twice (e.g. "receipt:<orderId>").
+  dedupeKey String?     @unique
+  orderId   String?
+  status    EmailStatus @default(QUEUED)
+  attempts  Int         @default(0)
+  lastError String?
+  sentAt    DateTime?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([orderId])
+}

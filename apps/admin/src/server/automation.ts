@@ -6,6 +6,7 @@
  * It never approves, rejects, submits or pays a supplier order: those stay admin-only actions.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { deliverPendingEmails } from '@flicker/db/email';
 import { prisma } from '@flicker/db';
 import { cjConfigured, cjLinkedCount, syncCjProducts } from './cj';
 import { syncCjOrders } from './cj-orders';
@@ -47,6 +48,12 @@ export async function runAutomation() {
     } catch (e) {
       steps.push({ name: 'CJ order status and tracking', ok: false, detail: e instanceof Error ? e.message : 'failed' });
     }
+  }
+  try {
+    const r = await deliverPendingEmails();
+    steps.push({ name: 'Email retries', ok: r.failed === 0, detail: r.skipped ? 'Skipped: SMTP is not configured.' : `${r.sent} sent, ${r.failed} still failing.` });
+  } catch (e) {
+    steps.push({ name: 'Email retries', ok: false, detail: e instanceof Error ? e.message.slice(0, 200) : 'failed' });
   }
   const result = { at: new Date().toISOString(), ok: steps.every((s) => s.ok), steps };
   await prisma.storeSetting.upsert({ where: { key: AUTOMATION_KEY }, create: { key: AUTOMATION_KEY, value: result, updatedByName: ACTOR.name }, update: { value: result, updatedByName: ACTOR.name } });

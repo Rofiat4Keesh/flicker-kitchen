@@ -1,4 +1,6 @@
 import { turnstileEnabled, turnstileSiteKey } from '@flicker/db/turnstile';
+import { adminRecipients } from '@flicker/db/email';
+import { smtpPublicSummary, smtpStatus } from '@flicker/db/smtp';
 import { prisma, type PaymentStatus, type Prisma } from '@flicker/db';
 import { paymentConfig, PAYMENT_DISABLED_TEXT, testDispatchAllowed } from '@flicker/db/payments';
 import { autoSourceLabel, getAutoStatus, getCurrencySetting } from '@flicker/db/rates';
@@ -147,23 +149,20 @@ export async function getSystemHealth() {
 
 export async function getEmailOverview() {
   const since = new Date(Date.now() - 30 * 86400_000);
-  const [orders, paid, shipped, resets, staff] = await Promise.all([
-    prisma.order.count({ where: { createdAt: { gte: since }, contactEmail: { not: null } } }),
-    prisma.order.count({ where: { paidAt: { gte: since } } }),
-    prisma.shipment.count({ where: { status: 'SHIPPED', updatedAt: { gte: since } } }),
-    prisma.customerPasswordReset.count({ where: { createdAt: { gte: since } } }),
-    prisma.adminUser.count({ where: { createdAt: { gte: since } } }),
+  const smtp = smtpPublicSummary(smtpStatus());
+  const [grouped, recent] = await Promise.all([
+    prisma.emailMessage.groupBy({ by: ['kind', 'status'], where: { createdAt: { gte: since } }, _count: { _all: true } }),
+    prisma.emailMessage.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, kind: true, toEmail: true, subject: true, status: true, attempts: true, lastError: true, sentAt: true, createdAt: true } }),
   ]);
-  return {
-    provider: null as string | null,
-    messages: [
-      { name: 'Order confirmation', audience: 'Customer', events: orders, instead: 'Shown on the confirmation page, with a private tracking link the customer can bookmark.' },
-      { name: 'Payment received', audience: 'Customer', events: paid, instead: 'The tracking page shows the verified MPGS result.' },
-      { name: 'Order shipped', audience: 'Customer', events: shipped, instead: 'The tracking page shows the courier and tracking number entered by staff.' },
-      { name: 'Password reset link', audience: 'Customer', events: resets, instead: 'Support creates a one-time link in the customer record and gives it to the customer.' },
-      { name: 'New staff account', audience: 'Staff', events: staff, instead: 'The Super Admin or Admin shares the temporary password; it must be changed at first sign-in.' },
-    ],
-  };
+  const count = (kind: string, status?: string) => grouped.filter((g) => g.kind === kind && (!status || g.status === status)).reduce((n, g) => n + g._count._all, 0);
+  const messages = ([
+    ['ORDER_CONFIRMATION', 'Order confirmation', 'Customer', 'After checkout. Guests get their private order link.'],
+    ['PAYMENT_RECEIPT', 'Payment receipt', 'Customer', 'After MPGS verifies the payment. Test-mode payments are marked TEST: no money taken.'],
+    ['SHIPPING_UPDATE', 'Shipped / delivered', 'Customer', 'When a parcel or order is marked Shipped or Delivered (by staff or the CJ tracking sync).'],
+    ['PASSWORD_RESET', 'Password reset link', 'Customer', 'Self-service "Forgot password" or "Email link to customer" in the customer record.'],
+    ['ADMIN_NOTIFICATION', 'Staff notifications', 'ADMIN_NOTIFICATION_EMAIL', 'New orders, payments (with a CJ approval reminder) and failed supplier orders.'],
+  ] as const).map(([kind, name, audience, when]) => ({ kind, name, audience, when, total: count(kind), sent: count(kind, 'SENT'), failed: count(kind, 'FAILED') }));
+  return { smtp, adminRecipients: adminRecipients(), messages, recent };
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +185,10 @@ export async function getIntegrations(): Promise<Integration[]> {
     { name: 'CJdropshipping', kind: 'Supplier · API 2.0', status: cjOn ? 'active' : 'not-configured', detail: cjOn ? `Connected (CJ_API_KEY set). ${cjCount} product(s) imported; markup ${cj.markupPercent}%. Orders: ${cjOrderMode() === 'live' ? 'LIVE' : 'SANDBOX (simulated)'}, sent only after admin approval, shipped to ${cjShipTo()}; supplier payment ${cjOrderMode() === 'sandbox' ? 'simulated' : cjSupplierPaymentsEnabled() ? 'from CJ balance after approval' : 'manual in CJ'}.` : 'Not connected. Set CJ_API_KEY on the Admin Portal service to search and import CJ products and send approved orders.', href: '/cj' },
     { name: 'Cloudflare Turnstile (CAPTCHA)', kind: 'Security · Siteverify (server-side)', status: turnstileEnabled() ? 'active' : 'not-configured', detail: turnstileEnabled() ? `On (site key ${turnstileSiteKey()!.slice(0, 6)}…). Admin sign-in and the Storefront sign-in, registration, password reset, checkout, review and order-tracking forms are verified with Cloudflare on the server; failed or missing checks are refused.` : 'Off. Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on BOTH services to protect sign-in, registration, password reset, checkout, review and tracking forms.' },
     { name: 'Scheduled automation', kind: 'Coolify scheduled task · POST /admin/api/automation/run', status: automationConfigured() ? 'active' : 'not-configured', detail: automationConfigured() ? `On. Syncs CJ prices, stock, order status and tracking; never approves or sends supplier orders.${lastRun ? ` Last run ${lastRun.at.slice(0, 16).replace('T', ' ')} UTC: ${lastRun.ok ? 'OK' : 'with errors'} (${lastRun.steps.map((s) => `${s.name}: ${s.detail}`).join(' ')})` : ' No run recorded yet.'}` : 'Off. Set AUTOMATION_SECRET (32+ random characters) on the Admin service and add the Coolify scheduled task (see docs/COOLIFY.md).' },
-    { name: 'Email delivery', kind: 'Notifications', status: 'not-configured', detail: 'No email provider is connected; the platform sends no email.', href: '/emails' },
+    (() => {
+      const smtp = smtpPublicSummary(smtpStatus());
+      return { name: 'Email delivery (SMTP)', kind: 'Notifications · SMTP', status: smtp.enabled ? 'active' : 'not-configured', detail: smtp.enabled ? `On. Sends as ${smtp.from}${smtp.replyTo ? `, replies to ${smtp.replyTo}` : ''}, via ${smtp.host}:${smtp.port} (${smtp.security}). Order, receipt, password and shipping emails; failed sends are retried by the scheduled automation.` : `Off: ${smtp.reason}. Set the SMTP_* variables on BOTH services (see docs/COOLIFY.md).`, href: '/emails' } satisfies Integration;
+    })(),
     { name: 'Storefront health endpoint', kind: 'GET /api/health (Storefront)', status: 'active', detail: 'Used by Coolify health checks and the shop connection check. Returns product counts and a one-way catalogue fingerprint only.', href: '/system-health' },
     { name: 'Admin API', kind: 'REST · /admin/api/*', status: 'active', detail: 'Session-cookie authentication, same-origin checks on every change, and role permissions enforced on the server. No public API keys are issued.' },
   ];

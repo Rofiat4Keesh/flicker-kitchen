@@ -1,4 +1,5 @@
 import { prisma, type OrderStatus, type PaymentStatus, type Prisma } from '@flicker/db';
+import { notifyOrderStatus } from '@flicker/db/email';
 import { STATUS_LABEL } from '../lib/format';
 import { notFound, ServiceError } from './errors';
 import { checkTransition } from './order-rules';
@@ -68,7 +69,7 @@ export async function updateOrderStatus(id: string, to: OrderStatus, actor: Acto
   if (!order) throw notFound('Order');
   const problem = checkTransition(order.status, to, order.paymentStatus, order.paymentTestMode);
   if (problem) throw new ServiceError(409, problem);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const data: Prisma.OrderUpdateManyMutationInput = { status: to };
     if (to === 'SHIPPED') {
       if (extra.carrier) data.carrier = extra.carrier;
@@ -94,6 +95,8 @@ export async function updateOrderStatus(id: string, to: OrderStatus, actor: Acto
     if (extra.note) await tx.orderEvent.create({ data: { orderId: id, type: 'NOTE', message: extra.note, internal: true, actor: 'ADMIN', actorId: actor.id, actorName: actor.name } });
     return tx.order.findUniqueOrThrow({ where: { id }, select: { id: true, orderNumber: true, status: true, paymentStatus: true, carrier: true, trackingNumber: true } });
   });
+  if (to === 'SHIPPED' || to === 'DELIVERED') notifyOrderStatus(id, to);
+  return result;
 }
 
 /** Internal note (Admin Portal only; never shown to the customer). */

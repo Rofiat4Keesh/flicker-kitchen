@@ -5,6 +5,7 @@
  * match the order exactly.
  */
 import { randomBytes } from 'node:crypto';
+import { notifyAdmins, notifyPaymentReceived } from '@flicker/db/email';
 import { checkoutScriptUrl, initiateCheckout, MpgsError, mpgsOutcome, paymentConfig, retrieveOrder, toKobo, type MpgsOrder } from '@flicker/db/payments';
 import { HttpError } from './http';
 import { prisma } from './prisma';
@@ -72,6 +73,23 @@ export type ConfirmResult = { orderNumber: string; outcome: 'PAID' | 'ALREADY_PA
  * only recorded for staff; the decision is always MPGS's own order status.
  */
 export async function confirmPayment(reference: string, resultIndicator?: string | null): Promise<ConfirmResult | null> {
+  const result = await verifyPayment(reference, resultIndicator);
+  if (result?.outcome === 'PAID') {
+    const order = await prisma.order.findUnique({ where: { orderNumber: result.orderNumber }, select: { id: true, items: { select: { product: { select: { supplierId: true } } } } } });
+    if (order) {
+      notifyPaymentReceived(order.id);
+      const supplierItems = order.items.some((i) => i.product.supplierId);
+      notifyAdmins({
+        subject: `Payment received for order ${result.orderNumber} (test mode)`,
+        lines: [`Order ${result.orderNumber} has been paid through MPGS in TEST MODE (no money was taken).`, ...(supplierItems ? ['It contains supplier items: review and approve the supplier order in the Admin Portal. Nothing is sent to the supplier until an admin approves it.'] : [])],
+        adminPath: `/orders/${order.id}`, dedupeKey: `admin-paid:${order.id}`, orderId: order.id,
+      });
+    }
+  }
+  return result;
+}
+
+async function verifyPayment(reference: string, resultIndicator?: string | null): Promise<ConfirmResult | null> {
   const cfg = paymentConfig();
   if (!cfg.enabled) throw new HttpError(503, 'Online payment is not available.');
   const txn = await prisma.paymentTransaction.findUnique({ where: { reference }, include: { order: { select: { orderNumber: true } } } });

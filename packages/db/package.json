@@ -18,7 +18,9 @@
     "./countries": "./src/countries.ts",
     "./shipping-settings": "./src/shipping-settings.ts",
     "./payments": "./src/payments.ts",
-    "./turnstile": "./src/turnstile.ts"
+    "./turnstile": "./src/turnstile.ts",
+    "./smtp": "./src/smtp.ts",
+    "./email": "./src/email.ts"
   },
   "engines": {
     "node": ">=20.9.0"

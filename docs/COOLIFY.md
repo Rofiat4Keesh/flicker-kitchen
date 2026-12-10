@@ -82,13 +82,30 @@ CAPTCHA and CJdropshipping (set as **secrets** where marked; never commit them):
 
 | `AUTOMATION_SECRET` | | ✔ | 32+ random characters (secret), e.g. `openssl rand -hex 32` |
 
+Email (SMTP), on **both** services with identical values. Get the server details from the provider that hosts the `qch.fyi` mailboxes; nothing here is a provider default:
+
+| Variable | Storefront | Admin | Value |
+| --- | --- | --- | --- |
+| `SMTP_HOST` | ✔ | ✔ | Provider's SMTP server host name (from the provider) |
+| `SMTP_PORT` | ✔ | ✔ | `465` (TLS) or `587` (STARTTLS), as the provider documents |
+| `SMTP_SECURE` | ✔ | ✔ | `true` with port 465, `false` with port 587 (STARTTLS is then required; unencrypted servers are refused) |
+| `SMTP_USER` | ✔ | ✔ | SMTP login, usually the full mailbox address, e.g. `orders@qch.fyi` (secret) |
+| `SMTP_PASSWORD` | ✔ | ✔ | Mailbox or app password (secret) |
+| `SMTP_FROM_NAME` | ✔ | ✔ | `Flicker Kitchen` |
+| `SMTP_FROM_EMAIL` | ✔ | ✔ | `orders@qch.fyi` (must be a mailbox or alias the SMTP login may send as) |
+| `SMTP_REPLY_TO` | ✔ | ✔ | `support@qch.fyi` (a monitored inbox) |
+| `ADMIN_NOTIFICATION_EMAIL` | ✔ | ✔ | Staff inbox(es) for new-order, payment and supplier-failure alerts, comma-separated (max 5) |
+| `NEXT_PUBLIC_SITE_URL` | ✔ (build + run) | ✔ | Public shop address used in email links, e.g. `https://flickerkitchensyn.com` |
+
+Check: **Admin → Emails** shows "SMTP connected" and the sender; use **Send test email**. The scheduled task below also retries failed emails.
+
 **Scheduled task** (Coolify → Admin service → Scheduled Tasks), every 30 minutes (`*/30 * * * *`):
 
 ```
 curl -fsS -X POST -H "Authorization: Bearer $AUTOMATION_SECRET" http://127.0.0.1:3001/admin/api/automation/run
 ```
 
-It refreshes CJ prices and stock and pulls CJ order status and tracking. The result appears in Admin → API & Integrations. Orders still need an admin to approve them.
+It refreshes CJ prices and stock, pulls CJ order status and tracking, and retries emails that failed to send. The result appears in Admin → API & Integrations. Orders still need an admin to approve them.
 
 After deploying: in **Admin → CJdropshipping → Dispatch settings** check the CJ warehouse country (default CN) and, optionally, a fixed CJ shipping method.
 
