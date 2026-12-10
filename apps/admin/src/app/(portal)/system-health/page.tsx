@@ -4,6 +4,7 @@ import { PageHeader } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatDate } from '@/lib/format';
 import { getSystemHealth } from '@/server/operations';
+import { envReport } from '@/server/env-report';
 
 export const metadata = { title: 'System health' };
 
@@ -16,6 +17,7 @@ export default async function SystemHealthPage() {
   await requireAdmin('settings:view');
   const h = await getSystemHealth();
   const failing = h.checks.filter((c) => !c.ok).length;
+  const env = envReport();
   return (
     <>
       <PageHeader
@@ -53,6 +55,25 @@ export default async function SystemHealthPage() {
               <dt className="text-stone-600">Memory</dt><dd>{h.runtime.rssMb} MB ({h.runtime.heapMb} MB heap)</dd>
               <dt className="text-stone-600">Migrations</dt><dd>{h.migrations.applied} applied{h.migrations.latestAt ? `, latest ${formatDate(h.migrations.latestAt)}` : ''}</dd>
             </dl>
+          </section>
+          <section className="fk-card space-y-3" aria-labelledby="env" data-testid="env-report">
+            <h2 id="env" className="text-lg font-semibold text-flicker-indigo">Variables this Admin container received</h2>
+            <p className="text-sm text-stone-600">Read from the running server, so this is what Coolify actually passed in. Values are never shown. A key that is &quot;missing&quot; here was not added to this application, was added only as a shared or build-time variable, or was added after the last redeploy.</p>
+            <ul className="divide-y divide-stone-100 text-sm">
+              {env.expected.map((e) => (
+                <li key={e.name} className="flex flex-wrap justify-between gap-2 py-1.5" data-var={e.name} data-set={e.set}>
+                  <span><code>{e.name}</code> <span className="text-stone-500">({e.why})</span>{e.misspelt.length > 0 && <span className="block text-xs text-red-700">Found as <code>{e.misspelt.join(', ')}</code>: rename it to exactly <code>{e.name}</code>.</span>}</span>
+                  <span className={e.set ? 'font-semibold text-flicker-indigo' : 'font-semibold text-flicker-orange-deep'}>{e.set ? 'set' : 'missing'}</span>
+                </li>
+              ))}
+            </ul>
+            <dl className="grid grid-cols-2 gap-y-1 text-xs text-stone-600">
+              <dt>Container</dt><dd className="[overflow-wrap:anywhere]">{env.container ?? '—'}</dd>
+              <dt>Coolify resource</dt><dd className="[overflow-wrap:anywhere]">{env.resource ?? '—'}</dd>
+              <dt>Commit</dt><dd>{env.commit ? env.commit.slice(0, 7) : '—'}</dd>
+              <dt>Started</dt><dd>{formatDate(env.startedAt)}</dd>
+            </dl>
+            <p className="text-xs text-stone-500 [overflow-wrap:anywhere]">Related variable names present: {env.relevantNames.length ? env.relevantNames.join(', ') : 'none'}</p>
           </section>
           <p className="text-sm text-stone-600">Configuration details are on <Link className="fk-link" href="/settings">Settings</Link>; external connections on <Link className="fk-link" href="/integrations">API &amp; integrations</Link>.</p>
         </div>

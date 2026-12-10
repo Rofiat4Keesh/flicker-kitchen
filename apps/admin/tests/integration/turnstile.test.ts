@@ -70,3 +70,13 @@ test('Turnstile check (Super Admin): variables present, Cloudflare accepts the s
   const pm = await loginAs('PRODUCT_MANAGER');
   assert.equal((await call('/api/security/turnstile-check', { cookie: pm.cookie, method: 'POST' })).status, 403);
 });
+
+test('System health lists which variables this container received (names only, never values)', async () => {
+  const { cookie } = await loginAs('SUPER_ADMIN');
+  const page = await call('/system-health', { cookie });
+  assert.equal(page.status, 200);
+  const html = String(page.body).replace(/<!-- -->/g, '');
+  assert.match(html, /data-var="CJ_API_KEY" data-set="true"/);
+  assert.match(html, /data-var="TURNSTILE_SECRET_KEY" data-set="true"/);
+  for (const secret of [process.env.CJ_API_KEY!, process.env.TURNSTILE_SECRET_KEY!, process.env.DATABASE_URL!]) assert.ok(!html.includes(secret), 'no variable value in the page');
+});
