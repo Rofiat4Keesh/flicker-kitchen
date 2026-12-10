@@ -339,8 +339,8 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 61 tests, 61 passed (Step 22) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 108 tests, 108 passed (Step 22, database `fk_test_p36`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock) |
+| `npm run test:unit` | 72 tests, 72 passed (Step 23) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 112 tests, 112 passed (Step 23, database `fk_test_p38`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock; SMTP against a local mock server that stores messages) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
