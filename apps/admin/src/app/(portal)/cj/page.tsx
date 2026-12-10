@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element -- CJ catalogue thumbnails are shown from CJ's CDN for browsing only; imported images are copied into the shop's storage. */
 import Link from 'next/link';
-import { CjDispatchForm, CjMarkupForm, CjOrdersSyncButton, CjSyncButton, CjTestButton } from '@/components/CjForms';
+import { CjAutoOrderSwitch, CjDispatchForm, CjMarkupForm, CjOrdersSyncButton, CjSyncButton, CjTestButton } from '@/components/CjForms';
 import { cjOrderMode, cjShipTo, cjSupplierPaymentsEnabled, listCjOrderQueue, SUPPLIER_ORDER_LABEL } from '@/server/cj-orders';
 import { EmptyState, Notice, PageHeader, Pagination } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
@@ -60,7 +60,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
         <h2 id="cj-orders" className="text-lg font-semibold text-flicker-indigo">Supplier orders</h2>
         <p className="text-sm text-stone-700" data-testid="cj-order-mode">
           <span className={`mr-1 rounded-full px-2 py-0.5 text-xs font-semibold ${mode === 'live' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'}`}>{mode === 'live' ? 'LIVE' : 'SANDBOX'}</span>
-          Paid orders containing CJ products wait here for an admin. Nothing is sent to CJ until an admin approves the order; CJ then ships {cjShipTo() === 'customer' ? 'directly to the customer' : `to "${cjShipTo()}" (unsupported: set CJ_SHIP_TO=customer)`}.
+          {settings.autoOrder ? <><strong data-testid="cj-auto-on">Automatic ordering is ON:</strong> paid orders containing CJ products are sent to CJ automatically within a few minutes; any the rules refuse stay below for an admin. CJ ships</> : <>Paid orders containing CJ products wait here for an admin. Nothing is sent to CJ until an admin approves the order; CJ then ships</>} {cjShipTo() === 'customer' ? 'directly to the customer' : `to "${cjShipTo()}" (unsupported: set CJ_SHIP_TO=customer)`}.
           {' '}{mode === 'live' ? 'Live mode places real CJ orders and only accepts orders with a real (non-test) payment.' : 'Sandbox mode creates simulated CJ orders: nothing is bought or shipped.'}
           {' '}{mode === 'live' && !cjSupplierPaymentsEnabled() ? 'CJ is not paid automatically: pay each order in your CJ account.' : mode === 'live' ? 'The CJ balance is charged after approval (CJ_SUPPLIER_PAYMENTS=true).' : ''}
         </p>
@@ -86,6 +86,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
             ))}
           </ul>
         )}
+        {canApprove && <div className="border-t border-stone-200 pt-3"><h3 className="mb-2 font-semibold text-flicker-indigo">Automatic supplier ordering: {settings.autoOrder ? 'on' : 'off'}</h3><CjAutoOrderSwitch autoOrder={settings.autoOrder} /></div>}
         {canApprove && configured && <CjOrdersSyncButton />}
         {can(admin.role, 'pricing:manage') && (
           <div className="border-t border-stone-200 pt-3">

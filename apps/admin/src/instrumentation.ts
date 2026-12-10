@@ -34,4 +34,17 @@ export async function register() {
   } catch (err) {
     console.error(`[shipping] Could not set up the provisional international rate: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
   }
+  // Automatic supplier ordering: every 2 minutes, paid orders waiting for CJ are sent (when the setting is
+  // on and CJ is connected). Runs inside this server, so it works without a Coolify scheduled task.
+  const minutes = Number(process.env.CJ_AUTO_ORDER_INTERVAL_MINUTES) || 2;
+  const timer = setInterval(async () => {
+    try {
+      const { autoApproveCjOrders } = await import('./server/cj-orders');
+      const r = await autoApproveCjOrders();
+      if (r.sent || r.skipped.length) console.log(`[cj-auto] ${r.sent} order(s) sent to CJ; ${r.skipped.length} left for staff.`);
+    } catch (err) {
+      console.error(`[cj-auto] ${err instanceof Error ? err.message.split('\n')[0] : 'failed'}`);
+    }
+  }, Math.max(0.1, minutes) * 60_000);
+  timer.unref?.();
 }
