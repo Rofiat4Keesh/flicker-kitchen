@@ -449,3 +449,66 @@ export async function cjFreightOptions(vid: string, from: string, to: string): P
     .map((o) => ({ name: String(o.logisticName), priceUsd: Number(o.logisticPrice), days: o.logisticAging ? String(o.logisticAging) : null }))
     .sort((a, b) => a.priceUsd - b.priceUsd);
 }
+
+// ---------------------------------------------------------------------------
+// Customer delivery fee for CJ items (management decision, 10 Dec 2026): CJ items are charged CJ's own
+// freight to the customer's country (the method set in Dispatch settings, else the cheapest), converted
+// to naira at the shop's USD rate and rounded up. Never invented: without a CJ quote the fee is left for
+// staff to confirm.
+// ---------------------------------------------------------------------------
+
+export type CjCartFreight =
+  | { status: 'QUOTED'; productIds: string[]; feeNgn: number; usd: number; logisticName: string; days: string | null; rate: number }
+  | { status: 'UNAVAILABLE'; productIds: string[]; reason: string }
+  | { status: 'NONE' };
+
+const freightCache = new Map<string, { at: number; ttl: number; value: CjCartFreight }>();
+const FREIGHT_TTL_MS = 6 * 3600_000;
+
+export function resetCjFreightCache() {
+  freightCache.clear();
+}
+
+export async function cjFreightForCart(items: { productId: string; quantity: number }[], country: string): Promise<CjCartFreight> {
+  const supplier = await prisma.supplier.findUnique({ where: { name: CJ_SUPPLIER_NAME }, select: { id: true } });
+  if (!supplier) return { status: 'NONE' };
+  const products = await prisma.product.findMany({
+    where: { id: { in: items.map((i) => i.productId) }, supplierId: supplier.id, supplierVariantId: { not: null } },
+    select: { id: true, supplierVariantId: true },
+  });
+  if (!products.length) return { status: 'NONE' };
+  const productIds = products.map((p) => p.id);
+  const qty = new Map<string, number>();
+  for (const i of items) qty.set(i.productId, (qty.get(i.productId) ?? 0) + i.quantity);
+  const lines = products.map((p) => ({ vid: p.supplierVariantId!, quantity: qty.get(p.id) ?? 1 })).sort((a, b) => a.vid.localeCompare(b.vid));
+  const [settings, rate] = await Promise.all([getCjSettings(), usdRate()]);
+  if (!rate) return { status: 'UNAVAILABLE', productIds, reason: 'No USD exchange rate is recorded.' };
+  if (!cjConfigured()) return { status: 'UNAVAILABLE', productIds, reason: 'CJdropshipping is not connected.' };
+  const to = country.toUpperCase();
+  const key = `${settings.fromCountryCode}|${to}|${settings.logisticName ?? '*'}|${lines.map((l) => `${l.vid}x${l.quantity}`).join(',')}|${rate.ngnPer}`;
+  const hit = freightCache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return { ...hit.value, productIds } as CjCartFreight;
+  let value: CjCartFreight;
+  let ttl = FREIGHT_TTL_MS;
+  try {
+    const options = await cjCall<{ logisticName?: string; logisticPrice?: number | string; logisticAging?: string }[]>('POST', '/logistic/freightCalculate', {
+      body: { startCountryCode: settings.fromCountryCode, endCountryCode: to, products: lines },
+    });
+    const usable = (options ?? []).filter((o) => o.logisticName && Number(o.logisticPrice) > 0);
+    const chosen = settings.logisticName
+      ? usable.find((o) => o.logisticName === settings.logisticName)
+      : usable.sort((a, b) => Number(a.logisticPrice) - Number(b.logisticPrice))[0];
+    if (!chosen) {
+      value = { status: 'UNAVAILABLE', productIds, reason: settings.logisticName ? `CJ method "${settings.logisticName}" does not serve ${to} for these items.` : `CJ offers no shipping method to ${to} for these items.` };
+    } else {
+      const usd = Number(chosen.logisticPrice);
+      value = { status: 'QUOTED', productIds, feeNgn: Math.ceil(usd * rate.ngnPer), usd, logisticName: String(chosen.logisticName), days: chosen.logisticAging ? String(chosen.logisticAging) : null, rate: rate.ngnPer };
+    }
+  } catch (e) {
+    value = { status: 'UNAVAILABLE', productIds, reason: e instanceof Error ? e.message : 'CJ freight quote unavailable.' };
+    ttl = 60_000; // retry soon after a CJ error
+  }
+  freightCache.set(key, { at: Date.now(), ttl, value });
+  if (freightCache.size > 5000) freightCache.clear();
+  return value;
+}

@@ -14,7 +14,7 @@ import { ratesSnapshot } from '@flicker/db/rates';
 import { notifyAdmins, notifyOrderPlaced } from '@flicker/db/email';
 import { currencyConfig } from './currency';
 import { countryCodeByName } from '@flicker/db/countries';
-import { shippingForCart } from './shipping';
+import { cjItemsOf, fetchCjFreight, shippingForCart, type CjFreight } from './shipping';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@flicker/db';
 import type { z } from 'zod';
@@ -52,6 +52,11 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
 
   const guestToken = newToken();
   const contactName = `${input.firstName} ${input.lastName}`;
+
+  // CJ freight is fetched before the transaction (a network call must not hold database locks).
+  const cjLines = await cjItemsOf([...merged].map(([productId, quantity]) => ({ productId, quantity })));
+  const destCountry = countryCodeByName(input.address.country);
+  const cjFreight: CjFreight | undefined = cjLines.length && destCountry ? await fetchCjFreight(cjLines, destCountry) : undefined;
 
   try {
     const order = await prisma.$transaction(async (tx) => {
@@ -97,7 +102,7 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
 
       // Delivery fee: recalculated here from the database, never taken from the browser.
       const countryCode = countryCodeByName(input.address.country)!;
-      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), { country: countryCode, state: input.address.state }, input.deliveryOption, tx);
+      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), { country: countryCode, state: input.address.state }, input.deliveryOption, tx, { cjFreight });
       // A preferred courier is kept only if it is one of the active international couriers.
       const preferredCourier = shipping.international && input.preferredCourier
         ? (await tx.courier.findFirst({ where: { name: input.preferredCourier, isActive: true, scope: { in: ['INTERNATIONAL', 'BOTH'] } }, select: { name: true } }))?.name ?? null

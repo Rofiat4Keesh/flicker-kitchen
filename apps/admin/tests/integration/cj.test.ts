@@ -188,6 +188,35 @@ describe('CJdropshipping integration (mock API)', () => {
     assert.equal((await call('/api/cj/import', { cookie, json: { pid: PID, vid: 'NOPE' } })).status, 404);
   });
 
+  test('delivery fee for CJ items = CJ cheapest freight to the customer\'s country in naira (cached); and checkout charges the same', async () => {
+    const p = await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } });
+    const rate = (await usdRate())!;
+    const quote = (country: string, state = '') => fetch(`${STOREFRONT_URL}/api/shipping/quote`, { method: 'POST', headers: { 'content-type': 'application/json', origin: STOREFRONT_URL }, body: JSON.stringify({ country, state, items: [{ productId: p.id, quantity: 2 }] }) }).then((r) => r.json());
+    const before = state.freightCalls;
+    const ng = (await quote('NG', 'Lagos')).data;
+    assert.equal(ng.status, 'QUOTED');
+    assert.equal(ng.fee, Math.ceil(5.25 * rate.ngnPer), 'cheapest CJ method (US$5.25) in naira, rounded up');
+    assert.equal(ng.supplierFee, ng.fee);
+    assert.equal(ng.estimate, '12-25 days');
+    assert.equal(ng.express.available, false);
+    assert.doesNotMatch(JSON.stringify(ng), /CJ|Sensitive/, 'no supplier or CJ method name shown to customers');
+    assert.equal(state.freightCalls, before + 1);
+    assert.equal((await quote('NG', 'Lagos')).data.fee, ng.fee);
+    assert.equal(state.freightCalls, before + 1, 'cached: CJ asked once');
+    // Checkout charges the same fee.
+    const order = await fetch(`${STOREFRONT_URL}/api/checkout`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: STOREFRONT_URL, 'x-turnstile-token': TURNSTILE_TEST_TOKEN, 'x-forwarded-for': `10.6.${Math.floor(Math.random() * 250)}.2` },
+      body: JSON.stringify({ idempotencyKey: `cj-freight-${uid()}`, email: `cj-freight-${uid()}@flicker.test`, firstName: 'Ada', lastName: 'Obi', phone: '+2348012345678', acceptTerms: true, items: [{ productId: p.id, quantity: 2 }], address: { fullName: 'Ada Obi', phone: '+2348012345678', line1: '1 Marina', city: 'Lagos', state: 'Lagos', country: 'Nigeria' } }),
+    });
+    const ob = await order.json();
+    assert.equal(order.status, 201, JSON.stringify(ob));
+    const saved = await prisma.order.findUniqueOrThrow({ where: { orderNumber: ob.data.orderNumber } });
+    assert.equal(Number(saved.shippingAmount), ng.fee);
+    assert.equal(Number(saved.total), Number(p.priceAmount) * 2 + ng.fee);
+    // Fixture clean-up: put the 2 units back so the next test's stock figures are unchanged.
+    await prisma.product.update({ where: { id: p.id }, data: { stockQuantity: { increment: 2 } } });
+  });
+
   test('sync updates price and stock from CJ and records the change', async () => {
     state.priceA = 12;
     state.stockA = 80;
