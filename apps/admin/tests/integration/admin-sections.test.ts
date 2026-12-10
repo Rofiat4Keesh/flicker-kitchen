@@ -12,7 +12,7 @@ const PAGES: Record<string, RegExp> = {
   '/access-control': /Access control/,
   '/notifications': /Notifications/,
   '/system-health': /System health/,
-  '/emails': /Email provider: not configured/,
+  '/emails': /Email provider: SMTP connected/,
   '/integrations': /Mastercard Payment Gateway Services/,
 };
 

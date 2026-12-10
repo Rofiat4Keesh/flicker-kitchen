@@ -143,6 +143,28 @@ export function ResetForm({ token }: { token: string }) {
   );
 }
 
+export function ForgotForm() {
+  const f = useForm();
+  const ts = useTurnstile('password_forgot');
+  return (
+    <form noValidate className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.currentTarget);
+      f.setBusy(true); f.setError(null);
+      const res = await api('/api/account/forgot', { json: { email: fd.get('email'), turnstileToken: ts.token } });
+      f.setBusy(false);
+      ts.reset();
+      if (!res.ok) { f.setError(res.error); f.setFe(res.fieldErrors ?? {}); return; }
+      f.setSuccess('If an account exists for that email, we have sent a link to choose a new password. It works once and expires in 24 hours. Check your spam folder if it does not arrive within a few minutes.');
+    }}>
+      <Field label="Email" name="email" type="email" autoComplete="email" required error={f.fe.email} />
+      {!f.success && ts.widget}
+      <FormMessage error={f.error} success={f.success} />
+      {!f.success && <button className={`${btnPrimary} w-full`} disabled={f.busy || !ts.ready}>{f.busy ? 'Sending…' : 'Email me a reset link'}</button>}
+    </form>
+  );
+}
+
 export function SignOutButton() {
   const [busy, setBusy] = useState(false);
   return (

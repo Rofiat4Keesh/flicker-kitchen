@@ -58,6 +58,21 @@ export TURNSTILE_SITE_KEY="1x00000000000000000000AA"
 export TURNSTILE_SECRET_KEY="1x0000000000000000000000000000000AA"
 export TURNSTILE_VERIFY_URL="http://127.0.0.1:${TURNSTILE_MOCK_PORT}/siteverify"
 
+# SMTP email against a local mock server (scripts/smtp-mock.mjs) that stores messages in SMTP_MOCK_DIR
+# instead of delivering them. Test-only credentials; nothing leaves this machine.
+export SMTP_MOCK_PORT="${SMTP_MOCK_PORT:-3195}"
+export SMTP_MOCK_DIR="$(mktemp -d -t flicker-test-mail-XXXXXX)"
+export SMTP_HOST="127.0.0.1"
+export SMTP_PORT="$SMTP_MOCK_PORT"
+export SMTP_SECURE="false"
+export SMTP_USER="mock-user@qch.fyi"
+export SMTP_PASSWORD="integration-mock-smtp-password"
+export SMTP_FROM_NAME="Flicker Kitchen"
+export SMTP_FROM_EMAIL="orders@qch.fyi"
+export SMTP_REPLY_TO="support@qch.fyi"
+export ADMIN_NOTIFICATION_EMAIL="staff-alerts@flicker.test"
+export NEXT_PUBLIC_SITE_URL="$STOREFRONT_URL"
+
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
 
@@ -73,11 +88,11 @@ cleanup() {
     pkill -TERM -P "$pid" 2>/dev/null || true
     kill "$pid" 2>/dev/null || true
   done
-  rm -rf "$UPLOAD_DIR" "$SF_UPLOAD_DIR"
+  rm -rf "$UPLOAD_DIR" "$SF_UPLOAD_DIR" "$SMTP_MOCK_DIR"
 }
 trap cleanup EXIT
 
-for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK_PORT" "$TURNSTILE_MOCK_PORT"; do
+for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK_PORT" "$TURNSTILE_MOCK_PORT" "$SMTP_MOCK_PORT"; do
   if curl -s -o /dev/null "http://127.0.0.1:${port}/"; then
     echo "Port ${port} is already in use. Stop the process using it (or set SF_PORT/ADMIN_PORT) and retry." >&2
     exit 1
@@ -85,6 +100,8 @@ for port in "$SF_PORT" "$ADMIN_PORT" "$FX_MOCK_PORT" "$MPGS_MOCK_PORT" "$CJ_MOCK
 done
 
 node scripts/turnstile-mock.mjs > /tmp/flicker-turnstile-mock.log 2>&1 &
+PIDS+=($!)
+node scripts/smtp-mock.mjs > /tmp/flicker-smtp-mock.log 2>&1 &
 PIDS+=($!)
 
 echo "==> Starting servers (storefront :$SF_PORT, admin :$ADMIN_PORT)"

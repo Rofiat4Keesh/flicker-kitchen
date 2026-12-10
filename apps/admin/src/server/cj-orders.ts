@@ -19,6 +19,7 @@
  *    and tracking updates reach the customer's order page as order history entries.
  */
 import { prisma, Prisma, type SupplierOrderStatus } from '@flicker/db';
+import { notifyAdmins } from '@flicker/db/email';
 import { countryName } from '@flicker/db/countries';
 import { dispatchBlockReason } from '@flicker/db/payments';
 import { recordAudit, type AuditActor } from './audit';
@@ -312,6 +313,7 @@ async function submitCjOrder(soId: string, actor: AuditActor) {
       await tx.orderEvent.create({ data: { orderId: order.id, type: 'SUPPLIER_FAILED', message: `Sending to CJdropshipping failed (attempt ${so.attempts}): ${message}`, internal: true, actor: 'SYSTEM', actorName: actor.name } });
       await recordAudit(tx, actor, { action: 'cj.order.failed', entityType: 'Order', entityId: order.id, summary: `Order ${order.orderNumber}: sending to CJ failed (attempt ${so.attempts}): ${message}` });
     });
+    notifyAdmins({ subject: `Supplier order failed for ${order.orderNumber}`, lines: [`Sending order ${order.orderNumber} to CJdropshipping failed (attempt ${so.attempts}).`, `Reason: ${message}`, 'Open the order to retry or reject the supplier order.'], adminPath: `/orders/${order.id}`, dedupeKey: `admin-cj-failed:${so.id}:${so.attempts}`, orderId: order.id });
     if (e instanceof ServiceError) throw e;
     throw new CjError(message);
   }

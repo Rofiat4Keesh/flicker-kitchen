@@ -388,7 +388,7 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } });
     const body = await res.json();
     assert.equal(res.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ order status and tracking']);
+    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ order status and tracking', 'Email retries']);
     assert.equal(state.createCalls, c0, 'automation never creates CJ orders');
     assert.equal(await prisma.supplierOrder.count({ where: { orderId: waiting.id } }), 0, 'the unapproved order is still waiting');
     assert.equal((await prisma.shipment.findFirstOrThrow({ where: { orderId: shipped.id } })).trackingNumber, 'CJAUTOTRACK9');

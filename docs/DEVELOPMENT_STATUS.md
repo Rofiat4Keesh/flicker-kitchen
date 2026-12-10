@@ -315,9 +315,23 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | **Photography brief** for the 200-product file: `docs/PRODUCT_PHOTOGRAPHY_BRIEF.md` + `docs/product-photography-shot-list.xlsx` (5 shots per product, backgrounds, lighting, export specs). Describes how to shoot, never what a product looks like: the file gives no colours, materials or finishes | Completed | Generated from the supplied spreadsheet |
 | **Supplier management** (create, edit, switch off, delete when unused; dispatch locations) | Already existed (Step 13), unchanged | Integration test in `shipping.test.ts` |
 | **Scheduled automation** `POST /admin/api/automation/run` (Bearer `AUTOMATION_SECRET`, constant-time check, one run at a time): CJ price/stock sync and CJ order status/tracking sync; last result on API & Integrations. Never approves, submits or pays supplier orders | Completed and verified (mock CJ) | Integration test: wrong/missing secret 401; stock and tracking updated; no CJ order created; unapproved order still waiting; secret not shown |
-| Email delivery | **Blocked** | Needs a chosen email provider and its credentials (none supplied). Customers see every update on their order page meanwhile |
+| Email delivery | Implemented in Step 23 (SMTP) | Real provider credentials still needed |
 | Nigerian courier APIs | **Blocked** | Needs the chosen courier(s), their API documentation and credentials (none supplied). Couriers, rates and tracking numbers are maintained by staff |
 | Coolify variables and deployment | **Blocked** | No Coolify URL or API token in this environment |
+
+## Step 23: SMTP email delivery (qch.fyi)
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| SMTP client `packages/db/src/smtp.ts` (Node `net`/`tls`, no new dependency): implicit TLS or mandatory STARTTLS, verified certificates, AUTH PLAIN/LOGIN, header-injection guard, RFC 2047 subjects, multipart text + HTML | Completed and verified (local TLS servers) | Unit tests: STARTTLS before AUTH, implicit TLS, untrusted certificate refused, rejected login, no password in errors, config validation |
+| Outbox `EmailMessage` (migration `20261214000000_email_outbox`): de-duplication key, status QUEUED/SENDING/SENT/FAILED/SKIPPED, up to 5 attempts, retried by the scheduled automation | Completed and verified | Integration: one confirmation and one receipt per order even when the return page is reloaded |
+| Sender identity `"Flicker Kitchen" <SMTP_FROM_EMAIL>`, `Reply-To: SMTP_REPLY_TO`, Message-ID on the sender's domain | Completed and verified (mock SMTP) | Every email asserted: envelope `orders@qch.fyi`, From, Reply-To, no SMTP login or password in any message |
+| Order confirmation (guest private link), payment receipt (test payments marked "TEST: no money taken"), shipped/delivered updates (parcels and order status, CJ tracking sync included) | Completed and verified (mock SMTP, mock MPGS) | `email.test.ts` |
+| Self-service **Forgot password** (Turnstile, rate-limited, identical answer for unknown emails, link valid 24 h and single-use); Admin "Email link to customer" (link never shown to staff or logged) | Completed and verified | `email.test.ts`; the old support-only path stays when SMTP is off |
+| Staff alerts to `ADMIN_NOTIFICATION_EMAIL`: new order, payment received (with CJ approval reminder), CJ submission failed | Completed and verified for new order and payment (mock); CJ failure path implemented | |
+| Admin → Emails: SMTP status without secrets, 30-day counts, recent log, "Send test email" (Super Admin); API & Integrations entry | Completed and verified | `email.test.ts` |
+| Real delivery through the `qch.fyi` provider | **Blocked** | SMTP host, port, security mode, login and password not supplied; SPF/DKIM/DMARC for qch.fyi must be set by the domain owner |
+| Customer payments | Unchanged: MPGS **test mode only** | |
 
 ## Testing commands and results (this environment)
 
@@ -325,8 +339,8 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | --- | --- |
 | `npm run typecheck` (db, storefront, admin) | passed |
 | `npm run build:storefront`, `npm run build:admin` | passed |
-| `npm run test:unit` | 61 tests, 61 passed (Step 22) |
-| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 108 tests, 108 passed (Step 22, database `fk_test_p36`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock) |
+| `npm run test:unit` | 72 tests, 72 passed (Step 23) |
+| `npm run test:integration` (fresh PostgreSQL 16 database; all committed migrations; both apps built and started with `next start`; automatic rates from a local mock provider; Storefront with a separate upload folder) | 112 tests, 112 passed (Step 23, database `fk_test_p38`; CJ against a local mock API; Turnstile with Cloudflare test keys against a local Siteverify mock; SMTP against a local mock server that stores messages) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |
@@ -359,7 +373,7 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
   Redis-backed limiter would need approval (a new table or service).
 - **Admin user deletion** is not offered on purpose: users are deactivated, which keeps the history.
 - **Delivery fees** use the approved zones and bands; products without a weight are still "to be confirmed" (listed on the Shipping page). International deliveries use the provisional rate (₦42,000 first 2 kg + ₦21,000/kg), which is not a courier contract rate; replace it with verified courier rates when available.
-- **Emails** (order confirmation, password reset) are not sent: no email provider is configured.
+- **Emails** are implemented over SMTP (Step 23) but nothing is sent in production until the `SMTP_*` variables for the qch.fyi mailbox are set in Coolify.
 - **Category images** are entered as a URL; there is no category image upload yet.
 - **`npm audit`** reports advisories in transitive dependencies of `prisma@6` and `next@15`. The
   only fixes are major upgrades (`prisma@7`, `next@16`) → **requires approval**.
@@ -374,7 +388,7 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 - Major dependency upgrades to clear `npm audit` advisories.
 - Which exchange-rate source finance staff should use, and whether to switch on automatic rates (provider, attribution and terms of use).
 - Policy decisions and legal review (`docs/POLICY_REVIEW.md`), then approval and publication of each policy.
-- An email provider for order and account emails.
+- SMTP credentials for the qch.fyi mailbox (`orders@qch.fyi` suggested sender, `support@qch.fyi` replies) and SPF/DKIM/DMARC DNS records for qch.fyi.
 - Couriers to use (domestic and international) and any verified international rates to enter in `/admin/shipping`.
 - Legal review of the published policies (they were published on management instruction, not after legal review).
 - No ESLint configuration exists in the repository; adding one (Next.js plugin) needs a decision.

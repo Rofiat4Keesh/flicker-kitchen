@@ -1,5 +1,6 @@
 import { prisma, type Prisma } from '@flicker/db';
-import { createHash, randomBytes } from 'node:crypto';
+import { createCustomerResetToken, emailCustomerResetLink } from '@flicker/db/email';
+import { smtpStatus } from '@flicker/db/smtp';
 import { notFound, ServiceError } from './errors';
 
 export const CUSTOMERS_PAGE_SIZE = 25;
@@ -65,11 +66,16 @@ export async function createCustomerResetLink(id: string, adminId: string) {
   const c = await prisma.customer.findUnique({ where: { id }, select: { id: true, isActive: true } });
   if (!c) throw notFound('Customer');
   if (!c.isActive) throw new ServiceError(409, 'This customer account is deactivated.');
-  const token = randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + 24 * 3600 * 1000);
-  await prisma.$transaction([
-    prisma.customerPasswordReset.updateMany({ where: { customerId: id, usedAt: null }, data: { usedAt: new Date() } }),
-    prisma.customerPasswordReset.create({ data: { customerId: id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt, createdByAdminId: adminId } }),
-  ]);
-  return { path: `/account/reset?token=${token}`, expiresAt };
+  const { path, expiresAt } = await createCustomerResetToken(id, adminId);
+  return { path, expiresAt };
+}
+
+/** Emails the customer a one-time password link (requires SMTP). */
+export async function emailCustomerResetLinkByAdmin(id: string, adminId: string) {
+  const c = await prisma.customer.findUnique({ where: { id }, select: { id: true, isActive: true, passwordHash: true } });
+  if (!c) throw notFound('Customer');
+  if (!c.isActive) throw new ServiceError(409, 'This customer account is deactivated.');
+  if (!smtpStatus().enabled) throw new ServiceError(409, 'Email delivery is not configured. Create a link and send it yourself instead.');
+  if (!c.passwordHash) throw new ServiceError(409, 'This customer has no account password (guest checkout only).');
+  if (!(await emailCustomerResetLink(id, adminId))) throw new ServiceError(502, 'The email could not be queued.');
 }

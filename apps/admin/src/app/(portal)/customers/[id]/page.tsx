@@ -7,6 +7,7 @@ import { requireAdmin } from '@/lib/auth/current';
 import { formatDate, formatMoney } from '@/lib/format';
 import { getCustomer } from '@/server/customers';
 import { ServiceError } from '@/server/errors';
+import { smtpStatus } from '@flicker/db/smtp';
 
 export const metadata = { title: 'Customer' };
 
@@ -32,7 +33,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           {c.addresses.length === 0 ? <p className="text-stone-500">None</p> : c.addresses.map((a) => (
             <p key={a.id} className="rounded-lg bg-flicker-cream p-2 text-xs leading-5">{a.label && <strong>{a.label}{a.isDefault && ' (default)'}: </strong>}{a.fullName}, {a.phone}<br />{a.line1}{a.line2 ? `, ${a.line2}` : ''}, {a.city}, {a.state}</p>
           ))}
-          {c.registered && can(admin.role, 'customers:support') && (<><h3 className="pt-3 font-semibold text-flicker-indigo">Password help</h3><CustomerResetLink customerId={c.id} /></>)}
+          {c.registered && can(admin.role, 'customers:support') && (<><h3 className="pt-3 font-semibold text-flicker-indigo">Password help</h3><CustomerResetLink customerId={c.id} emailEnabled={smtpStatus().enabled} /></>)}
         </section>
         <section className="xl:col-span-2" aria-labelledby="orders">
           <h2 id="orders" className="mb-3 text-lg font-semibold text-flicker-indigo">Orders ({c.orders.length})</h2>
