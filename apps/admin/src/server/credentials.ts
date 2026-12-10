@@ -43,11 +43,12 @@ function wrapKeyError<T>(fn: () => T): T {
 function statusOf(row: IntegrationCredential, envs: Record<string, EnvironmentName>): { status: CredentialStatus; note: string | null } {
   if (!row.isActive) return { status: 'INACTIVE', note: 'Switched off: not used by any integration.' };
   const p = providerByKey(row.provider);
-  if (p && envs[p.key] !== row.environment) {
-    return { status: 'INACTIVE', note: p.fixedEnvironment ? `${p.serviceName} only uses ${ENVIRONMENT_LABEL[p.fixedEnvironment]} credentials (live payments are not approved).` : `Saved for ${ENVIRONMENT_LABEL[row.environment]}; ${p.serviceName} currently uses ${ENVIRONMENT_LABEL[envs[p.key]]}.` };
+  if (p?.fixedEnvironment && row.environment !== p.fixedEnvironment) {
+    return { status: 'INACTIVE', note: `${p.serviceName} only uses ${ENVIRONMENT_LABEL[p.fixedEnvironment]} credentials (live payments are not approved).` };
   }
-  if (row.testedAt && row.testStatus && row.testedAt >= row.valueUpdatedAt) return { status: row.testStatus, note: null };
-  return { status: 'CONFIGURED', note: p?.testable ? 'Saved. Use Test connection to verify it with the provider.' : 'Saved. No automatic connection test exists for this service.' };
+  const notInUse = p && envs[p.key] !== row.environment ? `Not in use: ${p.serviceName} currently uses ${ENVIRONMENT_LABEL[envs[p.key]]} credentials.` : null;
+  if (row.testedAt && row.testStatus && row.testedAt >= row.valueUpdatedAt) return { status: row.testStatus, note: notInUse };
+  return { status: 'CONFIGURED', note: notInUse ?? (p?.testable ? 'Saved. Use Test connection to verify it with the provider.' : 'Saved. No automatic connection test exists for this service.') };
 }
 
 function toPublic(row: IntegrationCredential, envs: Record<string, EnvironmentName>): PublicCredential {
@@ -94,7 +95,8 @@ export async function providerOverview() {
     const test = tests[`${p.key}:${env}`];
     // The last test only counts if nothing in this environment changed since.
     const changedAfter = rows.some((r) => r.provider === p.key && r.environment === env && test && r.valueUpdatedAt.toISOString() > test.at);
-    const validTest = test && !changedAfter ? test : null;
+    // A result for credentials that are now missing (e.g. deleted) no longer describes anything.
+    const validTest = test && !changedAfter && !missing.length ? test : null;
     const status: 'CONNECTED' | 'FAILED' | 'CONFIGURED' | 'MISSING' = missing.length ? 'MISSING' : validTest ? (validTest.ok ? 'CONNECTED' : 'FAILED') : 'CONFIGURED';
     return {
       key: p.key, serviceName: p.serviceName, category: p.category, categoryLabel: CATEGORY_LABEL[p.category], summary: p.summary, testable: p.testable,
@@ -272,6 +274,7 @@ function resendSmtp(password: string): SmtpConfig {
 
 async function runTest(providerKey: string, environment: EnvironmentName): Promise<{ ok: boolean; message: string }> {
   const p = providerByKey(providerKey)!;
+  if (p.fixedEnvironment && environment !== p.fixedEnvironment) return { ok: false, message: `Production ${p.serviceName} credentials are not tested or used: live payments are not approved.` };
   const v = await valuesFor(providerKey, environment);
   const missing = p.fields.filter((f) => f.required && !v[f.name]).map((f) => f.label);
   if (missing.length) return { ok: false, message: `Missing: ${missing.join(', ')}.` };
@@ -285,7 +288,6 @@ async function runTest(providerKey: string, environment: EnvironmentName): Promi
       return { ok: false, message: 'Cloudflare Siteverify could not be reached from this server.' };
     }
     case 'mpgs': {
-      if (environment !== 'TEST') return { ok: false, message: 'Production MPGS credentials are not tested or used: live payments are not approved.' };
       const cfg = paymentConfig({ ...runtimeEnv(), MPGS_MERCHANT_ID: v.MERCHANT_ID!, MPGS_API_PASSWORD: v.API_PASSWORD!, MPGS_NOTIFICATION_SECRET: v.NOTIFICATION_SECRET ?? '' });
       if (!cfg.enabled) return { ok: false, message: cfg.detail ?? (cfg.reason === 'LIVE_MERCHANT_REFUSED' ? 'Only TEST merchant IDs are accepted.' : 'The MPGS settings are not valid.') };
       return verifyMpgsCredentials(cfg);

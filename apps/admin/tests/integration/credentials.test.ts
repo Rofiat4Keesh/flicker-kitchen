@@ -27,6 +27,13 @@ const create = (cookie: string, body: Record<string, unknown>) => {
 };
 const testConn = (provider: string, environment = 'TEST') => call('/api/integrations/test', { cookie: admin, json: { provider, environment } });
 
+/** Any change through the Admin API refreshes the servers' credentials; switching an environment back and forth is harmless. */
+async function refreshViaAdmin() {
+  await call('/api/integrations/environment', { cookie: admin, method: 'PUT', json: { provider: 'cj', environment: 'TEST' } });
+  await call('/api/integrations/environment', { cookie: admin, method: 'PUT', json: { provider: 'cj', environment: 'PRODUCTION' } });
+  await new Promise((r) => setTimeout(r, 6000)); // Storefront refresh interval in tests (5 s)
+}
+
 function assertNoPlaintext(text: string, where: string) {
   for (const p of plaintexts) assert.ok(!text.includes(p), `${where} must not contain a saved value`);
 }
@@ -72,6 +79,11 @@ describe('API & Integrations: encrypted credentials', () => {
     assert.equal((await call('/api/integrations/credentials', { cookie: superAdmin })).status, 200);
   });
 
+  after(async () => {
+    await prisma.integrationCredential.deleteMany({});
+    await refreshViaAdmin();
+  });
+
   test('save → encrypted at rest, masked everywhere; duplicates refused; Test connection verifies with the provider; replace resets the status', async () => {
     const wrong = `wrong-turnstile-secret-${uid()}${uid()}`;
     const r = await create(admin, { provider: 'turnstile', name: 'SECRET_KEY', value: wrong, description: 'Staging widget' });
@@ -89,6 +101,9 @@ describe('API & Integrations: encrypted credentials', () => {
 
     assert.equal((await create(admin, { provider: 'turnstile', name: 'SECRET_KEY', value: 'another-value-123456789' })).status, 409, 'duplicate refused');
 
+    // The site key is public (it is sent to browsers), so it is not added to the secret values checked below.
+    const site = await call('/api/integrations/credentials', { cookie: admin, json: { provider: 'turnstile', serviceName: '', category: 'SECURITY', type: 'API_KEY', name: 'SITE_KEY', value: '1x00000000000000000000AA', environment: 'TEST' } });
+    assert.equal(site.status, 201, JSON.stringify(site.body));
     const failed = await testConn('turnstile');
     assert.equal(failed.status, 200);
     assert.equal(failed.body.data.ok, false);
@@ -103,7 +118,8 @@ describe('API & Integrations: encrypted credentials', () => {
     const ok = await testConn('turnstile');
     assert.equal(ok.body.data.ok, true, ok.body.data.message);
     listed = (await call('/api/integrations/credentials', { cookie: admin })).body.data.find((x: { id: string }) => x.id === c.id);
-    assert.equal(listed.status, 'INACTIVE', 'saved for Test while Turnstile uses Production');
+    assert.equal(listed.status, 'CONNECTED');
+    assert.match(listed.statusNote, /Not in use: Cloudflare Turnstile currently uses Production/);
 
     const all = await call('/api/integrations/credentials', { cookie: admin });
     assertNoPlaintext(JSON.stringify(all.body), 'list response');
@@ -129,6 +145,7 @@ describe('API & Integrations: encrypted credentials', () => {
   });
 
   test('CJ, MPGS (test only), Resend and SMTP connection tests report the real provider answer', async () => {
+    try {
     const cjBad = await create(admin, { provider: 'cj', name: 'API_KEY', value: `CJ-bad-key-${uid()}${uid()}` });
     assert.equal(cjBad.status, 201);
     let t = await testConn('cj');
@@ -152,7 +169,7 @@ describe('API & Integrations: encrypted credentials', () => {
     t = await testConn('mpgs');
     assert.equal(t.body.data.ok, true, t.body.data.message);
     assert.equal((await call('/api/integrations/environment', { cookie: admin, method: 'PUT', json: { provider: 'mpgs', environment: 'PRODUCTION' } })).status, 409, 'MPGS stays in test mode');
-    const prod = await create(admin, { provider: 'mpgs', name: 'MERCHANT_ID', value: 'LIVEMERCHANT01', environment: 'PRODUCTION' });
+    const prod = await create(admin, { provider: 'mpgs', name: 'MERCHANT_ID', value: 'LIVEMERCHANT0001', environment: 'PRODUCTION' });
     assert.equal(prod.status, 201, 'production credentials can be stored…');
     assert.equal(prod.body.data.status, 'INACTIVE', '…but are never used');
     assert.match((await testConn('mpgs', 'PRODUCTION')).body.data.message, /not tested or used: live payments are not approved/);
@@ -186,7 +203,11 @@ describe('API & Integrations: encrypted credentials', () => {
     assert.equal(edit.body.data.status, 'INACTIVE');
     assert.equal(edit.body.data.description, 'Not live yet');
 
-    await prisma.integrationCredential.deleteMany({ where: { provider: { in: ['cj', 'mpgs', 'resend', 'smtp', courier.body.data.provider] } } });
+    } finally {
+      // Saved MPGS test credentials are used at once (MPGS always uses Test), so never leave them behind.
+      await prisma.integrationCredential.deleteMany({ where: { OR: [{ provider: { in: ['cj', 'mpgs', 'resend', 'smtp'] } }, { category: 'SHIPPING' }] } });
+      await refreshViaAdmin();
+    }
   });
 
   test('a credential saved in Admin is used by the Storefront (Turnstile secret, within the refresh interval)', async () => {
