@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { call, createAdmin, PASSWORD, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
+import { call, createAdmin, loginAs, PASSWORD, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 
 // The servers run with Cloudflare's published TEST keys and a local mock Siteverify (see scripts/test-integration.sh).
 async function sf(path: string, json: unknown, token?: string | null, cookie?: string) {
@@ -55,4 +55,18 @@ test('Turnstile: Admin login refuses missing or invalid tokens and accepts a ver
   assert.equal(bad.headers.get('set-cookie'), null);
   const ok = await call('/api/auth/login', { json: { email: a.email, password: PASSWORD } });
   assert.equal(ok.status, 200);
+});
+
+test('Turnstile check (Super Admin): variables present, Cloudflare accepts the secret, no key in the answer; other roles refused', async () => {
+  const { cookie } = await loginAs('SUPER_ADMIN');
+  const r = await call('/api/security/turnstile-check', { cookie, method: 'POST' });
+  assert.equal(r.status, 200);
+  const d = (r.body as { data: { siteKey: boolean; secretKey: boolean; lookalikes: string[]; cloudflare: string } }).data;
+  assert.deepEqual({ site: d.siteKey, secret: d.secretKey, cf: d.cloudflare }, { site: true, secret: true, cf: 'accepted' });
+  assert.ok(!JSON.stringify(r.body).includes('1x0000000000000000000000000000000AA'));
+  assert.ok(!JSON.stringify(r.body).includes('1x00000000000000000000AA'));
+  const page = await call('/integrations', { cookie });
+  assert.match(String(page.body), /Run Turnstile check/);
+  const pm = await loginAs('PRODUCT_MANAGER');
+  assert.equal((await call('/api/security/turnstile-check', { cookie: pm.cookie, method: 'POST' })).status, 403);
 });

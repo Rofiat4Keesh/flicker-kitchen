@@ -20,6 +20,12 @@ to check the result. The full reference (every variable, routing options, migrat
 | A domain or subdomain for the shop, e.g. `shop.flickerkitchensyn.com` or `staging.flickerkitchensyn.com` | Public address (HTTPS via Coolify's Let's Encrypt) | The DNS **A record** must point to the Coolify server. The root domain is the WordPress site: changing it needs management approval |
 | Management approval for a **production** deployment | Project rule | A staging deployment can be made first |
 
+> **Coolify shared variables are not automatic.** A variable added under Project or Environment
+> "Shared Variables" reaches an app only if that app has its own variable referencing it, e.g.
+> `CJ_API_KEY={{project.CJ_API_KEY}}`. Put each key on the app that needs it (table below), then
+> **Redeploy** that app. Check: Admin → CJdropshipping → Test CJ connection, and Admin → API &
+> Integrations → Run Turnstile check.
+
 ## 2. Resources to create in Coolify
 
 All in one Coolify project, on the same server/network.
