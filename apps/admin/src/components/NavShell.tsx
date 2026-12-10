@@ -53,7 +53,7 @@ function NavIcon({ href }: { href: string }) {
 function Brand() {
   return (
     <Link href="/" className="block rounded leading-none text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange">
-      <Logo tone="light" size="sm" subtitle="ADMIN PORTAL" />
+      <Logo size="sm" />
     </Link>
   );
 }

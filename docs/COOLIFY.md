@@ -88,7 +88,7 @@ Email (SMTP), on **both** services with identical values. Get the server details
 | Variable | Storefront | Admin | Value |
 | --- | --- | --- | --- |
 | `SMTP_HOST` | ✔ | ✔ | Provider's SMTP server host name (from the provider) |
-| `SMTP_PORT` | ✔ | ✔ | `465` (TLS) or `587` (STARTTLS), as the provider documents. **On a DigitalOcean droplet (and most cloud VMs) ports 25, 465 and 587 are blocked**, so use the provider's alternative port: Resend `2465` (TLS) or `2587` (STARTTLS) |
+| `SMTP_PORT` | ✔ | ✔ | `465` (TLS) or `587` (STARTTLS), as the provider documents. **The Coolify server blocks outbound ports 25, 465 and 587 (its hosting provider does this on every cloud server)**, so use the provider's alternative port: Resend `2465` (TLS) or `2587` (STARTTLS) |
 | `SMTP_SECURE` | ✔ | ✔ | `true` with port 465/2465, `false` with port 587/2587 (STARTTLS is then required; unencrypted servers are refused) |
 | `SMTP_USER` | ✔ | ✔ | SMTP login, usually the full mailbox address, e.g. `orders@qch.fyi` (secret) |
 | `SMTP_PASSWORD` | ✔ | ✔ | Mailbox or app password (secret) |
