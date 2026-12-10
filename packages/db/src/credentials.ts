@@ -37,6 +37,7 @@ const HOST = /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]
 const checkHost = (v: string) => (HOST.test(v) && v.length <= 253 ? null : 'Enter a host name such as smtp.resend.com (no https:// or port).');
 const checkPort = (v: string) => (/^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? null : 'Enter a port number between 1 and 65535 (Resend: 465 or 2465 with TLS, 587 or 2587 with STARTTLS).');
 const checkEmail = (v: string) => (isEmailAddress(v.toLowerCase()) ? null : 'Enter a valid email address.');
+const checkTurnstileKey = (v: string) => (/^[A-Za-z0-9_.-]{10,200}$/.test(v) ? null : 'Paste the key exactly as Cloudflare shows it (letters, digits, - _ . only, no spaces or quotes).');
 const checkName = (v: string) => (v.length <= 80 && !/[\r\n"<>]/.test(v) ? null : 'Use up to 80 characters, without quotes or < >.');
 
 export type ProviderDef = {
@@ -86,8 +87,8 @@ export const PROVIDERS: ProviderDef[] = [
     key: 'turnstile', serviceName: 'Cloudflare Turnstile', category: 'SECURITY', defaultEnvironment: 'PRODUCTION', testable: true, switchable: true,
     summary: 'CAPTCHA on sign-in, registration, password reset, checkout, reviews and tracking. Verified server-side with Cloudflare Siteverify.',
     fields: [
-      { name: 'SITE_KEY', label: 'Site key', type: 'API_KEY', env: 'TURNSTILE_SITE_KEY', required: true, secret: false, display: 'full', hint: 'Public key shown to browsers, e.g. 0x4AAAAAAA…' },
-      { name: 'SECRET_KEY', label: 'Secret key', type: 'SECRET_KEY', env: 'TURNSTILE_SECRET_KEY', required: true, secret: true },
+      { name: 'SITE_KEY', label: 'Site key (TURNSTILE_SITE_KEY)', type: 'API_KEY', env: 'TURNSTILE_SITE_KEY', required: true, secret: false, display: 'full', hint: 'Public key shown to browsers: Cloudflare → Turnstile → your widget, e.g. 0x4AAAAAAA…', check: checkTurnstileKey },
+      { name: 'SECRET_KEY', label: 'Secret key (TURNSTILE_SECRET_KEY)', type: 'SECRET_KEY', env: 'TURNSTILE_SECRET_KEY', required: true, secret: true, hint: 'Server-side key from the same widget; never shown again after saving', check: checkTurnstileKey },
     ],
   },
   {

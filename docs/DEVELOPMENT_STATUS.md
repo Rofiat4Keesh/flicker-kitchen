@@ -397,6 +397,14 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | Required vs optional: description optional (empty saves as none); for catalogue integrations only the value is required; for other services the service name, credential name and value; empty values are reported next to the field | Completed and verified | `credentials-ui.test.ts`: add, save, edit, replace and change in a real browser |
 | Existing test `cj.test.ts` dated a rate “now + 1 hour”, which fails between 23:00 and 24:00 UTC (future dates are refused); now uses today's UTC date | Fixed | |
 
+### Step 28: Turnstile keys in the Cloudflare Turnstile card
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` set and replaced directly in the existing Cloudflare Turnstile card (Set / Replace / Change on each row; no new form). The same in-place controls appear on the other integration cards. Saved through the existing encrypted credential API for the environment the card uses | Completed and verified | `credentials-ui.test.ts` (browser) |
+| Site key: text field, shown in full (public). Secret key: password field, never prefilled, cleared after sending, shown as `••••••••` + last 4. Both stored encrypted. Format check (letters, digits, `- _ .`, 10–200 characters) | Completed and verified | |
+| Connection: Test connection on the card checks the saved secret with Siteverify; Admin sign-in uses the saved site key at once, Storefront forms within the refresh interval; rotating the secret from the card takes effect and a wrong secret is reported | Completed and verified against the Siteverify stand-in | Real Cloudflare not contacted from this environment |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -408,6 +416,7 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | `npm run test:unit` + `npm run test:integration` (Step 25) | Unit 81 of 81 passed; integration 121 of 121 passed (fresh database `fk_test_c4`, both apps rebuilt). Browser check of Admin → API & Integrations (Playwright, Admin role): a CJ key added through the form is cleared from the field, never appears in the page, and shows as `••••••••` + last 4; no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 27) | Unit 88 of 88 passed; integration 129 of 129 passed (fresh database `fk_test_c8`; build from the same code). Browser: Admin with no key (button enabled, exact reason, nothing saved); Storefront with a different key (warning shown) |
+| `npm run test:unit` + `npm run test:integration` (Step 28) | Unit 88 of 88 passed; integration 130 of 130 passed (fresh database `fk_test_c9`, both apps rebuilt) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

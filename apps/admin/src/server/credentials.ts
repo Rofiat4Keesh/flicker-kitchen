@@ -109,7 +109,11 @@ export async function providerOverview() {
       else if (process.env[f.env]?.trim()) from = 'environment';
       else from = row ? 'admin-inactive' : 'missing';
       const shown = f.display === 'full' && from === 'environment' ? (process.env[f.env]?.trim() ?? '').slice(0, 200) : null;
-      return { name: f.name, label: f.label, required: f.required, env: f.env, from, impliedBy: implied, masked: row ? displayValue(p.key, f.name, row.hint) : shown };
+      return {
+        name: f.name, label: f.label, required: f.required, env: f.env, from, impliedBy: implied, masked: row ? displayValue(p.key, f.name, row.hint) : shown,
+        // For the card's own Set / Replace controls (never a value, only what the form needs).
+        credentialId: row?.id ?? null, type: f.type, secret: f.secret, visible: f.display === 'full', choices: f.choices ?? null, hint: f.hint ?? null,
+      };
     });
     const missing = fields.filter((f) => f.required && (f.from === 'missing' || f.from === 'admin-inactive')).map((f) => f.label);
     const test = tests[`${p.key}:${env}`];
