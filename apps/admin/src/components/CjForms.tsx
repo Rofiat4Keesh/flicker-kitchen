@@ -200,3 +200,31 @@ export function CjOrdersSyncButton() {
     </div>
   );
 }
+
+/** Runs one real CJ catalogue request and shows CJ's own answer (success with sample names, or the error). */
+export function CjTestButton() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ error?: string; success?: string }>({});
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        className="fk-btn-secondary"
+        disabled={busy}
+        data-testid="cj-test"
+        onClick={async () => {
+          setBusy(true); setMsg({});
+          const res = await api<{ ok: true; total: number; sample: string[] } | { ok: false; error: string }>('/cj/test', { method: 'POST' });
+          setBusy(false);
+          if (!res.ok) return setMsg({ error: res.error });
+          const d = res.data;
+          if (!d.ok) return setMsg({ error: `Not working: ${d.error}` });
+          setMsg({ success: `Connected to CJdropshipping. A test search found ${d.total.toLocaleString('en-GB')} product(s)${d.sample.length ? `, for example: ${d.sample.join('; ')}` : ''}.` });
+        }}
+      >
+        {busy ? 'Testing…' : 'Test CJ connection'}
+      </button>
+      <FormMessage error={msg.error} success={msg.success} />
+    </div>
+  );
+}

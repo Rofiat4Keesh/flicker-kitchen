@@ -122,6 +122,22 @@ describe('CJdropshipping integration (mock API)', () => {
     assert.equal((await call('/api/cj/sync', { cookie: support.cookie, method: 'POST' })).status, 403);
   });
 
+  test('connected page has an enabled Search button; "Test CJ connection" reports CJ\'s answer without the key', async () => {
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const page = await call('/cj', { cookie });
+    assert.match(page.body, /<button class="fk-btn-primary" type="submit">Search<\/button>/, 'Search is enabled when CJ_API_KEY is set');
+    assert.doesNotMatch(page.body, /cj-search-off/);
+    const t = await call('/api/cj/test', { cookie, method: 'POST' });
+    assert.equal(t.status, 200);
+    const d = (t.body as { data: { ok: boolean; total: number; sample: string[] } }).data;
+    assert.equal(d.ok, true);
+    assert.ok(d.sample.includes('Mock Non-stick Frying Pan'));
+    assert.match(state.lastQuery, /keyWord=kitchen/);
+    assert.doesNotMatch(JSON.stringify(t.body), new RegExp(KEY));
+    const support = await loginAs('SUPPORT_STAFF');
+    assert.equal((await call('/api/cj/test', { cookie: support.cookie, method: 'POST' })).status, 403);
+  });
+
   test('markup: only pricing staff can change it; 10% by default', async () => {
     const pm = await loginAs('PRODUCT_MANAGER');
     assert.equal((await call('/api/cj/settings', { cookie: pm.cookie, method: 'PUT', json: { markupPercent: 50 } })).status, 403);

@@ -39,8 +39,35 @@ export function cjBaseUrl(): string {
   return raw.replace(/\/$/, '');
 }
 
+/** The key as Coolify passes it: surrounding whitespace or quotes (a common copy-paste slip) are ignored. */
+export function cjApiKey(): string | null {
+  const v = process.env.CJ_API_KEY?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  return v ? v : null;
+}
+
 export function cjConfigured(): boolean {
-  return Boolean(process.env.CJ_API_KEY?.trim());
+  return cjApiKey() !== null;
+}
+
+/**
+ * Names (never values) of environment variables that look like a CJ key but are not CJ_API_KEY, so staff can
+ * see when the key was saved under another name or on the other service.
+ */
+export function cjLookalikeEnvNames(): string[] {
+  return Object.keys(process.env)
+    .filter((k) => k !== 'CJ_API_KEY' && /(^|_)CJ(_|$)|CJDROPSHIPPING|DROPSHIP/i.test(k) && /KEY|TOKEN|SECRET/i.test(k))
+    .sort();
+}
+
+/** One real catalogue request, used by "Test CJ connection". Reports CJ's own answer. */
+export async function testCjConnection(): Promise<{ ok: true; total: number; sample: string[] } | { ok: false; error: string }> {
+  if (!cjConfigured()) return { ok: false, error: 'CJ_API_KEY is not set on the Admin Portal service.' };
+  try {
+    const r = await searchCj({ keyWord: 'kitchen', page: 1 });
+    return { ok: true, total: r.total, sample: r.items.slice(0, 3).map((i) => i.name) };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : 'CJdropshipping could not be reached.' };
+  }
 }
 
 export type CjSettings = { markupPercent: number; fromCountryCode: string; logisticName: string | null };
@@ -156,7 +183,7 @@ async function raw<T>(method: 'GET' | 'POST', path: string, opts: { query?: Reco
 
 async function accessToken(): Promise<string> {
   if (token && token.expiresAt > Date.now() + 60_000) return token.value;
-  const apiKey = process.env.CJ_API_KEY?.trim();
+  const apiKey = cjApiKey();
   if (!apiKey) throw new ServiceError(503, 'CJdropshipping is not configured. Set CJ_API_KEY on the Admin Portal service.');
   const data = await raw<{ accessToken: string; accessTokenExpiryDate?: string }>('POST', '/authentication/getAccessToken', { body: { apiKey }, auth: false });
   if (!data?.accessToken) throw new CjError('CJdropshipping did not return an access token.');
@@ -201,7 +228,7 @@ const call = cjCall;
 
 export async function searchCj(q: { keyWord?: string | null; page: number }) {
   const data = await call<{ pageNumber?: number; totalRecords?: number; totalPages?: number; content?: { productList?: Record<string, unknown>[] }[] }>('GET', '/product/listV2', {
-    query: { keyWord: q.keyWord ?? undefined, page: q.page, size: 20 },
+    query: { keyWord: q.keyWord ?? undefined, page: q.page, size: 20, features: 'enable_category' },
   });
   const list = (data?.content ?? []).flatMap((c) => c.productList ?? []);
   return {
