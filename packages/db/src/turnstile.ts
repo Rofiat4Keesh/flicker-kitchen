@@ -7,12 +7,14 @@
  *   Siteverify API before doing anything else. Network errors fail closed (the request is refused).
  * - TURNSTILE_VERIFY_URL may point to a local mock for automated tests (localhost only).
  */
+import { runtimeEnv } from './credential-runtime';
+
 export const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 export const TOKEN_HEADER = 'x-turnstile-token';
 
 /** Reads a variable as Coolify passes it; surrounding whitespace or quotes (a copy-paste slip) are ignored. */
 function envValue(name: string): string | null {
-  const v = process.env[name]?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  const v = runtimeEnv()[name]?.trim().replace(/^(['"])(.*)\1$/, '$2').trim();
   return v ? v : null;
 }
 
@@ -43,8 +45,8 @@ const CONFIG_ERROR_CODES = ['missing-input-secret', 'invalid-input-secret'];
  * visitor token: a valid secret answers "invalid-input-response", a wrong one "invalid-input-secret".
  * Never returns or logs the secret.
  */
-export async function checkTurnstileSecret(fetchImpl: typeof fetch = fetch): Promise<'not-configured' | 'accepted' | 'rejected' | 'unreachable'> {
-  const secret = envValue('TURNSTILE_SECRET_KEY');
+export async function checkTurnstileSecret(fetchImpl: typeof fetch = fetch, secretOverride?: string | null): Promise<'not-configured' | 'accepted' | 'rejected' | 'unreachable'> {
+  const secret = secretOverride === undefined ? envValue('TURNSTILE_SECRET_KEY') : secretOverride?.trim() || null;
   if (!secret) return 'not-configured';
   try {
     const res = await fetchImpl(verifyUrl(), { method: 'POST', body: new URLSearchParams({ secret, response: 'flicker-config-check' }), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10_000) });

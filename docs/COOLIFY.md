@@ -89,6 +89,15 @@ CAPTCHA and CJdropshipping (set as **secrets** where marked; never commit them):
 
 | `AUTOMATION_SECRET` | | ✔ | 32+ random characters (secret), e.g. `openssl rand -hex 32` |
 
+Credential encryption (required for **Admin → API & Integrations**), on **both** services with the **same** value:
+
+| Variable | Storefront | Admin | Value |
+| --- | --- | --- | --- |
+| `CREDENTIALS_ENCRYPTION_KEY` | ✔ | ✔ | 32 random bytes, e.g. `openssl rand -base64 32` (secret). Encrypts credentials saved in the Admin Portal (AES-256-GCM). Never stored in the database or the repository. Losing it makes saved credentials unreadable: keep a copy in the password manager |
+| `CREDENTIALS_ENCRYPTION_KEY_PREVIOUS` | optional | optional | Only while rotating the key: the old key, so existing values can still be read; replace each credential, then remove it |
+
+Credentials saved in API & Integrations (CJ, Resend, Turnstile, MPGS test, SMTP login, courier keys) take precedence over the matching Coolify variables and are picked up by both services within 30 seconds, without a redeploy. Coolify variables keep working when nothing is saved.
+
 Email (SMTP), on **both** services with identical values. Get the server details from the provider that hosts the `qch.fyi` mailboxes; nothing here is a provider default:
 
 | Variable | Storefront | Admin | Value |

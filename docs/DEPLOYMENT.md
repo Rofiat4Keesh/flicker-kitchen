@@ -116,6 +116,7 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `AUTOMATION_SECRET` | recommended | **Secret**, 32+ random characters (e.g. `openssl rand -hex 32`). Enables `POST /admin/api/automation/run` for the Coolify scheduled task: syncs CJ prices, stock, order status and tracking. It never approves, submits or pays supplier orders |
 | `SMTP_*`, `ADMIN_NOTIFICATION_EMAIL` | recommended | Same values as the Storefront (shipping updates, staff alerts, "Email link to customer", Admin → Emails test send) |
 | `NEXT_PUBLIC_SITE_URL` (or `STOREFRONT_URL`) | with SMTP | Public shop address for links in emails sent by the Admin service |
+| `CREDENTIALS_ENCRYPTION_KEY` | yes, to save credentials in the Admin | **Secret.** 32 random bytes (`openssl rand -base64 32` or 64 hex characters). Same value on **both** services. Encrypts credentials saved in **Admin → API & Integrations** (AES-256-GCM, provider/environment/name bound as authenticated data). Without it the page works read-only and integrations use the Coolify variables. `CREDENTIALS_ENCRYPTION_KEY_PREVIOUS` may hold the old key while rotating. `CREDENTIALS_REFRESH_SECONDS` (default 30) sets how often each server reloads saved credentials |
 | `AUTO_MIGRATE` | no | The admin start command runs `prisma migrate deploy` (non-destructive) before starting. Set `false` to run migrations yourself |
 
 Store secrets only in Coolify's environment settings — never commit them; the repository is public.

@@ -45,7 +45,7 @@ describe('admin sections (sidebar reorganisation)', () => {
 
   test('permissions are enforced on the server for each section', async () => {
     const expect: Record<string, Record<string, boolean>> = {
-      ADMIN: { '/reports': true, '/payments': true, '/access-control': true, '/notifications': true, '/system-health': false, '/emails': false, '/integrations': false },
+      ADMIN: { '/reports': true, '/payments': true, '/access-control': true, '/notifications': true, '/system-health': false, '/emails': false, '/integrations': true },
       FINANCE_MANAGER: { '/reports': true, '/payments': true, '/access-control': false, '/notifications': true, '/system-health': false, '/emails': false, '/integrations': false },
       ORDER_MANAGER: { '/reports': true, '/payments': true, '/access-control': false, '/notifications': true, '/system-health': false },
       PRODUCT_MANAGER: { '/reports': false, '/payments': false, '/access-control': false, '/notifications': true, '/system-health': false },

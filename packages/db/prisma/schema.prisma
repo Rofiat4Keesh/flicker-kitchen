@@ -788,3 +788,70 @@ model EmailMessage {
   @@index([status, updatedAt])
   @@index([orderId])
 }
+
+// ---------------------------------------------------------------------------
+// API & integration credentials, managed in Admin → API & Integrations.
+// Values are encrypted with AES-256-GCM (key: CREDENTIALS_ENCRYPTION_KEY, a server environment variable,
+// never stored here). Plaintext is never returned by any API; only the last characters are kept for display.
+// ---------------------------------------------------------------------------
+
+enum CredentialCategory {
+  PAYMENT
+  SHIPPING
+  SUPPLIER
+  EMAIL
+  SECURITY
+  ANALYTICS
+  OTHER
+}
+
+enum CredentialType {
+  API_KEY
+  SECRET_KEY
+  USERNAME
+  PASSWORD
+  SMTP
+  WEBHOOK
+}
+
+enum CredentialEnvironment {
+  TEST
+  PRODUCTION
+}
+
+enum CredentialTestStatus {
+  CONNECTED
+  FAILED
+}
+
+model IntegrationCredential {
+  id               String                @id @default(cuid())
+  /// Provider key: a known integration (cj, resend, turnstile, mpgs, smtp) or a slug for other services.
+  provider         String
+  serviceName      String
+  category         CredentialCategory
+  type             CredentialType
+  /// Field name within the provider, e.g. API_KEY, SECRET_KEY, MERCHANT_ID.
+  name             String
+  environment      CredentialEnvironment
+  description      String?
+  /// AES-256-GCM: base64 ciphertext, IV and auth tag; keyId identifies the encryption key (not the key itself).
+  ciphertext       String
+  iv               String
+  authTag          String
+  keyId            String
+  /// Last characters of the value, for display only (empty for short values).
+  hint             String
+  isActive         Boolean               @default(true)
+  valueUpdatedAt   DateTime              @default(now())
+  testStatus       CredentialTestStatus?
+  testMessage      String?
+  testedAt         DateTime?
+  createdByName    String
+  updatedByName    String
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@unique([provider, environment, name])
+  @@index([provider])
+}

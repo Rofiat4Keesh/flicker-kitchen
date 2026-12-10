@@ -75,6 +75,12 @@ export SMTP_REPLY_TO="support@qch.fyi"
 export ADMIN_NOTIFICATION_EMAIL="staff-alerts@flicker.test"
 export NEXT_PUBLIC_SITE_URL="$STOREFRONT_URL"
 
+# Credential encryption key for this run only (random, never committed). Short refresh so the Storefront
+# picks up credentials saved in Admin → API & Integrations quickly. Resend's SMTP endpoint → local mock.
+export CREDENTIALS_ENCRYPTION_KEY="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64'))")"
+export CREDENTIALS_REFRESH_SECONDS=5
+export RESEND_SMTP_HOST="127.0.0.1:${SMTP_MOCK_PORT}"
+
 echo "==> Applying all committed migrations to test database '$DB_NAME'"
 (cd packages/db && npx prisma migrate deploy)
 

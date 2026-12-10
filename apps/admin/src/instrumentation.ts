@@ -5,6 +5,15 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  // Credentials saved in Admin → API & Integrations (decrypted into server memory only), refreshed every 30 s.
+  try {
+    const { refreshCredentials, startCredentialRefresh } = await import('@flicker/db/credential-store');
+    const r = await refreshCredentials();
+    startCredentialRefresh();
+    if (r.loaded) console.log(`[credentials] Using ${r.loaded} setting(s) saved in API & Integrations.`);
+  } catch (err) {
+    console.error(`[credentials] Could not load saved credentials: ${err instanceof Error ? err.message.split('\n')[0] : 'unknown error'}`);
+  }
   try {
     const { provisionAdmins } = await import('./server/provision');
     for (const r of await provisionAdmins()) console.log(`[provision] ${r.message}`);

@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   'reports:view',
   'payments:view',
   'supplierOrders:approve',
+  'integrations:manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -75,6 +76,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'orders:update': 'Update order status, shipments and delivery quotes',
   'customers:view': 'See customer records',
   'customers:support': 'Customer support actions (password reset links)',
+  'integrations:manage': 'API & integration credentials (add, replace, delete, test connections)',
   'adminUsers:manage': 'Manage staff accounts and see access control',
   'settings:view': 'System settings, system health, emails and integrations',
   'policies:manage': 'Edit policy drafts and cookie consent',

@@ -20,7 +20,10 @@
     "./payments": "./src/payments.ts",
     "./turnstile": "./src/turnstile.ts",
     "./smtp": "./src/smtp.ts",
-    "./email": "./src/email.ts"
+    "./email": "./src/email.ts",
+    "./credentials": "./src/credentials.ts",
+    "./credential-runtime": "./src/credential-runtime.ts",
+    "./credential-store": "./src/credential-store.ts"
   },
   "engines": {
     "node": ">=20.9.0"

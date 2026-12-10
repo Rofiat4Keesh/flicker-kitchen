@@ -13,6 +13,7 @@
 import net from 'node:net';
 import tls from 'node:tls';
 import { randomBytes } from 'node:crypto';
+import { runtimeEnv } from './credential-runtime';
 
 export type SmtpConfig = {
   host: string;
@@ -42,7 +43,7 @@ const BLOCKED_PORT_HINT = ' Many cloud servers block outbound ports 25, 465 and 
 const portHint = (port: number) => ([25, 465, 587].includes(port) ? BLOCKED_PORT_HINT : '');
 
 /** Reads SMTP_* settings. Email is on only when host, port and a valid sender address are set. */
-export function smtpStatus(env: Env = process.env): SmtpStatus {
+export function smtpStatus(env: Env = runtimeEnv()): SmtpStatus {
   const host = env.SMTP_HOST?.trim();
   const portRaw = env.SMTP_PORT?.trim();
   const fromEmail = env.SMTP_FROM_EMAIL?.trim().toLowerCase();
@@ -222,14 +223,12 @@ function upgrade(socket: net.Socket, cfg: SmtpConfig, tlsOptions: tls.Connection
 
 const dotStuff = (data: string) => data.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
 
-/**
- * Sends one message. `tlsOptions` exists only so tests can trust a local test certificate; production
- * always uses the system's trusted certificate authorities.
- */
-export async function sendSmtp(cfg: SmtpConfig, msg: OutgoingMessage, opts: { tlsOptions?: tls.ConnectionOptions; timeoutMs?: number; ehloName?: string } = {}): Promise<{ response: string }> {
+type SessionOpts = { tlsOptions?: tls.ConnectionOptions; timeoutMs?: number; ehloName?: string };
+
+/** Connects, upgrades to TLS where required and logs in. The caller sends commands, then destroys the socket. */
+async function openSession(cfg: SmtpConfig, opts: SessionOpts): Promise<Connection> {
   const timeoutMs = opts.timeoutMs ?? 20_000;
   const tlsOptions = opts.tlsOptions ?? {};
-  const data = buildMessage(cfg, msg);
   const ehloName = opts.ehloName ?? cfg.fromEmail.split('@')[1];
   const socket = await connect(cfg, tlsOptions, timeoutMs);
   const c = new Connection(socket, timeoutMs);
@@ -257,6 +256,37 @@ export async function sendSmtp(cfg: SmtpConfig, msg: OutgoingMessage, opts: { tl
         await c.cmd(Buffer.from(cfg.password, 'utf8').toString('base64'), [235], 'login');
       }
     }
+    return c;
+  } catch (e) {
+    c.socket.destroy();
+    throw e;
+  }
+}
+
+/** "Test connection": connects, starts TLS and logs in, then disconnects. No message is sent. */
+export async function verifySmtp(cfg: SmtpConfig, opts: SessionOpts = {}): Promise<{ ok: true; message: string } | { ok: false; message: string }> {
+  try {
+    const c = await openSession(cfg, opts);
+    try {
+      await c.cmd('QUIT', [221], 'QUIT').catch(() => undefined);
+    } finally {
+      c.socket.destroy();
+    }
+    return { ok: true, message: `Connected to ${cfg.host}:${cfg.port} over ${cfg.secure ? 'TLS' : isLocalHost(cfg.host) ? 'a local connection' : 'STARTTLS'}${cfg.user ? ' and logged in' : ''}. No email was sent.` };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'SMTP connection failed.';
+    return { ok: false, message: cfg.password ? message.split(cfg.password).join('[hidden]') : message };
+  }
+}
+
+/**
+ * Sends one message. `tlsOptions` exists only so tests can trust a local test certificate; production
+ * always uses the system's trusted certificate authorities.
+ */
+export async function sendSmtp(cfg: SmtpConfig, msg: OutgoingMessage, opts: SessionOpts = {}): Promise<{ response: string }> {
+  const data = buildMessage(cfg, msg);
+  const c = await openSession(cfg, opts);
+  try {
     await c.cmd(`MAIL FROM:<${cfg.fromEmail}>`, [250], 'sender');
     await c.cmd(`RCPT TO:<${msg.to.trim()}>`, [250, 251], 'recipient');
     await c.cmd('DATA', [354], 'DATA');

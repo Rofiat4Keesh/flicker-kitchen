@@ -9,6 +9,7 @@
  * Sender identity: "Flicker Kitchen" <SMTP_FROM_EMAIL>, replies to SMTP_REPLY_TO.
  * Nothing here logs or returns SMTP credentials.
  */
+import { runtimeEnv } from './credential-runtime';
 import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from './index';
 import { isEmailAddress, sendSmtp, smtpStatus, type OutgoingMessage } from './smtp';
@@ -30,11 +31,12 @@ export function adminRecipients(env: Record<string, string | undefined> = proces
 /** Removes anything that could be a credential from an error before it is stored. */
 export function safeError(e: unknown): string {
   let m = e instanceof Error ? e.message : String(e);
-  const host = (process.env.SMTP_HOST ?? '').toLowerCase();
-  const user = process.env.SMTP_USER?.trim();
+  const env = runtimeEnv();
+  const host = (env.SMTP_HOST ?? '').toLowerCase();
+  const user = env.SMTP_USER?.trim();
   // The password is always hidden. The login name is hidden too, unless it is a generic word that is part of
   // the server name (Resend's login is literally "resend"), where hiding it would only garble the host name.
-  const secrets = [process.env.SMTP_PASSWORD, user && !host.includes(user.toLowerCase()) ? user : undefined];
+  const secrets = [env.SMTP_PASSWORD, user && !host.includes(user.toLowerCase()) ? user : undefined];
   for (const secret of secrets) if (secret && secret.length >= 3) m = m.split(secret).join('[hidden]');
   return m.slice(0, 500);
 }
