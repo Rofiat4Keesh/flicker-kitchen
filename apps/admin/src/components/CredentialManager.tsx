@@ -238,6 +238,58 @@ export function ProviderControls({ provider, environment, fixedEnvironment, test
   );
 }
 
+/**
+ * Set or replace one field of an integration card in place (e.g. Turnstile site key and secret key), through the
+ * same encrypted credential API as "Add a Credential". Secrets are typed into a password field and cleared after
+ * sending; only non-secret settings are prefilled with their current value.
+ */
+export function FieldEditor({ provider, serviceName, category, environment, field, keyReady }: {
+  provider: string; serviceName: string; category: string; environment: string; keyReady: boolean;
+  field: { name: string; label: string; type: string; credentialId: string | null; secret: boolean; visible: boolean; choices: string[] | null; hint: string | null; masked: string | null };
+}) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fe, setFe] = useState<FE>({});
+  const replacing = !!field.credentialId;
+  const start = () => { setOpen(true); setError(null); setFe({}); setValue(field.visible && replacing ? field.masked ?? '' : field.choices?.[0] ?? ''); };
+  if (!open) {
+    return <button type="button" className="fk-btn-secondary !px-3 !py-1 text-xs" onClick={start} data-testid={`set-${provider}-${field.name}`} aria-label={`${replacing ? (field.visible ? 'Change' : 'Replace') : 'Set'} ${field.label}`}>{replacing ? (field.visible ? 'Change' : 'Replace') : 'Set'}</button>;
+  }
+  return (
+    <form className="w-full space-y-2 rounded-xl bg-stone-50 p-3" noValidate autoComplete="off" data-testid={`editor-${provider}-${field.name}`} onSubmit={async (e) => {
+      e.preventDefault();
+      setBusy(true); setError(null);
+      const res = replacing
+        ? await api(`/integrations/credentials/${field.credentialId}`, { method: 'PUT', json: { value } })
+        : await api('/integrations/credentials', { json: { provider, serviceName, category, type: field.type, name: field.name, value, environment, description: null } });
+      setBusy(false);
+      if (field.secret) setValue(''); // never keep a secret after sending it
+      if (!res.ok) { setError(res.error); setFe(res.fieldErrors ?? {}); return; }
+      setOpen(false); setFe({});
+      router.refresh();
+    }}>
+      {field.choices ? (
+        <SelectField label={field.label} value={value} onChange={(e) => setValue(e.target.value)} error={fe.value} hint={field.hint ?? undefined}>
+          {field.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+        </SelectField>
+      ) : (
+        <TextField label={field.label} type={field.secret ? 'password' : 'text'} autoComplete={field.secret ? 'new-password' : 'off'} spellCheck={false} required maxLength={field.visible ? 200 : 4096}
+          value={value} onChange={(e) => setValue(e.target.value)} error={fe.value}
+          hint={`${field.hint ? `${field.hint}. ` : ''}${field.secret ? 'Encrypted before it is stored; only the last characters are shown.' : 'Saved encrypted; shown in full (not a secret).'} Saved for ${environment === 'TEST' ? 'Test' : 'Production'}.`} />
+      )}
+      {!keyReady && <p className="text-xs text-amber-900">The server cannot encrypt yet (CREDENTIALS_ENCRYPTION_KEY): saving will be refused.</p>}
+      <FormMessage error={error} />
+      <div className="flex gap-2">
+        <button className="fk-btn-primary !px-3 !py-1 text-xs" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" className="fk-btn-secondary !px-3 !py-1 text-xs" disabled={busy} onClick={() => { setOpen(false); setValue(''); }}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 /** Real delivery test: sends one email with the settings in use (same path as order emails). */
 export function TestEmail() {
   const [to, setTo] = useState('');

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AddCredential, StorefrontKeyCheck, CredentialActions, ProviderControls, TestEmail, type LinkOption, type ProviderOption } from '@/components/CredentialManager';
+import { AddCredential, FieldEditor, StorefrontKeyCheck, CredentialActions, ProviderControls, TestEmail, type LinkOption, type ProviderOption } from '@/components/CredentialManager';
 import { CourierForm } from '@/components/ShippingSettingsForms';
 import { SupplierForm } from '@/components/SupplierForms';
 import TurnstileCheck from '@/components/TurnstileCheck';
@@ -91,9 +91,10 @@ export default async function IntegrationsPage() {
               {p.fields.map((f) => (
                 <div key={f.name} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
                   <dt className="text-stone-700">{f.label}{f.required ? '' : ' (optional)'}</dt>
-                  <dd className="flex items-center gap-2 text-xs">
+                  <dd className="flex flex-wrap items-center justify-end gap-2 text-xs">
                     {f.masked && f.from !== 'implied' && <code className="rounded bg-stone-100 px-1.5 py-0.5 [overflow-wrap:anywhere]" data-field={`${p.key}.${f.name}`}>{f.masked}</code>}
                     <span className={f.from === 'missing' && f.required ? 'font-semibold text-flicker-orange-deep' : 'text-stone-500'}>{FROM[f.from]}{f.impliedBy ? ` ${f.impliedBy}` : ''}</span>
+                    {f.from !== 'implied' && <FieldEditor provider={p.key} serviceName={p.serviceName} category={p.category} environment={p.environment} keyReady={security.encryption.ready} field={f} />}
                   </dd>
                 </div>
               ))}

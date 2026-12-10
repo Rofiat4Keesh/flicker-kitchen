@@ -128,6 +128,63 @@ describe('Add a Credential form in the browser', { skip }, () => {
     for (const a of ['credential.create', 'credential.update', 'credential.replace']) assert.ok(audit.some((x: { action: string }) => x.action === a), a);
   });
 
+  test('Cloudflare Turnstile card: TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY set in the card, saved encrypted, used by Admin and Storefront', async () => {
+    const SITE = '2x00000000000000000000AB'; // Cloudflare test site key (public)
+    const PASS_SECRET = '1x0000000000000000000000000000000AA'; // Cloudflare test secret: accepted by the Siteverify stand-in
+    await page.goto(`${ADMIN_URL}/integrations`);
+    const card = page.locator('[data-provider="turnstile"]');
+    assert.match(await card.innerText(), /Site key \(TURNSTILE_SITE_KEY\)[\s\S]*Secret key \(TURNSTILE_SECRET_KEY\)/);
+    assert.equal(await page.locator('form#add-credential').count(), 0, 'no extra form: the card edits its own fields');
+
+    // Site key: plain text (public), format checked by the server.
+    await card.locator('[data-testid=set-turnstile-SITE_KEY]').click();
+    const siteEditor = card.locator('[data-testid=editor-turnstile-SITE_KEY]');
+    assert.equal(await siteEditor.locator('input').getAttribute('type'), 'text');
+    await siteEditor.locator('input').fill('has spaces in it');
+    await siteEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await siteEditor.locator('[role=alert]').first().waitFor();
+    assert.match(await siteEditor.innerText(), /exactly as Cloudflare shows it/);
+    await siteEditor.locator('input').fill(SITE);
+    await siteEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForFunction((v: string) => document.querySelector('[data-field="turnstile.SITE_KEY"]')?.textContent === v, SITE);
+
+    // Secret key: password field, cleared, only the last characters shown.
+    await card.locator('[data-testid=set-turnstile-SECRET_KEY]').click();
+    const secretEditor = card.locator('[data-testid=editor-turnstile-SECRET_KEY]');
+    assert.equal(await secretEditor.locator('input').getAttribute('type'), 'password');
+    await secretEditor.locator('input').fill(PASS_SECRET);
+    await secretEditor.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForFunction(() => document.querySelector('[data-field="turnstile.SECRET_KEY"]')?.textContent === '••••••••00AA');
+    assert.ok(!(await page.content()).includes(PASS_SECRET), 'secret never in the page');
+    const rows = await prisma.integrationCredential.findMany({ where: { provider: 'turnstile' } });
+    assert.deepEqual(rows.map((r: { name: string; environment: string }) => `${r.name}:${r.environment}`).sort(), ['SECRET_KEY:PRODUCTION', 'SITE_KEY:PRODUCTION']);
+    assert.ok(rows.every((r: { ciphertext: string }) => !r.ciphertext.includes(PASS_SECRET) && !r.ciphertext.includes(SITE)), 'both stored encrypted');
+
+    // Real Siteverify check with the saved secret.
+    await card.locator('[data-testid=test-turnstile]').click();
+    await card.locator('[role=status]').first().waitFor();
+    assert.match(await card.innerText(), /Connected: Cloudflare Siteverify accepted the secret key/);
+
+    // Both apps use the saved site key: the Admin at once, the Storefront after its refresh.
+    assert.equal((await call('/api/auth/turnstile')).body.data.siteKey, SITE);
+    let sfKey: string | null = null;
+    for (let i = 0; i < 40 && sfKey !== SITE; i++) {
+      sfKey = ((await (await fetch(`${STOREFRONT_URL}/api/security/turnstile`)).json()) as { data: { siteKey: string | null } }).data.siteKey;
+      if (sfKey !== SITE) await new Promise((r) => setTimeout(r, 250));
+    }
+    assert.equal(sfKey, SITE, 'Storefront forms show the saved site key');
+
+    // Rotation from the card: Replace with a wrong secret → the provider rejects it.
+    await card.locator('[data-testid=set-turnstile-SECRET_KEY]').click();
+    assert.equal(await card.locator('[data-testid=editor-turnstile-SECRET_KEY] input').inputValue(), '', 'a secret is never prefilled');
+    await card.locator('[data-testid=editor-turnstile-SECRET_KEY] input').fill(`rotated-wrong-secret-${uid()}${uid()}`);
+    await card.locator('[data-testid=editor-turnstile-SECRET_KEY]').getByRole('button', { name: 'Save', exact: true }).click();
+    await card.locator('[data-testid=editor-turnstile-SECRET_KEY]').waitFor({ state: 'detached' });
+    await card.locator('[data-testid=test-turnstile]').click();
+    await page.waitForFunction(() => /Failed: Cloudflare rejected the secret key/.test(document.querySelector('[data-provider="turnstile"]')?.textContent ?? ''));
+    await prisma.integrationCredential.deleteMany({ where: { provider: 'turnstile' } });
+  });
+
   test('Storefront key check: both apps report the same encryption key id', async () => {
     const sf = await (await fetch(`${STOREFRONT_URL}/api/health`)).json() as { credentialKey: string | null };
     assert.match(String(sf.credentialKey), /^[0-9a-f]{12}$/);
