@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from './api-client';
 import { Checkbox, FormMessage, SelectField, TextArea, TextField } from './form';
@@ -17,7 +17,7 @@ const TYPES: [string, string][] = [['API_KEY', 'API Key'], ['SECRET_KEY', 'Secre
 
 type FE = Record<string, string[]>;
 
-export function AddCredential({ providers, links = [], keyReady }: { providers: ProviderOption[]; links?: LinkOption[]; keyReady: boolean }) {
+export function AddCredential({ providers, links = [], keyReady, keyProblem = null }: { providers: ProviderOption[]; links?: LinkOption[]; keyReady: boolean; keyProblem?: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [provider, setProvider] = useState(providers[0]?.key ?? 'other');
@@ -68,7 +68,7 @@ export function AddCredential({ providers, links = [], keyReady }: { providers: 
           setSuccess(field?.display === 'full' ? 'Setting saved. Use Test connection to verify it.' : 'Credential saved and encrypted. Use Test connection to verify it.');
           router.refresh();
         }}>
-          {!keyReady && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">Saving is disabled: CREDENTIALS_ENCRYPTION_KEY is not set on the Admin service.</p>}
+          {!keyReady && <p id="credential-key-problem" role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="key-problem">The server cannot encrypt credentials yet, so saving will be refused: {keyProblem ?? 'CREDENTIALS_ENCRYPTION_KEY is not set on the Admin service.'} Add it in Coolify on both services and redeploy.</p>}
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField label="Integration / service" value={provider} onChange={(e) => pick(e.target.value)} error={fe.provider}>
               {providers.map((p) => <option key={p.key} value={p.key}>{p.serviceName}</option>)}
@@ -117,7 +117,8 @@ export function AddCredential({ providers, links = [], keyReady }: { providers: 
           )}
           <TextArea label="Description (optional)" rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} error={fe.description} />
           <FormMessage error={error} success={success} />
-          <button className="fk-btn-primary" disabled={busy || !keyReady}>{busy ? 'Saving…' : 'Save credential'}</button>
+          {/* Only disabled while a request is running: every other problem is reported by the server next to the fields. */}
+          <button className="fk-btn-primary" disabled={busy} aria-describedby={keyReady ? undefined : 'credential-key-problem'} data-testid="save-credential">{busy ? 'Saving…' : 'Save credential'}</button>
         </form>
       )}
     </div>
@@ -257,5 +258,33 @@ export function TestEmail() {
       <button className="fk-btn-secondary" disabled={busy} data-testid="send-test-email">{busy ? 'Sending…' : 'Send test email'}</button>
       <div className="w-full"><FormMessage error={error} success={success} /></div>
     </form>
+  );
+}
+
+/**
+ * Warns when the Storefront (same origin, /api/health) has no CREDENTIALS_ENCRYPTION_KEY or a different one:
+ * it would then silently ignore credentials saved here. Only one-way key ids are compared, never keys.
+ */
+export function StorefrontKeyCheck({ adminKeyId }: { adminKeyId: string }) {
+  const [state, setState] = useState<{ kind: 'same' | 'missing' | 'different' | 'unknown'; keyId?: string }>({ kind: 'unknown' });
+  useEffect(() => {
+    let live = true;
+    fetch('/api/health', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((b: { credentialKey?: string | null }) => {
+        if (!live || !b || !('credentialKey' in b)) return;
+        setState(!b.credentialKey ? { kind: 'missing' } : b.credentialKey === adminKeyId ? { kind: 'same' } : { kind: 'different', keyId: String(b.credentialKey).slice(0, 12) });
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [adminKeyId]);
+  if (state.kind === 'same') return <p className="text-xs text-emerald-700" data-testid="storefront-key" data-state="same">Storefront uses the same encryption key.</p>;
+  if (state.kind === 'unknown') return null;
+  return (
+    <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200" data-testid="storefront-key" data-state={state.kind}>
+      {state.kind === 'missing'
+        ? 'The Storefront has no CREDENTIALS_ENCRYPTION_KEY: it cannot read credentials saved here and keeps using its Coolify variables. Set the same value on the Storefront service and redeploy it.'
+        : `The Storefront uses a different CREDENTIALS_ENCRYPTION_KEY (key ${state.keyId}): it cannot read credentials saved here. Copy the Admin value to the Storefront service and redeploy it.`}
+    </p>
   );
 }

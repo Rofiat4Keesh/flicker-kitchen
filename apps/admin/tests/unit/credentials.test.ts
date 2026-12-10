@@ -147,3 +147,24 @@ describe('integration settings catalogue: SMTP fields, display and switches', ()
     assert.equal(turnstileSwitchedOff(), true);
   });
 });
+
+describe('encryption key formats', () => {
+  const ref = { provider: 'cj', environment: 'TEST', name: 'API_KEY' };
+  test('a long passphrase (not hex/base64) is accepted: a 32-byte key is derived; short values are refused with the reason', () => {
+    const env = { CREDENTIALS_ENCRYPTION_KEY: 'correct horse battery staple, flicker kitchen 2026!' };
+    const status = encryptionKeyStatus(env);
+    assert.equal(status.ready, true);
+    const enc = encryptValue('secret-value-123', ref, env);
+    assert.equal(decryptValue({ ...ref, ...enc }, env), 'secret-value-123');
+    // openssl rand -hex 16 (32 hex characters = 16 bytes) is also accepted now.
+    assert.equal(encryptionKeyStatus({ CREDENTIALS_ENCRYPTION_KEY: randomBytes(16).toString('hex') }).ready, true);
+    const short = encryptionKeyStatus({ CREDENTIALS_ENCRYPTION_KEY: 'too-short-key' });
+    assert.equal(short.ready, false);
+    assert.match((short as { reason: string }).reason, /too short \(13 characters\)/);
+  });
+  test('64-hex and base64 keys keep their meaning (existing values stay readable)', () => {
+    const raw = randomBytes(32);
+    assert.equal(encryptionKey({ CREDENTIALS_ENCRYPTION_KEY: raw.toString('hex') })!.key.equals(raw), true);
+    assert.equal(encryptionKey({ CREDENTIALS_ENCRYPTION_KEY: raw.toString('base64') })!.key.equals(raw), true);
+  });
+});

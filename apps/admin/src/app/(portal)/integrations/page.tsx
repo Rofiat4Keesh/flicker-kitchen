@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { AddCredential, CredentialActions, ProviderControls, TestEmail, type LinkOption, type ProviderOption } from '@/components/CredentialManager';
+import { AddCredential, StorefrontKeyCheck, CredentialActions, ProviderControls, TestEmail, type LinkOption, type ProviderOption } from '@/components/CredentialManager';
 import { CourierForm } from '@/components/ShippingSettingsForms';
 import { SupplierForm } from '@/components/SupplierForms';
 import TurnstileCheck from '@/components/TurnstileCheck';
@@ -62,7 +62,7 @@ export default async function IntegrationsPage() {
       <PageHeader
         title="API & Integrations"
         description="Securely manage the keys and passwords the platform uses to talk to payment, supplier, email, security and shipping services. Values are encrypted before they are stored and are never shown again after saving: only the last few characters are displayed. Saving a credential does not mark an integration as connected; Test connection checks it with the provider."
-        actions={<AddCredential providers={options} links={links} keyReady={security.encryption.ready} />}
+        actions={<AddCredential providers={options} links={links} keyReady={security.encryption.ready} keyProblem={security.encryption.ready ? null : security.encryption.reason} />}
       />
 
       <div className="mb-6 space-y-3">
@@ -71,6 +71,7 @@ export default async function IntegrationsPage() {
         ) : (
           <Notice tone="warn"><span data-testid="encryption-status">Encryption key missing: credentials cannot be saved.</span> {security.encryption.reason} Set the same CREDENTIALS_ENCRYPTION_KEY (e.g. <code>openssl rand -base64 32</code>) on BOTH the Storefront and Admin services in Coolify and redeploy. Coolify variables keep working meanwhile.</Notice>
         )}
+        {security.encryption.ready && <StorefrontKeyCheck adminKeyId={security.encryption.keyId} />}
         {security.overlay.error && <Notice tone="warn">Saved credentials could not be refreshed: {security.overlay.error}</Notice>}
       </div>
 

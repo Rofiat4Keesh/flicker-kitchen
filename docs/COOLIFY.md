@@ -93,7 +93,7 @@ Credential encryption (required for **Admin → API & Integrations**), on **both
 
 | Variable | Storefront | Admin | Value |
 | --- | --- | --- | --- |
-| `CREDENTIALS_ENCRYPTION_KEY` | ✔ | ✔ | 32 random bytes, e.g. `openssl rand -base64 32` (secret). Encrypts credentials saved in the Admin Portal (AES-256-GCM). Never stored in the database or the repository. Losing it makes saved credentials unreadable: keep a copy in the password manager |
+| `CREDENTIALS_ENCRYPTION_KEY` | ✔ | ✔ | 32 random bytes, e.g. `openssl rand -base64 32` (secret); any other value of at least 32 characters (e.g. a password-manager passphrase) is also accepted and a 32-byte key is derived from it. Same value on both services (the Admin warns when the Storefront's differs). Encrypts credentials saved in the Admin Portal (AES-256-GCM). Never stored in the database or the repository. Losing it makes saved credentials unreadable: keep a copy in the password manager |
 | `CREDENTIALS_ENCRYPTION_KEY_PREVIOUS` | optional | optional | Only while rotating the key: the old key, so existing values can still be read; replace each credential, then remove it |
 
 Credentials saved in API & Integrations (CJ, Resend, Turnstile, MPGS test, SMTP login, courier keys) take precedence over the matching Coolify variables and are picked up by both services within 30 seconds, without a redeploy. Coolify variables keep working when nothing is saved.
