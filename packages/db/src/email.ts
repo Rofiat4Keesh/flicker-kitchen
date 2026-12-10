@@ -28,9 +28,14 @@ export function adminRecipients(env: Record<string, string | undefined> = proces
 // ---------------------------------------------------------------------------
 
 /** Removes anything that could be a credential from an error before it is stored. */
-function safeError(e: unknown): string {
+export function safeError(e: unknown): string {
   let m = e instanceof Error ? e.message : String(e);
-  for (const secret of [process.env.SMTP_PASSWORD, process.env.SMTP_USER]) if (secret && secret.length >= 3) m = m.split(secret).join('[hidden]');
+  const host = (process.env.SMTP_HOST ?? '').toLowerCase();
+  const user = process.env.SMTP_USER?.trim();
+  // The password is always hidden. The login name is hidden too, unless it is a generic word that is part of
+  // the server name (Resend's login is literally "resend"), where hiding it would only garble the host name.
+  const secrets = [process.env.SMTP_PASSWORD, user && !host.includes(user.toLowerCase()) ? user : undefined];
+  for (const secret of secrets) if (secret && secret.length >= 3) m = m.split(secret).join('[hidden]');
   return m.slice(0, 500);
 }
 

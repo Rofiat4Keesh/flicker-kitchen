@@ -2,7 +2,8 @@
  * Minimal SMTP client (RFC 5321) built on Node's own net/tls modules, so no mail library is needed.
  *
  * Security rules:
- *  - SMTP_SECURE=true: TLS from the first byte (normally port 465).
+ *  - SMTP_SECURE=true: TLS from the first byte (normally port 465, or 2465 where hosts such as
+ *    DigitalOcean block 25/465/587; it defaults to true for both).
  *  - SMTP_SECURE=false: plain connection that MUST be upgraded with STARTTLS (normally port 587) before
  *    any login or message is sent. If the server does not offer STARTTLS the send is refused.
  *    The only exception is a server on this machine (127.0.0.1 / localhost), used by automated tests.
@@ -36,6 +37,10 @@ export const DEFAULT_FROM_NAME = 'Flicker Kitchen';
 
 const isLocalHost = (host: string) => host === '127.0.0.1' || host === 'localhost' || host === '::1';
 
+/** Many cloud hosts (DigitalOcean, AWS, GCP, Azure) block outbound 25/465/587, so a silent timeout there is usually that. */
+const BLOCKED_PORT_HINT = ' Many cloud servers (for example DigitalOcean) block outbound ports 25, 465 and 587; use your provider\'s alternative port instead (Resend: 2465 with SMTP_SECURE=true, or 2587 with SMTP_SECURE=false).';
+const portHint = (port: number) => ([25, 465, 587].includes(port) ? BLOCKED_PORT_HINT : '');
+
 /** Reads SMTP_* settings. Email is on only when host, port and a valid sender address are set. */
 export function smtpStatus(env: Env = process.env): SmtpStatus {
   const host = env.SMTP_HOST?.trim();
@@ -53,7 +58,7 @@ export function smtpStatus(env: Env = process.env): SmtpStatus {
   if (!!user !== !!password) return { enabled: false, reason: 'Set both SMTP_USER and SMTP_PASSWORD, or neither.' };
   const secureRaw = env.SMTP_SECURE?.trim().toLowerCase();
   if (secureRaw && secureRaw !== 'true' && secureRaw !== 'false') return { enabled: false, reason: 'SMTP_SECURE must be true or false.' };
-  const secure = secureRaw ? secureRaw === 'true' : port === 465;
+  const secure = secureRaw ? secureRaw === 'true' : port === 465 || port === 2465;
   const fromName = (env.SMTP_FROM_NAME?.trim() || DEFAULT_FROM_NAME).replace(/[\r\n"]/g, '').slice(0, 80);
   return { enabled: true, config: { host, port, secure, user, password, fromName, fromEmail, replyTo } };
 }
@@ -204,7 +209,7 @@ function connect(cfg: SmtpConfig, tlsOptions: tls.ConnectionOptions, timeoutMs: 
       ? tls.connect({ host: cfg.host, port: cfg.port, servername: cfg.host, ...tlsOptions }, () => resolve(s))
       : net.connect({ host: cfg.host, port: cfg.port }, () => resolve(s));
     s.once('error', onErr);
-    s.setTimeout(timeoutMs, () => { s.destroy(); reject(new SmtpError(`Timed out connecting to the SMTP server ${cfg.host}:${cfg.port}.`)); });
+    s.setTimeout(timeoutMs, () => { s.destroy(); reject(new SmtpError(`Timed out connecting to the SMTP server ${cfg.host}:${cfg.port}.${portHint(cfg.port)}`)); });
   });
 }
 

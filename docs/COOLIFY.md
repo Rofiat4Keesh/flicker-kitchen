@@ -88,8 +88,8 @@ Email (SMTP), on **both** services with identical values. Get the server details
 | Variable | Storefront | Admin | Value |
 | --- | --- | --- | --- |
 | `SMTP_HOST` | ✔ | ✔ | Provider's SMTP server host name (from the provider) |
-| `SMTP_PORT` | ✔ | ✔ | `465` (TLS) or `587` (STARTTLS), as the provider documents |
-| `SMTP_SECURE` | ✔ | ✔ | `true` with port 465, `false` with port 587 (STARTTLS is then required; unencrypted servers are refused) |
+| `SMTP_PORT` | ✔ | ✔ | `465` (TLS) or `587` (STARTTLS), as the provider documents. **On a DigitalOcean droplet (and most cloud VMs) ports 25, 465 and 587 are blocked**, so use the provider's alternative port: Resend `2465` (TLS) or `2587` (STARTTLS) |
+| `SMTP_SECURE` | ✔ | ✔ | `true` with port 465/2465, `false` with port 587/2587 (STARTTLS is then required; unencrypted servers are refused) |
 | `SMTP_USER` | ✔ | ✔ | SMTP login, usually the full mailbox address, e.g. `orders@qch.fyi` (secret) |
 | `SMTP_PASSWORD` | ✔ | ✔ | Mailbox or app password (secret) |
 | `SMTP_FROM_NAME` | ✔ | ✔ | `Flicker Kitchen` |
@@ -97,6 +97,8 @@ Email (SMTP), on **both** services with identical values. Get the server details
 | `SMTP_REPLY_TO` | ✔ | ✔ | `support@qch.fyi` (a monitored inbox) |
 | `ADMIN_NOTIFICATION_EMAIL` | ✔ | ✔ | Staff inbox(es) for new-order, payment and supplier-failure alerts, comma-separated (max 5) |
 | `NEXT_PUBLIC_SITE_URL` | ✔ (build + run) | ✔ | Public shop address used in email links, e.g. `https://flickerkitchensyn.com` |
+
+Resend values (this project's provider): `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=2465`, `SMTP_SECURE=true`, `SMTP_USER=resend`, `SMTP_PASSWORD=<Resend API key with sending access>`; `qch.fyi` must show **Verified** under Domains in Resend. A "Timed out connecting" error on 465/587 means the server's outbound mail ports are blocked.
 
 Check: **Admin → Emails** shows "SMTP connected" and the sender; use **Send test email**. The scheduled task below also retries failed emails.
 
