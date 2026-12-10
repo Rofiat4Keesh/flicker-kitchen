@@ -7,7 +7,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { after, before, describe, test } from 'node:test';
 import { buildMessage, sendSmtp, smtpPublicSummary, smtpStatus, type SmtpConfig } from '@flicker/db/smtp';
-import { adminRecipients, esc, layout } from '@flicker/db/email';
+import { adminRecipients, esc, layout, safeError } from '@flicker/db/email';
 
 const base = { SMTP_HOST: 'smtp.example.test', SMTP_PORT: '587', SMTP_FROM_EMAIL: 'orders@qch.fyi' };
 
@@ -31,10 +31,28 @@ describe('SMTP configuration', () => {
     assert.equal(s.config.secure, false);
     const t = smtpStatus({ ...base, SMTP_PORT: '465' });
     assert.ok(t.enabled && t.config.secure);
+    const r = smtpStatus({ ...base, SMTP_PORT: '2465' });
+    assert.ok(r.enabled && r.config.secure, 'Resend alternative TLS port 2465 implies TLS');
+    const q = smtpStatus({ ...base, SMTP_PORT: '2587' });
+    assert.ok(q.enabled && !q.config.secure, 'Resend alternative STARTTLS port 2587');
     const u = smtpStatus({ ...base, SMTP_PORT: '2525', SMTP_SECURE: 'TRUE' });
     assert.ok(u.enabled && u.config.secure);
     const v = smtpStatus({ ...base, SMTP_FROM_NAME: 'Flicker "Kitchen"\r\nBcc: x' });
     assert.ok(v.enabled && !/[\r\n"]/.test(v.config.fromName), 'no header injection through the display name');
+  });
+
+  test('stored errors hide the password and a real login, but not a generic login that is part of the host', () => {
+    const saved = { ...process.env };
+    try {
+      Object.assign(process.env, { SMTP_HOST: 'smtp.resend.com', SMTP_USER: 'resend', SMTP_PASSWORD: 're_secret_key_123' });
+      const m = safeError(new Error('Timed out connecting to the SMTP server smtp.resend.com:465. key re_secret_key_123'));
+      assert.match(m, /smtp\.resend\.com:465/);
+      assert.ok(!m.includes('re_secret_key_123'));
+      Object.assign(process.env, { SMTP_HOST: 'smtp.example.test', SMTP_USER: 'login@qch.fyi' });
+      assert.ok(!safeError(new Error('535 bad login login@qch.fyi')).includes('login@qch.fyi'));
+    } finally {
+      for (const k of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD']) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+    }
   });
 
   test('public summary never contains the user name or password', () => {
