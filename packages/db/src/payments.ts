@@ -2,9 +2,10 @@
  * MPGS (Mastercard Payment Gateway Services) Hosted Checkout client, shared by the Storefront and
  * the Admin Portal. MPGS is the only payment provider (management decision, December 2026).
  *
- * TEST MODE ONLY. Live payments stay disabled until management approves them:
- * - only a TEST merchant profile is accepted (MPGS test merchant IDs start with "TEST"); any other
- *   merchant ID is refused and payments stay off;
+ * Test and live mode (live payments approved by the owner, 10 December 2026):
+ * - a merchant ID starting with "TEST" is an MPGS test profile: no money moves (testMode = true);
+ * - any other merchant ID is a LIVE profile and takes real money. Live mode requires the bank's own
+ *   MPGS_GATEWAY_URL (the default test gateway is never used for a live merchant);
  * - the gateway must be a Mastercard gateway host over HTTPS (default: the MPGS test gateway), or a
  *   local mock on 127.0.0.1/localhost for automated tests;
  * - no credentials are stored in the code: they come from MPGS_MERCHANT_ID and MPGS_API_PASSWORD.
@@ -25,7 +26,7 @@ export const DEFAULT_MPGS_API_VERSION = '100';
 export type MpgsConfig = {
   enabled: true;
   provider: 'MPGS';
-  testMode: true;
+  testMode: boolean;
   gatewayUrl: string;
   merchantId: string;
   apiPassword: string;
@@ -50,19 +51,21 @@ export function paymentConfig(env: Env = process.env): PaymentConfig {
   const merchantId = (env.MPGS_MERCHANT_ID ?? '').trim();
   const apiPassword = (env.MPGS_API_PASSWORD ?? '').trim();
   if (!merchantId || !apiPassword) return { enabled: false, reason: 'NOT_CONFIGURED' };
-  if (!/^TEST/i.test(merchantId)) return { enabled: false, reason: 'LIVE_MERCHANT_REFUSED' };
-  if (!/^TEST[A-Za-z0-9_-]{1,36}$/.test(merchantId)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'The merchant ID is not a valid MPGS merchant ID.' };
-  const gatewayUrl = (env.MPGS_GATEWAY_URL || DEFAULT_MPGS_GATEWAY).trim().replace(/\/+$/, '');
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(merchantId)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'The merchant ID is not a valid MPGS merchant ID.' };
+  const testMode = /^TEST/i.test(merchantId);
+  const gatewayRaw = (env.MPGS_GATEWAY_URL ?? '').trim();
+  if (!testMode && !gatewayRaw) return { enabled: false, reason: 'INVALID_CONFIG', detail: "A live merchant ID needs MPGS_GATEWAY_URL: your bank's https://….gateway.mastercard.com address." };
+  const gatewayUrl = (gatewayRaw || DEFAULT_MPGS_GATEWAY).replace(/\/+$/, '');
   if (!gatewayAllowed(gatewayUrl)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'MPGS_GATEWAY_URL must be a Mastercard gateway address (https://….mastercard.com).' };
   const apiVersion = (env.MPGS_API_VERSION || DEFAULT_MPGS_API_VERSION).trim();
   if (!/^\d{2,3}$/.test(apiVersion)) return { enabled: false, reason: 'INVALID_CONFIG', detail: 'MPGS_API_VERSION must be a number such as 100.' };
   const merchantName = (env.MPGS_MERCHANT_NAME || 'Flicker Kitchen Synergy Ltd').trim().slice(0, 40);
   const notificationSecret = (env.MPGS_NOTIFICATION_SECRET ?? '').trim() || null;
-  return { enabled: true, provider: 'MPGS', testMode: true, gatewayUrl, merchantId, apiPassword, apiVersion, merchantName, notificationSecret };
+  return { enabled: true, provider: 'MPGS', testMode, gatewayUrl, merchantId, apiPassword, apiVersion, merchantName, notificationSecret };
 }
 
 export const PAYMENT_DISABLED_TEXT: Record<string, string> = {
-  NOT_CONFIGURED: 'Online payment is not set up yet (no MPGS test merchant credentials).',
+  NOT_CONFIGURED: 'Online payment is not set up yet (no MPGS merchant credentials).',
   LIVE_MERCHANT_REFUSED: 'A non-test MPGS merchant ID was found and refused: live payments are not approved.',
   INVALID_CONFIG: 'The MPGS settings are not valid.',
 };

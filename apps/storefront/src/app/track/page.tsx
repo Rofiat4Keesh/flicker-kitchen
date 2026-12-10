@@ -4,7 +4,7 @@ import TrackForm from '@/components/TrackForm';
 export const metadata = { title: 'Track your order | FLICKER', description: 'Check the status of your Flicker Kitchen order with your order number and email address.' };
 
 const PAYMENT_RESULT: Record<string, { tone: 'ok' | 'warn'; text: string }> = {
-  paid: { tone: 'ok', text: 'Thank you: your payment is confirmed (MPGS test mode, no money was taken). Enter your email to see your order.' },
+  paid: { tone: 'ok', text: 'Thank you: your payment is confirmed. Enter your email to see your order.' },
   already_paid: { tone: 'ok', text: 'This payment was already confirmed. Enter your email to see your order.' },
   pending: { tone: 'warn', text: 'We are still waiting for the payment gateway to confirm your payment. Check again in a few minutes.' },
   cancelled: { tone: 'warn', text: 'You left the payment page without paying. Nothing was charged; you can pay later from your order.' },

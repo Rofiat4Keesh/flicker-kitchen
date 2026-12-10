@@ -17,7 +17,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Payments" description="Every card payment attempt made through MPGS Hosted Checkout. An order is marked paid only after the server retrieves the order from MPGS and finds it captured for the exact amount." />
       <div className="mb-6 space-y-3">
-        <Notice tone={gw.enabled ? 'info' : 'warn'}><span data-testid="payments-gateway">MPGS (test mode): {gw.text}</span></Notice>
+        <Notice tone={gw.enabled ? 'info' : 'warn'}><span data-testid="payments-gateway">MPGS ({gw.live ? 'live' : 'test mode'}): {gw.text}</span></Notice>
         <Notice tone="warn">Live payments are disabled. Refunds are made in the bank&apos;s MPGS merchant portal; the Admin Portal never moves money.</Notice>
       </div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">

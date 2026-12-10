@@ -57,18 +57,19 @@ Deploy the **Admin Portal first** (it creates the tables), then the Storefront.
 | `NODE_ENV` | ✔ run time only | ✔ run time only | `production`. **Do not tick "Build variable"**: at build time it makes `npm ci` skip the dev packages (Tailwind, PostCSS) and the build fails with `Cannot find module 'tailwindcss'` |
 | `NIXPACKS_NODE_VERSION` | ✔ | ✔ | `22` (recommended: the version the builds and tests are run on; `engines` only says `>=20.9.0`) |
 
-Payments stay **off** unless these are set, and only in **test mode**:
+Payments stay **off** unless these are set. A `TEST…` merchant ID runs in test mode; any other merchant ID takes **real payments** (live payments approved by the owner, 10 December 2026):
 
 | Variable | Both apps | Value |
 | --- | --- | --- |
-| `MPGS_MERCHANT_ID` | ✔ | The bank's MPGS **TEST** merchant ID (`TEST…`). Any other ID is refused by the code |
-| `MPGS_API_PASSWORD` | ✔ | API password of that test profile (secret) |
-| `MPGS_GATEWAY_URL` | ✔ if not the default | The bank's `https://….gateway.mastercard.com` address (default `https://test-gateway.mastercard.com`) |
+| `MPGS_MERCHANT_ID` | ✔ | The bank's MPGS merchant ID: the live one for real payments, or a `TEST…` one for test mode |
+| `MPGS_API_PASSWORD` | ✔ | API password of that merchant profile (secret) |
+| `MPGS_GATEWAY_URL` | ✔ **required for a live merchant** | The bank's `https://….gateway.mastercard.com` address. Test mode defaults to `https://test-gateway.mastercard.com`; a live merchant without it is refused |
 | `MPGS_NOTIFICATION_SECRET` | Storefront, optional | Then set the notification URL `https://<shop>/api/payments/mpgs/notification` in MPGS Merchant Administration |
 | `PAYMENTS_ALLOW_TEST_DISPATCH` | leave unset in production | `true` only on staging, to dispatch test-paid orders |
 
-Live payments are not enabled and cannot be switched on by configuration: a live (non-TEST)
-merchant ID is refused until a code change approved by management.
+Live payments: every result is still verified server-side with MPGS Retrieve Order before an order is
+marked paid. Use HTTPS for the shop before taking real cards. CJ supplier orders still need an admin's
+approval for each order (owner decision); set `CJ_ORDER_MODE=live` for real CJ orders.
 
 CAPTCHA and CJdropshipping (set as **secrets** where marked; never commit them):
 
@@ -123,7 +124,7 @@ After deploying: in **Admin → CJdropshipping → Dispatch settings** check the
 | `https://<shop>/api/health` | 200 `{ "ok": true, … }` |
 | `https://<shop>/` | Homepage with the hero photo, header and products |
 | `https://<shop>/admin/login` | Admin sign-in page; sign in with the Super Admin and change the password |
-| Admin → Settings | Database OK, secure cookies Yes (HTTPS), MPGS status "Not active" (or "Ready: TEST merchant…" if test credentials were set), live payments disabled |
+| Admin → Settings | Database OK, secure cookies Yes (HTTPS), MPGS status "Not active", "Ready: TEST merchant…" (test mode) or "Ready: LIVE merchant…" (real payments) |
 | Admin → Shipping | 7 approved Nigerian zones, "State check: 37 of 37 priced", "International (provisional)" zone |
 | `https://<shop>/policies/shipping` | Zone, weight-band and provisional international tables |
 | Admin logs | `[migrate]`, `[provision]`, `[policies]`, `[shipping]` lines, no errors |

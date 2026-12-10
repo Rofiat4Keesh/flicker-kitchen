@@ -75,12 +75,12 @@ visibility check** in the Admin Portal shows whether images load in the shop.
 | `DATABASE_URL` | yes | PostgreSQL connection string (secret) |
 | `NEXT_PUBLIC_SITE_URL` | yes | Public site URL, e.g. `https://flickerkitchensyn.com` |
 | `PORT` | no | Defaults to 3000 |
-| `MPGS_MERCHANT_ID` / `MPGS_API_PASSWORD` | no (enable test-mode card payments) | MPGS (Mastercard Payment Gateway Services) **test** merchant profile from the acquiring bank (secret). Only a merchant ID starting with `TEST` is accepted: any other ID is **refused** and payments stay off, because live payments are not approved. Enables "Pay now" on unpaid orders (MPGS Hosted Checkout); results are verified server-side with Retrieve Order. Set the same values on the Admin service. MPGS is the only payment provider (Paystack removed) |
-| `MPGS_GATEWAY_URL` | no | Gateway address from the bank, default `https://test-gateway.mastercard.com`. Must be an `https://….mastercard.com` address |
+| `MPGS_MERCHANT_ID` / `MPGS_API_PASSWORD` | no (enable card payments) | MPGS (Mastercard Payment Gateway Services) merchant profile from the acquiring bank (secret). A merchant ID starting with `TEST` runs in **test mode** (no money moves); any other ID is a **live** profile that takes real payments and also needs `MPGS_GATEWAY_URL`. Enables "Pay now" on unpaid orders (MPGS Hosted Checkout); results are verified server-side with Retrieve Order. Set the same values on the Admin service. MPGS is the only payment provider (Paystack removed) |
+| `MPGS_GATEWAY_URL` | yes for a live merchant | Gateway address from the bank (test mode default `https://test-gateway.mastercard.com`). Must be an `https://….mastercard.com` address |
 | `MPGS_API_VERSION` | no | REST API version, default `100` |
 | `MPGS_MERCHANT_NAME` | no | Name shown on the payment page, default "Flicker Kitchen Synergy Ltd" |
 | `MPGS_NOTIFICATION_SECRET` | no | Notification secret from the MPGS Merchant Administration; then set the notification URL to `https://<shop>/api/payments/mpgs/notification`. Optional: the return page already verifies each payment |
-| (check) | — | After setting the credentials, **Admin → Settings → MPGS card payments (test mode)** shows "Ready". Test with the bank's MPGS test cards; test payments never unlock dispatch in production |
+| (check) | — | After setting the credentials, **Admin → Settings → MPGS card payments** shows "Ready" with TEST or LIVE. Test payments never unlock dispatch in production; live payments do |
 | `PAYMENT_CALLBACK_BASE_URL` | no | Public shop address MPGS returns customers to (default: the address of the request) |
 | `PAYMENTS_ALLOW_TEST_DISPATCH` | no | Staging only. `true` lets staff dispatch parcels for orders paid in test mode. Leave unset in production: test payments move no money, so they never unlock dispatch |
 | `UPLOAD_DIR` | yes (prod) | Absolute path of the shared image volume |
