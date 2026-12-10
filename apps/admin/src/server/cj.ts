@@ -240,7 +240,7 @@ export async function searchCj(q: { keyWord?: string | null; page: number }) {
       name: String(p.nameEn ?? p.productNameEn ?? ''),
       sku: String(p.sku ?? p.spu ?? ''),
       image: typeof p.bigImage === 'string' ? p.bigImage : null,
-      costUsd: String(p.nowPrice || p.sellPrice || ''),
+      costUsd: String(p.nowPrice || p.sellPrice || '').replace(/\s*-+\s*/g, '–'),
       category: typeof p.threeCategoryName === 'string' ? p.threeCategoryName : null,
     })).filter((p) => p.pid),
   };
@@ -262,11 +262,14 @@ export function plainText(html: string | null | undefined, max = 10000): string 
 
 function stockOf(v: Record<string, unknown>): number {
   const inv = Array.isArray(v.inventories) ? (v.inventories as Record<string, unknown>[]) : [];
-  return inv.reduce((n, i) => n + (Number(i.totalInventory ?? i.totalInventoryNum) || 0), 0);
+  if (inv.length) return inv.reduce((n, i) => n + (Number(i.totalInventory ?? i.totalInventoryNum) || 0), 0);
+  // Without per-warehouse figures CJ may still send a total.
+  return Math.max(0, Number(v.inventoryNum) || 0);
 }
 
 export async function getCjProduct(where: { pid?: string; variantSku?: string }): Promise<CjProduct> {
-  const d = await call<Record<string, unknown>>('GET', '/product/query', { query: { pid: where.pid, variantSku: where.variantSku } });
+  // features=enable_inventory: without it CJ omits the per-warehouse stock (checked against the real API, 10 Dec 2026).
+  const d = await call<Record<string, unknown>>('GET', '/product/query', { query: { pid: where.pid, variantSku: where.variantSku, features: 'enable_inventory' } });
   if (!d || !d.pid) throw new CjError('CJdropshipping did not return this product.');
   const images = Array.isArray(d.productImageSet) ? (d.productImageSet as unknown[]).filter((u): u is string => typeof u === 'string') : [];
   const variants = (Array.isArray(d.variants) ? (d.variants as Record<string, unknown>[]) : []).map((v): CjVariant => ({
@@ -432,4 +435,17 @@ export async function syncCjProducts(actor: AuditActor): Promise<SyncResult> {
 export async function cjLinkedCount() {
   const s = await prisma.supplier.findUnique({ where: { name: CJ_SUPPLIER_NAME }, select: { id: true } });
   return s ? prisma.product.count({ where: { supplierId: s.id, supplierSku: { not: null } } }) : 0;
+}
+
+export type CjFreightOption = { name: string; priceUsd: number; days: string | null };
+
+/** CJ's own freight quotes for one unit of a variant (read-only; nothing is ordered). Cheapest first. */
+export async function cjFreightOptions(vid: string, from: string, to: string): Promise<CjFreightOption[]> {
+  const options = await cjCall<{ logisticName?: string; logisticPrice?: number | string; logisticAging?: string }[]>('POST', '/logistic/freightCalculate', {
+    body: { startCountryCode: from, endCountryCode: to, products: [{ vid, quantity: 1 }] },
+  });
+  return (options ?? [])
+    .filter((o) => o.logisticName && Number(o.logisticPrice) >= 0)
+    .map((o) => ({ name: String(o.logisticName), priceUsd: Number(o.logisticPrice), days: o.logisticAging ? String(o.logisticAging) : null }))
+    .sort((a, b) => a.priceUsd - b.priceUsd);
 }

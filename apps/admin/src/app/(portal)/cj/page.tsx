@@ -30,8 +30,9 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
     }
   }
   const ourPrice = (usd: string) => {
-    const cost = Number(String(usd).split('-')[0]);
-    return rate && cost > 0 ? formatMoney(cjSellingPriceNgn(cost, settings.markupPercent, rate.ngnPer), 'NGN', { whole: true }) : '—';
+    const cost = Number(String(usd).split(/[–-]/)[0]);
+    const range = /[–-]/.test(String(usd));
+    return rate && cost > 0 ? `${range ? 'from ' : ''}${formatMoney(cjSellingPriceNgn(cost, settings.markupPercent, rate.ngnPer), 'NGN', { whole: true })}` : '—';
   };
   return (
     <>
