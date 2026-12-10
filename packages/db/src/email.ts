@@ -118,7 +118,7 @@ export function layout(opts: { preheader: string; heading: string; blocks: Block
 <span style="display:none;max-height:0;overflow:hidden">${esc(opts.preheader)}</span>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.cream};padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:${BRAND.indigo};padding:20px 32px"><a href="${esc(site)}"><img src="${esc(site)}/brand/flicker-logo-light.png" width="150" alt="Flicker Kitchen" style="display:block;border:0;height:auto"></a></td></tr>
+<tr><td style="background:${BRAND.indigo};padding:20px 32px"><a href="${esc(site)}"><img src="${esc(site)}/brand/flicker-icon.png" width="44" height="44" alt="Flicker Kitchen" style="display:block;border:0"></a></td></tr>
 <tr><td style="padding:28px 32px 8px"><h1 style="margin:0;font-size:22px;color:${BRAND.indigo}">${esc(opts.heading)}</h1></td></tr>
 ${opts.blocks.map((b) => `<tr><td style="padding:8px 32px;font-size:15px;line-height:1.55">${b.html}</td></tr>`).join('\n')}
 ${cta}

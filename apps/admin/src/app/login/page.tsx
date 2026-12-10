@@ -12,7 +12,7 @@ export default async function LoginPage() {
     <main className="grid min-h-screen place-items-center bg-flicker-indigo px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center text-white">
-          <Logo tone="light" size="lg" subtitle="ADMIN PORTAL" />
+          <Logo size="lg" />
         </div>
         <div className="rounded-3xl bg-flicker-cream p-7 shadow-soft sm:p-9">
           <h1 className="text-2xl font-semibold text-flicker-indigo">Sign in</h1>

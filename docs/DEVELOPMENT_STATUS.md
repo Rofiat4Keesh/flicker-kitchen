@@ -1,6 +1,6 @@
 # Development status
 
-_Last updated: Step 7 (dashboard analytics), on top of Steps 1–6._
+_Last updated: Step 24 (icon-only logo), 10 December 2026._
 
 Status classifications follow `CLAUDE.md` §12. "Verified" means an automated test or a recorded
 manual check actually ran in the cloud development environment (Node 22, PostgreSQL 16, disposable
@@ -332,6 +332,19 @@ Management instruction: review and merge PR #14, add Cloudflare Turnstile with s
 | Admin → Emails: SMTP status without secrets, 30-day counts, recent log, "Send test email" (Super Admin); API & Integrations entry | Completed and verified | `email.test.ts` |
 | Real delivery through the `qch.fyi` provider | **Blocked** | SMTP host, port, security mode, login and password not supplied; SPF/DKIM/DMARC for qch.fyi must be set by the domain owner |
 | Customer payments | Unchanged: MPGS **test mode only** | |
+
+## Step 24: icon-only logo, hosting references
+
+Management instruction (10 December 2026): use only the existing Flicker Kitchen icon, no logo wording; use Coolify only; keep MPGS in test mode and CJ orders behind admin approval.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| **Logo**: Storefront header and footer, Admin sidebar (desktop and mobile drawer) and Admin sign-in now show only the existing orange flame "F" icon (same artwork, #FF7A00, unchanged proportions, the one already used for the favicon). The FLICKER wordmark, "KITCHEN SYNERGY LTD", the "ADMIN PORTAL" subtitle and the footer tagline beside the logo are removed. Screen readers hear "Flicker Kitchen" | Completed and verified | Playwright screenshots (store header, admin sign-in); typecheck; full test suites |
+| **Emails** use a 192 px PNG of the same icon (`/brand/flicker-icon.png`) instead of the wordmark image. The old wordmark files stay on disk so emails already sent still display | Completed and verified | `email.test.ts` asserts the icon |
+| **DigitalOcean**: the repository has no DigitalOcean deployment configuration, package or variable. The only mentions were SMTP help text explaining blocked mail ports; reworded to "cloud servers". The Coolify server itself runs on a DigitalOcean machine (165.232.42.99), which is why outbound 465 is blocked | Completed | `grep -ri digitalocean` returns nothing |
+| PR #18 (live MPGS merchants) | Not merged on purpose | Management instruction: keep MPGS in test mode |
+
+Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 passed; `npm run test:integration` 112 of 112 passed (fresh PostgreSQL 16 database).
 
 ## Testing commands and results (this environment)
 

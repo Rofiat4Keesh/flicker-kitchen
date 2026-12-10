@@ -22,7 +22,7 @@ export default function SiteFooter() {
   return (
     <footer className="bg-[#0A2230] text-white">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-5 lg:px-8">
-        <div><Logo tone="light" /><p className="mt-5 max-w-xs text-sm leading-6 text-white/65">Smarter kitchen &amp; home essentials for everyday living.</p></div>
+        <div><Link href="/" aria-label="Flicker Kitchen, home" className="inline-block rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange"><Logo /></Link></div>
         <div><h3 className="font-semibold">Explore</h3><ul className="mt-4 space-y-3 text-sm text-white/65"><li><Link href="/shop" className={link}>Shop all</Link></li><li><Link href="/#categories" className={link}>Categories</Link></li><li><Link href="/shop?new=1" className={link}>New arrivals</Link></li><li><Link href="/shop?deals=1" className={link}>Deals</Link></li><li><Link href="/policies" className={link}>All policies</Link></li></ul></div>
         <div><h3 className="font-semibold">Customer care</h3><ul className="mt-4 space-y-3 text-sm text-white/65"><li><Link href="/contact" className={link}>Contact us</Link></li><li><Link href="/track" className={link}>Track your order</Link></li><li><Link href="/account" className={link}>My account</Link></li><li><Link href="/policies/faq" className={link}>FAQs</Link></li><li><CookieSettingsButton className={`${link} text-left`} /></li></ul></div>
         <div><h3 className="font-semibold">Policies</h3><ul className="mt-4 space-y-3 text-sm text-white/65">{POLICY_LINKS.map(([href, label]) => <li key={href}><Link href={href} className={link}>{label}</Link></li>)}</ul></div>

@@ -25,7 +25,7 @@ export default async function SiteHeader() {
       </div>
       <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-flicker-cream/95 backdrop-blur supports-[backdrop-filter]:bg-flicker-cream/85">
         <div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="Flicker Kitchen Synergy Ltd, home" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange"><Logo /></Link>
+          <Link href="/" aria-label="Flicker Kitchen, home" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange"><Logo /></Link>
           <HeaderSearch className="hidden flex-1 md:flex" />
           <HeaderActions categories={categories} />
         </div>

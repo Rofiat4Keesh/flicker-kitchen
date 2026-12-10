@@ -128,7 +128,7 @@ describe('email delivery (SMTP)', () => {
     assert.match(conf.text, /Mail Pan .* × 2/);
     assert.match(conf.text, /Total: /);
     assert.ok(conf.text.includes(`${STOREFRONT_URL}/order/${order.orderNumber}?t=${token}`), 'guest gets the private order link');
-    assert.match(conf.html, /flicker-logo-light\.png/);
+    assert.match(conf.html, /flicker-icon\.png/);
     assert.match(conf.html, /alt="Flicker Kitchen"/);
     assert.match(conf.text, /waiting for payment/);
 
