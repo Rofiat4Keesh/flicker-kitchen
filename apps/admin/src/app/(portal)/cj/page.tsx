@@ -6,6 +6,7 @@ import { EmptyState, Notice, PageHeader, Pagination } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { can } from '@/lib/auth/permissions';
 import { formatDate, formatMoney } from '@/lib/format';
+import { getKitchenSelection, pendingCandidateCount } from '@/server/cj-kitchen';
 import { cjConfigured, cjLookalikeEnvNames, cjLinkedCount, cjSellingPriceNgn, getCjSettings, searchCj, SYNC_BATCH, usdRate } from '@/server/cj';
 
 export const metadata = { title: 'CJdropshipping' };
@@ -17,14 +18,18 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
   const page = Math.min(1000, Math.max(1, Number(sp.page) || 1));
   const configured = cjConfigured();
   const lookalikes = configured ? [] : cjLookalikeEnvNames();
-  const [settings, rate, linked, queue] = await Promise.all([getCjSettings(), usdRate(), cjLinkedCount(), listCjOrderQueue()]);
+  const [settings, rate, linked, queue, kitchen, pending] = await Promise.all([getCjSettings(), usdRate(), cjLinkedCount(), listCjOrderQueue(), getKitchenSelection(), pendingCandidateCount()]);
+  // Kitchen utensils only: search runs inside one chosen CJ category, and results outside the chosen ones are dropped.
+  const kitchenIds = new Set(kitchen.categories.map((c) => c.id));
+  const cat = kitchen.categories.find((c) => c.id === sp.cat) ?? kitchen.categories[0] ?? null;
   const mode = cjOrderMode();
   const canApprove = can(admin.role, 'supplierOrders:approve');
   let results: Awaited<ReturnType<typeof searchCj>> | null = null;
   let error: string | null = null;
-  if (configured && (q || sp.browse)) {
+  if (configured && cat && (q || sp.browse)) {
     try {
-      results = await searchCj({ keyWord: q || null, page });
+      results = await searchCj({ keyWord: q || null, page, categoryId: cat.id });
+      results = { ...results, items: results.items.filter((i) => i.categoryId && kitchenIds.has(i.categoryId)) };
     } catch (e) {
       error = e instanceof Error ? e.message : 'CJdropshipping could not be reached.';
     }
@@ -36,7 +41,8 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
   };
   return (
     <>
-      <PageHeader title="CJdropshipping" description="Find products in your CJdropshipping catalogue and import them into the shop. Prices are CJ's US-dollar cost plus your markup, converted to naira at the shop's current USD rate." />
+      <PageHeader title="CJdropshipping" description="Kitchen utensils from your CJdropshipping catalogue. New products wait in Kitchen utensils review until an admin approves them; prices are CJ's US-dollar cost plus your markup, converted to naira at the shop's current USD rate." />
+      <div className="mb-6"><Notice><span data-testid="kitchen-review-link"><strong>{pending}</strong> kitchen utensil(s) waiting for review.</span> <Link className="fk-link font-semibold" href="/cj/review">Open Kitchen utensils review</Link> to approve products before they appear in the shop.</Notice></div>
       {!configured && (
         <div className="mb-6"><Notice tone="warn"><span data-testid="cj-not-configured">Not connected: this Admin Portal does not have <code>CJ_API_KEY</code>, so search is switched off.</span> In Coolify, open the <strong>Admin</strong> application (not the Storefront), add <code>CJ_API_KEY</code> (your key from CJdropshipping → Authorization → API) as a runtime environment variable, then <strong>Redeploy</strong> (a restart alone does not load new variables). The key is never shown or stored in the database.{lookalikes.length > 0 && <> This service has similar variables named <code data-testid="cj-lookalikes">{lookalikes.join(', ')}</code>: rename the right one to <code>CJ_API_KEY</code>.</>}</Notice></div>
       )}
@@ -96,9 +102,15 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
         )}
       </section>
       <form method="get" className="fk-card mb-4 flex flex-wrap items-end gap-3" role="search" aria-label="Search CJdropshipping">
-        <div className="min-w-64 flex-1"><label htmlFor="q" className="fk-label">Search CJ products</label><input id="q" name="q" defaultValue={q} placeholder="e.g. non-stick pan, knife set" className="fk-input" disabled={!configured} aria-describedby={configured ? undefined : 'cj-search-off'} /></div>
+        <div className="min-w-56"><label htmlFor="cat" className="fk-label">Kitchen-utensil category</label>
+          <select id="cat" name="cat" defaultValue={cat?.id ?? ''} className="fk-input" disabled={!configured || !kitchen.categories.length}>
+            {kitchen.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </div>
+        <div className="min-w-64 flex-1"><label htmlFor="q" className="fk-label">Search CJ kitchen utensils</label><input id="q" name="q" defaultValue={q} placeholder="e.g. non-stick pan, knife set" className="fk-input" disabled={!configured} aria-describedby={configured ? undefined : 'cj-search-off'} /></div>
         <button className="fk-btn-primary" type="submit" disabled={!configured}>Search</button>
-        {configured && <button className="fk-btn-secondary" type="submit" name="browse" value="1" formNoValidate>Browse all</button>}
+        {configured && <button className="fk-btn-secondary" type="submit" name="browse" value="1" formNoValidate>Browse this category</button>}
+        {configured && !kitchen.categories.length && <p className="w-full text-sm text-amber-900">Choose the kitchen-utensil categories on <Link className="fk-link" href="/cj/review">Kitchen utensils review</Link> first{kitchen.error ? ` (${kitchen.error})` : ''}.</p>}
         {!configured && <p id="cj-search-off" className="w-full text-sm text-red-700" data-testid="cj-search-off">Search is off because <code>CJ_API_KEY</code> is missing on the Admin service (see the notice above).</p>}
       </form>
       <div className="mb-6"><CjTestButton /></div>
@@ -116,7 +128,7 @@ export default async function CjPage({ searchParams }: { searchParams: Promise<R
               </li>
             ))}
           </ul>
-          <Pagination page={results.page} pageCount={results.pageCount} basePath="/cj" params={{ q, browse: q ? undefined : '1' }} />
+          <Pagination page={results.page} pageCount={results.pageCount} basePath="/cj" params={{ q, cat: cat?.id, browse: q ? undefined : '1' }} />
         </>
       ))}
     </>

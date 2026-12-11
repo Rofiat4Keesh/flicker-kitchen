@@ -855,3 +855,40 @@ model IntegrationCredential {
   @@unique([provider, environment, name])
   @@index([provider])
 }
+
+// ---------------------------------------------------------------------------
+// CJdropshipping kitchen-utensil review queue: products found in the CJ categories chosen as kitchen
+// utensils wait here. Nothing reaches the shop until an admin approves (approval imports and publishes).
+// ---------------------------------------------------------------------------
+
+enum CjCandidateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model CjCandidate {
+  id             String            @id @default(cuid())
+  /// CJ product id (pid)
+  pid            String            @unique
+  name           String
+  sku            String
+  image          String?
+  /// CJ list price in US dollars as CJ sends it (may be a range such as "2.10–3.40")
+  costUsd        String
+  cjCategoryId   String
+  cjCategoryName String?
+  status         CjCandidateStatus @default(PENDING)
+  /// Shop products created when it was approved (one per imported variant)
+  productIds     String[]          @default([])
+  reviewNote     String?
+  reviewedByName String?
+  reviewedAt     DateTime?
+  firstSeenAt    DateTime          @default(now())
+  lastSeenAt     DateTime          @default(now())
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([status, firstSeenAt])
+  @@index([cjCategoryId])
+}

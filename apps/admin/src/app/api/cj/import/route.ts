@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { readJson, withAdmin } from '@/lib/api';
-import { importCjVariant } from '@/server/cj';
+import { getCjProduct, importCjVariant } from '@/server/cj';
+import { assertKitchenProduct, markCandidateImported } from '@/server/cj-kitchen';
 
 const input = z.object({
   pid: z.string().trim().min(1).max(64),
@@ -9,8 +10,15 @@ const input = z.object({
   categoryId: z.string().trim().max(64).nullable().optional().transform((v) => v || null),
 });
 
-/** Imports one CJ variant as a Draft product (price = CJ cost + markup, converted to naira). */
+/**
+ * Imports one CJ variant and publishes it (price = CJ cost + markup, converted to naira). Staff importing
+ * by hand is their approval; only products in the chosen kitchen-utensil categories are accepted.
+ */
 export const POST = withAdmin('products:manage', async ({ req, admin }) => {
-  const data = await importCjVariant(input.parse(await readJson(req)), admin);
+  const body = input.parse(await readJson(req));
+  const product = await getCjProduct({ pid: body.pid });
+  await assertKitchenProduct(product);
+  const data = await importCjVariant({ ...body, product }, admin);
+  await markCandidateImported(body.pid, data.id, admin);
   return NextResponse.json({ data }, { status: 201 });
 });
