@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
-import { call, loginAs, PNG_BYTES, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
+import { ADMIN_URL, call, loginAs, PNG_BYTES, prisma, STOREFRONT_URL, TURNSTILE_TEST_TOKEN, uid } from './helpers';
 import { cjSellingPriceNgn, usdRate } from '../../src/server/cj';
 
 /**
@@ -13,7 +14,28 @@ const TOKEN = `mock-token-${uid()}`;
 const PID = `PID-${uid()}`;
 const SKU_A = `CJTEST${uid()}-Black`;
 const SKU_B = `CJTEST${uid()}-Red`;
-const state = { tokenCalls: 0, unauthorised: 0, priceA: 10, stockA: 120, lastQuery: '', createCalls: 0, payCalls: 0, failCreate: 0, loseResponse: 0, freightCalls: 0, lastProductQuery: '' };
+// CJ category tree (getCategory): third-level ids are what listV2 filters on and returns per product.
+const CAT_CW = `CAT-CW-${uid()}`; // Cookware: kitchen utensils
+const CAT_KT = `CAT-KT-${uid()}`; // Kitchen Tools & Gadgets: kitchen utensils
+const CAT_DW = `CAT-DW-${uid()}`; // Drinkware: kitchen area, not utensils
+const CAT_ST = `CAT-ST-${uid()}`; // Kitchen Storage: not utensils
+const CAT_HD = `CAT-HD-${uid()}`; // Hoodies: not kitchen at all
+const KPID1 = `KPID1-${uid()}`;
+const KPID2 = `KPID2-${uid()}`;
+const HPID = `HPID-${uid()}`;
+const kitchenItems: Record<string, { name: string; cat: string; catName: string; sku: string; price: number }> = {
+  [KPID1]: { name: 'Mock Silicone Spatula', cat: CAT_KT, catName: 'Kitchen Tools & Gadgets', sku: `CJSPAT${uid()}`, price: 2 },
+  [KPID2]: { name: 'Mock Balloon Whisk', cat: CAT_KT, catName: 'Kitchen Tools & Gadgets', sku: `CJWHISK${uid()}`, price: 3 },
+  [HPID]: { name: 'Mock Cotton Hoodie', cat: CAT_HD, catName: 'Hoodies & Sweatshirts', sku: `CJHOOD${uid()}`, price: 9 },
+};
+const categoryTree = () => [
+  { categoryFirstName: 'Home, Garden & Furniture', categoryFirstList: [
+    { categorySecondName: 'Kitchen, Dining & Bar', categorySecondList: [{ categoryId: CAT_CW, categoryName: 'Cookware' }, { categoryId: CAT_KT, categoryName: 'Kitchen Tools & Gadgets' }, { categoryId: CAT_DW, categoryName: 'Drinkware' }] },
+    { categorySecondName: 'Home Storage', categorySecondList: [{ categoryId: CAT_ST, categoryName: 'Kitchen Storage' }] },
+  ] },
+  { categoryFirstName: "Women's Clothing", categoryFirstList: [{ categorySecondName: 'Tops & Sets', categorySecondList: [{ categoryId: CAT_HD, categoryName: 'Hoodies & Sweatshirts' }] }] },
+];
+const state = { listCategories: [] as string[], tokenCalls: 0, unauthorised: 0, priceA: 10, stockA: 120, lastQuery: '', createCalls: 0, payCalls: 0, failCreate: 0, loseResponse: 0, freightCalls: 0, lastProductQuery: '' };
 type MockCjOrder = { orderId: string; orderNum: string; shipmentOrderId: string; orderStatus: string; trackNumber: string | null; logisticName: string; body: Record<string, any> };
 const cjOrders = new Map<string, MockCjOrder>();
 const findMockOrder = (id: string) => cjOrders.get(id) ?? [...cjOrders.values()].find((o) => o.orderId === id);
@@ -21,12 +43,28 @@ let mock: Server;
 
 const ok = (data: unknown) => JSON.stringify({ code: 200, result: true, message: 'Success', data, requestId: 'mock', success: true });
 
+function kitchenProduct(pid: string) {
+  const base = `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}`;
+  const k = kitchenItems[pid];
+  return {
+    pid, productNameEn: k.name, productSku: k.sku, bigImage: `${base}/img/${pid}.png`, productImageSet: [`${base}/img/${pid}.png`],
+    productWeight: 100, categoryId: k.cat, categoryName: k.catName, description: `<p>${k.name}</p>`, sellPrice: k.price,
+    variants: [{ vid: `${pid}-V`, pid, variantNameEn: k.name, variantSku: `${k.sku}-1`, variantKey: 'Standard', variantSellPrice: k.price, variantWeight: 120, inventories: [{ countryCode: 'CN', totalInventory: 50 }] }],
+  };
+}
+
+function listItem(pid: string) {
+  const base = `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}`;
+  const k = kitchenItems[pid];
+  return { id: pid, nameEn: k.name, sku: k.sku, bigImage: `${base}/img/${pid}.png`, sellPrice: k.price.toFixed(2), categoryId: k.cat, threeCategoryName: k.catName };
+}
+
 function product() {
   const base = `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}`;
   return {
     pid: PID, productNameEn: 'Mock Non-stick Frying Pan', productSku: 'CJTESTPAN', bigImage: `${base}/img/main.png`,
     productImageSet: [`${base}/img/main.png`, `${base}/img/side.png`, 'https://192.168.1.10/private.png'],
-    productWeight: 900, categoryName: 'Home & Garden > Kitchen > Cookware', entryCode: '7323930000',
+    productWeight: 900, categoryId: CAT_CW, categoryName: 'Home & Garden > Kitchen > Cookware', entryCode: '7323930000',
     description: '<p>Durable <b>non-stick</b> pan.</p><script>alert(1)</script><ul><li>28 cm</li></ul>', sellPrice: 10,
     variants: [
       { vid: 'VID-A', pid: PID, variantNameEn: 'Pan Black', variantSku: SKU_A, variantKey: 'Black', variantImage: `${base}/img/black.png`, variantSellPrice: state.priceA, variantWeight: 950, variantLength: 300, variantWidth: 290, variantHeight: 60, inventories: [{ countryCode: 'CN', totalInventory: state.stockA - 20 }, { countryCode: 'US', totalInventory: 20 }] },
@@ -56,10 +94,20 @@ before(async () => {
     }
     if (url.pathname === '/api2.0/v1/product/listV2') {
       state.lastQuery = url.searchParams.toString();
-      return res.end(ok({ pageSize: 20, pageNumber: 1, totalRecords: 1, totalPages: 1, content: [{ productList: [{ id: PID, nameEn: 'Mock Non-stick Frying Pan', sku: 'CJTESTPAN', bigImage: `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}/img/main.png`, sellPrice: '10.00', threeCategoryName: 'Cookware' }] }] }));
+      const cat = url.searchParams.get('categoryId');
+      if (cat) state.listCategories.push(cat);
+      const pan = { id: PID, nameEn: 'Mock Non-stick Frying Pan', sku: 'CJTESTPAN', bigImage: `http://127.0.0.1:${process.env.CJ_MOCK_PORT ?? 3197}/img/main.png`, sellPrice: '10.00', categoryId: CAT_CW, threeCategoryName: 'Cookware' };
+      // A rogue item from another category in the Kitchen Tools listing: the shop must drop it.
+      const list = !cat || cat === CAT_CW ? [pan] : cat === CAT_KT ? [listItem(KPID1), listItem(KPID2), listItem(HPID)] : [];
+      return res.end(ok({ pageSize: 100, pageNumber: Number(url.searchParams.get('page') ?? 1), totalRecords: list.length, totalPages: 1, content: [{ productList: list }] }));
+    }
+    if (url.pathname === '/api2.0/v1/product/getCategory') {
+      return res.end(ok(categoryTree()));
     }
     if (url.pathname === '/api2.0/v1/product/query') {
       state.lastProductQuery = url.searchParams.toString();
+      const kp = url.searchParams.get('pid') ?? '';
+      if (kitchenItems[kp]) return res.end(ok(kitchenProduct(kp)));
       const known = url.searchParams.get('pid') === PID || [SKU_A, SKU_B].includes(url.searchParams.get('variantSku') ?? '');
       if (!known) return res.end(JSON.stringify({ code: 1602001, result: false, message: 'Product not found', data: null }));
       return res.end(ok(product()));
@@ -445,7 +493,7 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } });
     const body = await res.json();
     assert.equal(res.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'Automatic supplier ordering', 'CJ order status and tracking', 'Email retries']);
+    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ kitchen utensils', 'Automatic supplier ordering', 'CJ order status and tracking', 'Email retries']);
     assert.equal(state.createCalls, c0, 'automation never creates CJ orders');
     assert.equal(await prisma.supplierOrder.count({ where: { orderId: waiting.id } }), 0, 'the unapproved order is still waiting');
     assert.equal((await prisma.shipment.findFirstOrThrow({ where: { orderId: shipped.id } })).trackingNumber, 'CJAUTOTRACK9');
@@ -480,5 +528,161 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     assert.match(audit?.summary ?? '', /approved for CJdropshipping/);
     const page = await call('/cj', { cookie: sa.cookie });
     assert.match(String(page.body), /cj-auto-on/);
+  });
+});
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- Playwright is provided by the environment, not a project dependency */
+// Playwright is preinstalled on the test machine (no project dependency); without it the browser test is skipped, never faked.
+const loadPlaywright = (): any => { try { return createRequire(`${process.cwd()}/`)('playwright'); } catch { return null; } };
+const pwSkip = loadPlaywright() ? false : 'Playwright is not available on this machine';
+
+describe('CJ kitchen utensils: only kitchen utensils, reviewed by an admin before they are published', () => {
+  // Earlier scheduled runs in this file already scanned the kitchen categories: start from a clean slate.
+  const clear = async () => {
+    await prisma.storeSetting.deleteMany({ where: { key: { in: ['cj.kitchen', 'cj.kitchenScan'] } } });
+    await prisma.cjCandidate.deleteMany({ where: { pid: { in: [PID, KPID1, KPID2, HPID] } } });
+  };
+  const candidate = (pid: string) => prisma.cjCandidate.findUniqueOrThrow({ where: { pid } });
+  before(clear);
+  after(clear);
+
+  test('support staff cannot list, review or refresh; the suggested selection holds only kitchen-utensil categories', async () => {
+    const support = await loginAs('SUPPORT_STAFF');
+    assert.match((await call('/cj/review', { cookie: support.cookie })).headers.get('location') ?? '', /\/admin\/forbidden$/);
+    assert.equal((await call('/api/cj/kitchen/refresh', { cookie: support.cookie, method: 'POST' })).status, 403);
+    assert.equal((await call('/api/cj/kitchen/review', { cookie: support.cookie, json: { ids: ['x'], action: 'approve' } })).status, 403);
+    assert.equal((await call('/api/cj/kitchen/categories', { cookie: support.cookie, method: 'PUT', json: { categoryIds: [CAT_CW] } })).status, 403);
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const page = await call('/cj/review', { cookie });
+    assert.equal(page.status, 200);
+    const summary = String(page.body).match(/data-testid="kitchen-selection-summary"[\s\S]*?<\/(p|div)>/)?.[0] ?? '';
+    assert.match(summary, /Cookware/);
+    assert.match(summary, /Kitchen Tools &amp; Gadgets/);
+    assert.doesNotMatch(summary, /Drinkware|Kitchen Storage|Hoodies/);
+  });
+
+  test('refresh adds kitchen utensils for review only: nothing is published, items from other categories are dropped', async () => {
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const res = await call('/api/cj/kitchen/refresh', { cookie, method: 'POST' });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const r = res.body.data;
+    assert.equal(r.outside, 1, 'the hoodie in the Kitchen Tools listing is dropped');
+    assert.equal(r.added, 3);
+    assert.deepEqual([...new Set(state.listCategories.slice(-4))].sort(), [CAT_CW, CAT_KT].sort(), 'only the kitchen categories are listed');
+    assert.equal(await prisma.cjCandidate.count({ where: { pid: HPID } }), 0);
+    for (const pid of [KPID1, KPID2, PID]) assert.equal((await candidate(pid)).status, 'PENDING');
+    // Pending items are not products, so the shop cannot show them.
+    for (const name of ['Mock Silicone Spatula', 'Mock Balloon Whisk']) assert.equal(await prisma.product.count({ where: { name: { startsWith: name } } }), 0);
+    const shop = await fetch(`${STOREFRONT_URL}/shop?q=spatula`).then((x) => x.text());
+    assert.doesNotMatch(shop, /Mock Silicone Spatula/);
+    const page = await call('/cj/review', { cookie });
+    assert.match(page.body, /Mock Silicone Spatula/);
+    assert.match(page.body, /Mock Balloon Whisk/);
+    assert.doesNotMatch(page.body, /Mock Cotton Hoodie/);
+    const audit = await prisma.adminAuditLog.findFirst({ where: { action: 'cj.kitchen.refresh' }, orderBy: { createdAt: 'desc' } });
+    assert.match(audit?.summary ?? '', /Nothing was published/);
+  });
+
+  test('approving publishes the product in the shop; rejecting keeps it out, survives a refresh, and can be reopened', async () => {
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const spatula = await candidate(KPID1);
+    const whisk = await candidate(KPID2);
+    const approve = await call('/api/cj/kitchen/review', { cookie, json: { ids: [spatula.id], action: 'approve' } });
+    assert.equal(approve.status, 200, JSON.stringify(approve.body));
+    assert.equal(approve.body.data[0].ok, true, JSON.stringify(approve.body));
+    const approved = await candidate(KPID1);
+    assert.equal(approved.status, 'APPROVED');
+    assert.equal(approved.productIds.length, 1);
+    const p = await prisma.product.findUniqueOrThrow({ where: { id: approved.productIds[0] } });
+    assert.equal(p.status, 'ACTIVE');
+    assert.equal(p.supplierSku, `${kitchenItems[KPID1].sku}-1`);
+    assert.equal((await fetch(`${STOREFRONT_URL}/products/${p.slug}`)).status, 200);
+    assert.match(await fetch(`${STOREFRONT_URL}/shop?q=spatula`).then((x) => x.text()), /Mock Silicone Spatula/);
+    // Approving again does not duplicate.
+    const again = await call('/api/cj/kitchen/review', { cookie, json: { ids: [spatula.id], action: 'approve' } });
+    assert.equal(again.body.data[0].message, 'Already approved.');
+    assert.equal(await prisma.product.count({ where: { supplierSku: p.supplierSku } }), 1);
+    // An approved product cannot be "rejected" from here.
+    assert.equal((await call('/api/cj/kitchen/review', { cookie, json: { ids: [spatula.id], action: 'reject' } })).body.data[0].ok, false);
+
+    const reject = await call('/api/cj/kitchen/review', { cookie, json: { ids: [whisk.id], action: 'reject', note: 'Poor reviews' } });
+    assert.equal(reject.body.data[0].ok, true);
+    assert.equal((await candidate(KPID2)).status, 'REJECTED');
+    assert.equal((await candidate(KPID2)).reviewNote, 'Poor reviews');
+    assert.equal(await prisma.product.count({ where: { name: { startsWith: 'Mock Balloon Whisk' } } }), 0);
+    assert.equal((await call('/api/cj/kitchen/review', { cookie, json: { ids: [whisk.id], action: 'approve' } })).body.data[0].ok, false, 'rejected items must be reopened first');
+    assert.equal((await call('/api/cj/kitchen/refresh', { cookie, method: 'POST' })).status, 200);
+    assert.equal((await candidate(KPID2)).status, 'REJECTED', 'a refresh never brings a rejected product back');
+    assert.equal((await candidate(KPID1)).status, 'APPROVED');
+    assert.equal((await call('/api/cj/kitchen/review', { cookie, json: { ids: [whisk.id], action: 'reopen' } })).body.data[0].ok, true);
+    assert.equal((await candidate(KPID2)).status, 'PENDING');
+    for (const action of ['cj.review.approve', 'cj.review.reject', 'cj.review.reopen']) assert.ok(await prisma.adminAuditLog.findFirst({ where: { action } }), action);
+  });
+
+  test('products outside the kitchen-utensil categories cannot be imported directly', async () => {
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const res = await call('/api/cj/import', { cookie, json: { pid: HPID, vid: `${HPID}-V` } });
+    assert.equal(res.status, 409);
+    assert.match(JSON.stringify(res.body), /not in a kitchen-utensil category/);
+    assert.equal(await prisma.product.count({ where: { name: { startsWith: 'Mock Cotton Hoodie' } } }), 0);
+    assert.match((await call(`/cj/${HPID}`, { cookie })).body, /data-testid="not-kitchen"/);
+  });
+
+  test('in a real browser: reject, move back to review, then approve (with confirmation) publishes the whisk', { skip: pwSkip }, async () => {
+    const pw = loadPlaywright()!;
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    const browser = await pw.chromium.launch();
+    try {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const [name, ...rest] = cookie.split(';')[0].split('=');
+      await ctx.addCookies([{ name, value: rest.join('='), url: new URL(ADMIN_URL).origin }]);
+      const page = await ctx.newPage();
+      const errors: string[] = [];
+      page.on('pageerror', (e: Error) => errors.push(e.message));
+      await page.goto(`${ADMIN_URL}/cj/review`);
+      const card = page.locator(`[data-candidate="${KPID2}"]`);
+      await card.waitFor();
+      await card.getByTestId(`reject-${KPID2}`).click();
+      await page.getByTestId('review-outcomes').getByText('Rejected.').waitFor();
+      await card.waitFor({ state: 'detached' });
+      assert.equal((await candidate(KPID2)).status, 'REJECTED');
+      await page.getByTestId('tab-REJECTED').click();
+      await page.locator(`[data-candidate="${KPID2}"]`).getByLabel('Select').check();
+      await page.getByRole('button', { name: /Move back to review \(1\)/ }).click();
+      await page.getByTestId('review-outcomes').getByText('Back in review.').waitFor();
+      await page.getByTestId('tab-PENDING').click();
+      // Cancelling the confirmation changes nothing.
+      page.once('dialog', (d: any) => d.dismiss());
+      await page.locator(`[data-candidate="${KPID2}"]`).getByTestId(`approve-${KPID2}`).click();
+      await page.waitForTimeout(500);
+      assert.equal((await candidate(KPID2)).status, 'PENDING');
+      page.once('dialog', (d: any) => d.accept());
+      await page.locator(`[data-candidate="${KPID2}"]`).getByTestId(`approve-${KPID2}`).click();
+      await page.getByTestId('review-outcomes').getByText(/Published 1 product/).waitFor({ timeout: 20_000 });
+      const c = await candidate(KPID2);
+      assert.equal(c.status, 'APPROVED');
+      const p = await prisma.product.findUniqueOrThrow({ where: { id: c.productIds[0] } });
+      assert.equal(p.status, 'ACTIVE');
+      assert.equal((await fetch(`${STOREFRONT_URL}/products/${p.slug}`)).status, 200);
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  test('a saved category selection limits the scan; the scheduled run only adds items for review and never approves', async () => {
+    const { cookie } = await loginAs('PRODUCT_MANAGER');
+    assert.equal((await call('/api/cj/kitchen/categories', { cookie, method: 'PUT', json: { categoryIds: [CAT_HD] } })).status, 400, 'only categories from CJ that are kitchen-related');
+    const saved = await call('/api/cj/kitchen/categories', { cookie, method: 'PUT', json: { categoryIds: [CAT_CW] } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    state.listCategories = [];
+    assert.equal((await call('/api/cj/kitchen/refresh', { cookie, method: 'POST' })).status, 200);
+    assert.deepEqual([...new Set(state.listCategories)], [CAT_CW]);
+    state.listCategories = [];
+    const run = await fetch(`${STOREFRONT_URL}/admin/api/automation/run`, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } }).then((r) => r.json());
+    const step = run.data.steps.find((x: { name: string }) => x.name === 'CJ kitchen utensils');
+    assert.ok(step, JSON.stringify(run.data.steps));
+    assert.deepEqual([...new Set(state.listCategories)], [CAT_CW]);
+    assert.equal((await candidate(PID)).status, 'PENDING', 'automation never approves');
   });
 });

@@ -5,6 +5,7 @@ import { CjImportButton } from '@/components/CjForms';
 import { Notice, PageHeader, TableWrap } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatMoney } from '@/lib/format';
+import { getKitchenSelection } from '@/server/cj-kitchen';
 import { CJ_SUPPLIER_NAME, cjConfigured, cjFreightOptions, cjSellingPriceNgn, getCjProduct, getCjSettings, usdRate, type CjFreightOption } from '@/server/cj';
 
 export const metadata = { title: 'CJdropshipping product' };
@@ -31,11 +32,14 @@ export default async function CjProductPage({ params }: { params: Promise<{ pid:
   if (product.variants[0]) {
     try { freight = await cjFreightOptions(product.variants[0].vid, settings.fromCountryCode, 'NG'); } catch (e) { freightError = e instanceof Error ? e.message : 'CJ freight quote unavailable.'; }
   }
+  const kitchen = await getKitchenSelection();
+  const isKitchen = !!product.categoryId && kitchen.categories.some((c) => c.id === product.categoryId);
   const imported = supplier ? await prisma.product.findMany({ where: { supplierId: supplier.id, supplierSku: { in: product.variants.map((v) => v.sku) } }, select: { id: true, supplierSku: true } }) : [];
   return (
     <>
       {back}
       <PageHeader title={product.name} description={`CJ product ${product.sku}${product.category ? ` · ${product.category}` : ''}. Importing creates and publishes a product with the images, weight, size, stock and price.`} />
+      {!isKitchen && <div className="mb-4"><Notice tone="warn"><span data-testid="not-kitchen">Not a kitchen utensil:</span> this product is not in one of the chosen kitchen-utensil CJ categories{product.category ? ` (CJ category: ${product.category})` : ''}, so it cannot be imported. <Link className="fk-link" href="/cj/review">Kitchen utensils review</Link> shows the chosen categories.</Notice></div>}
       {!rate && <div className="mb-4"><Notice tone="warn">Record a USD rate on the <Link className="fk-link" href="/currency">Currency page</Link> before importing.</Notice></div>}
       <div className="mb-6 flex gap-3 overflow-x-auto">
         {product.images.slice(0, 6).map((u) => <img key={u} src={u} alt="" referrerPolicy="no-referrer" className="h-28 w-28 shrink-0 rounded-xl bg-stone-100 object-cover" />)}

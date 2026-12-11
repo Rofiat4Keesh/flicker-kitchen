@@ -405,6 +405,21 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | Site key: text field, shown in full (public). Secret key: password field, never prefilled, cleared after sending, shown as `••••••••` + last 4. Both stored encrypted. Format check (letters, digits, `- _ .`, 10–200 characters) | Completed and verified | |
 | Connection: Test connection on the card checks the saved secret with Siteverify; Admin sign-in uses the saved site key at once, Storefront forms within the refresh interval; rotating the secret from the card takes effect and a wrong secret is reported | Completed and verified against the Siteverify stand-in | Real Cloudflare not contacted from this environment |
 
+### Step 29: CJdropshipping kitchen utensils, reviewed before publishing
+
+The shop sources only kitchen utensils from CJdropshipping, and an admin approves each product before it appears on the Storefront.
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| Kitchen-utensil categories: suggested from CJ's live category tree (`GET /product/getCategory`): utensil, tool, gadget, cookware, bakeware and knife categories in the kitchen area; appliances, storage, drinkware and bar excluded. No category IDs are hard-coded. Product managers can change the selection on **Kitchen review (CJ)**; the server only accepts kitchen categories from CJ's current tree | Completed and verified (mock CJ API) | `tests/unit/cj-kitchen.test.ts`, `cj.test.ts` |
+| **Find kitchen utensils**: lists each chosen category (`GET /product/listV2`, `categoryId`, 100 per page, page cursor per category) and adds new products as *Waiting for review*. Items whose CJ category is not chosen are dropped. Nothing is published, and rejected and approved products keep their status | Completed and verified (mock CJ API) | Audit `cj.kitchen.refresh` |
+| Review page `/admin/cj/review` (permission `products:manage`): Waiting / Published / Rejected tabs with counts, search, CJ category filter, images, CJ price and shop price (cost + 10%, in naira), per-item and bulk Approve and Reject (optional reason), Move back to review | Completed and verified | Browser test in `cj.test.ts` (Playwright) |
+| Approve = import from CJ (up to 10 variants, as with manual import: images copied, stock, weight, price) and publish as Active; the product's CJ category is checked again first. Rejected and waiting products are not products at all, so the Storefront cannot show them | Completed and verified (mock CJ API) | Audits `cj.review.approve`, `cj.review.reject`, `cj.review.reopen` |
+| The CJ catalogue search (`/admin/cj`) now searches only within the chosen kitchen categories, and the manual import API refuses products outside them (409). The CJ product page warns when a product is not a kitchen utensil | Completed and verified (mock CJ API) | |
+| Scheduled automation: new step **CJ kitchen utensils** finds new kitchen utensils (1 page per category per run) for review. **It never approves or publishes** (CLAUDE.md §9) | Completed and verified (mock CJ API) | |
+| Database: `CjCandidate` table and `CjCandidateStatus` enum (migration `20261216000000_cj_kitchen_review`, additive only) | Completed and verified | Applied to fresh test databases |
+| Against the real CJ API | Blocked | Needs `CJ_API_KEY` set by DevOps in Coolify (or in API & Integrations). Then open **Kitchen review (CJ)**, check the suggested categories, and press **Find kitchen utensils** |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -417,6 +432,7 @@ Tests on this step: `npm run typecheck` passed; `npm run test:unit` 73 of 73 pas
 | `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 27) | Unit 88 of 88 passed; integration 129 of 129 passed (fresh database `fk_test_c8`; build from the same code). Browser: Admin with no key (button enabled, exact reason, nothing saved); Storefront with a different key (warning shown) |
 | `npm run test:unit` + `npm run test:integration` (Step 28) | Unit 88 of 88 passed; integration 130 of 130 passed (fresh database `fk_test_c9`, both apps rebuilt) |
+| `npm run test:unit` + `npm run test:integration` (Step 29) | Unit 90 of 90 passed; integration 136 of 136 passed (fresh database `fk_test_c12`; apps built from this code in run `fk_test_c10`), including a Playwright run of the review page (reject, move back, cancelled and confirmed approve, product live on the Storefront, no page errors) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
 | Playwright product walkthrough (create with category, price, stock, Active and 3 images; replace image 2; make image 3 main; delete one; listed in /shop; product page shows the chosen main image; guest checkout → "Pending payment"; admin orders list) | Passed, no page errors |
 | Playwright currency walkthrough (admin records rate and enables USD, shop switcher, ≈ $ prices with note, checkout charges ₦, order page shows rate at order time, USD off hides switcher) | Passed, no page errors |

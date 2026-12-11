@@ -2,7 +2,8 @@
  * Scheduled automation (run by a Coolify scheduled task calling POST /admin/api/automation/run with
  * `Authorization: Bearer $AUTOMATION_SECRET`). It only READS from suppliers and updates the shop:
  *  - CJ product prices and stock (one batch per run),
- *  - CJ supplier-order status and tracking (customers see shipped/delivered/tracking on their order page).
+ *  - CJ supplier-order status and tracking (customers see shipped/delivered/tracking on their order page),
+ *  - new kitchen utensils from the chosen CJ categories, added to Kitchen utensils review (never published by automation).
  * It never approves, rejects, submits or pays a supplier order: those stay admin-only actions.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -11,6 +12,7 @@ import { autoApproveCjOrders } from './cj-orders';
 import { prisma } from '@flicker/db';
 import { cjConfigured, cjLinkedCount, syncCjProducts } from './cj';
 import { syncCjOrders } from './cj-orders';
+import { getKitchenSelection, refreshKitchenCandidates } from './cj-kitchen';
 
 export const AUTOMATION_KEY = 'automation.lastRun';
 const ACTOR = { id: null, name: 'Automation (scheduled)' };
@@ -42,6 +44,16 @@ export async function runAutomation() {
       }
     } catch (e) {
       steps.push({ name: 'CJ prices and stock', ok: false, detail: e instanceof Error ? e.message : 'failed' });
+    }
+    try {
+      const sel = await getKitchenSelection();
+      if (!sel.categories.length) steps.push({ name: 'CJ kitchen utensils', ok: true, detail: `Skipped: no kitchen-utensil categories chosen${sel.error ? ` (${sel.error})` : ''}.` });
+      else {
+        const r = await refreshKitchenCandidates(ACTOR, { pagesPerCategory: 1 });
+        steps.push({ name: 'CJ kitchen utensils', ok: r.failed.length === 0, detail: `${r.added} new product(s) waiting for review, ${r.updated} refreshed; nothing published${r.failed.length ? `; ${r.failed.length} categor${r.failed.length === 1 ? 'y' : 'ies'} failed` : ''}.` });
+      }
+    } catch (e) {
+      steps.push({ name: 'CJ kitchen utensils', ok: false, detail: e instanceof Error ? e.message : 'failed' });
     }
     try {
       const r = await autoApproveCjOrders();

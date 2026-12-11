@@ -246,13 +246,13 @@ export async function cjCall<T>(method: 'GET' | 'POST', path: string, opts: { qu
 // Catalogue
 // ---------------------------------------------------------------------------
 
-export type CjListItem = { pid: string; name: string; sku: string; image: string | null; costUsd: string; category: string | null };
+export type CjListItem = { pid: string; name: string; sku: string; image: string | null; costUsd: string; category: string | null; categoryId: string | null };
 export type CjVariant = {
   vid: string; sku: string; name: string; key: string | null; image: string | null; costUsd: number;
   weightG: number | null; lengthMm: number | null; widthMm: number | null; heightMm: number | null; stock: number;
 };
 export type CjProduct = {
-  pid: string; name: string; sku: string; description: string; images: string[]; category: string | null;
+  pid: string; name: string; sku: string; description: string; images: string[]; category: string | null; categoryId: string | null;
   hsCode: string | null; weightG: number | null; variants: CjVariant[];
 };
 
@@ -263,9 +263,10 @@ const num = (v: unknown): number | null => {
 
 const call = cjCall;
 
-export async function searchCj(q: { keyWord?: string | null; page: number }) {
+/** CJ product list (listV2). categoryId filters by CJ third-level category (documented parameter). */
+export async function searchCj(q: { keyWord?: string | null; page: number; categoryId?: string | null; size?: number }) {
   const data = await call<{ pageNumber?: number; totalRecords?: number; totalPages?: number; content?: { productList?: Record<string, unknown>[] }[] }>('GET', '/product/listV2', {
-    query: { keyWord: q.keyWord ?? undefined, page: q.page, size: 20, features: 'enable_category' },
+    query: { keyWord: q.keyWord ?? undefined, categoryId: q.categoryId ?? undefined, page: q.page, size: Math.min(100, Math.max(1, q.size ?? 20)), features: 'enable_category' },
   });
   const list = (data?.content ?? []).flatMap((c) => c.productList ?? []);
   return {
@@ -279,6 +280,7 @@ export async function searchCj(q: { keyWord?: string | null; page: number }) {
       image: typeof p.bigImage === 'string' ? p.bigImage : null,
       costUsd: String(p.nowPrice || p.sellPrice || '').replace(/\s*-+\s*/g, '–'),
       category: typeof p.threeCategoryName === 'string' ? p.threeCategoryName : null,
+      categoryId: typeof p.categoryId === 'string' && p.categoryId ? p.categoryId : null,
     })).filter((p) => p.pid),
   };
 }
@@ -327,6 +329,7 @@ export async function getCjProduct(where: { pid?: string; variantSku?: string })
     description: plainText(d.description as string),
     images: typeof d.bigImage === 'string' && !images.includes(d.bigImage) ? [d.bigImage, ...images] : images,
     category: typeof d.categoryName === 'string' ? d.categoryName : null,
+    categoryId: typeof d.categoryId === 'string' && d.categoryId ? d.categoryId : null,
     hsCode: typeof d.entryCode === 'string' && /^[0-9.]{4,14}$/.test(d.entryCode) ? d.entryCode : null,
     weightG: num(d.productWeight),
     variants,
@@ -368,11 +371,11 @@ async function downloadImage(url: string): Promise<Uint8Array | null> {
 
 const mmToCm = (mm: number | null) => (mm ? Math.max(0.1, Math.round(mm) / 10) : null);
 
-export async function importCjVariant(input: { pid: string; vid: string; categoryId?: string | null }, actor: AuditActor) {
+export async function importCjVariant(input: { pid: string; vid: string; categoryId?: string | null; product?: CjProduct; reason?: string }, actor: AuditActor) {
   const [settings, rate, supplierId] = await Promise.all([getCjSettings(), usdRate(), cjSupplierId()]);
   if (!rate) throw new ServiceError(409, 'Record a USD exchange rate on the Currency page first: CJ prices are in US dollars and the shop sells in naira.');
   if (input.categoryId && !(await prisma.category.findUnique({ where: { id: input.categoryId }, select: { id: true } }))) throw new ServiceError(400, 'Category not found.');
-  const p = await getCjProduct({ pid: input.pid });
+  const p = input.product ?? (await getCjProduct({ pid: input.pid }));
   const v = p.variants.find((x) => x.vid === input.vid);
   if (!v) throw new ServiceError(404, 'This variant is no longer available on CJdropshipping.');
   const existing = await prisma.product.findFirst({ where: { supplierId, supplierSku: v.sku }, select: { id: true, name: true } });
@@ -406,7 +409,7 @@ export async function importCjVariant(input: { pid: string; vid: string; categor
     }
     await recordAudit(tx, actor, {
       action: 'cj.import', entityType: 'Product', entityId: created.id,
-      summary: `Imported "${name}" from CJdropshipping (${v.sku}) and published it: cost US$${v.costUsd.toFixed(2)} + ${settings.markupPercent}% at ₦${rate.ngnPer}/US$ = ₦${price.toLocaleString('en-NG')}.`,
+      summary: `Imported "${name}" from CJdropshipping (${v.sku})${input.reason ? ` ${input.reason}` : ''} and published it: cost US$${v.costUsd.toFixed(2)} + ${settings.markupPercent}% at ₦${rate.ngnPer}/US$ = ₦${price.toLocaleString('en-NG')}.`,
     });
     return created;
   });
