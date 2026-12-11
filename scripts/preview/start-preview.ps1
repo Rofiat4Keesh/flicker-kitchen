@@ -74,16 +74,25 @@ if (-not (Test-Path (Join-Path $PgData 'PG_VERSION'))) {
   # Local-only, password-free access for this private test database on this PC.
   Run (Join-Path $PgBin 'initdb.exe') @('-D', $PgData, '-U', 'postgres', '-A', 'trust', '-E', 'UTF8', '--locale=C')
 }
+# Always (re)start on 127.0.0.1: on Windows "localhost" can mean IPv6 (::1) for one tool and IPv4 for
+# another (Prisma), which makes migrations fail with P1001 although psql connects. A copy left running
+# by an earlier run (possibly on ::1 only) is stopped first.
 & $pgctl status -D $PgData *> $null
-if ($LASTEXITCODE -ne 0) {
-  Run $pgctl @('start', '-D', $PgData, '-l', $PgLog, '-w', '-o', "-p $PgPort -h localhost")
+if ($LASTEXITCODE -eq 0) { & $pgctl stop -D $PgData -m fast -w *> $null }
+Run $pgctl @('start', '-D', $PgData, '-l', $PgLog, '-w', '-t', '120', '-o', "-p $PgPort -h 127.0.0.1")
+$ready = $false
+foreach ($i in 1..30) {
+  & (Join-Path $PgBin 'pg_isready.exe') -h 127.0.0.1 -p $PgPort *> $null
+  if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+  Start-Sleep -Seconds 1
 }
-$exists = & $psql -h localhost -p $PgPort -U postgres -tAc "select 1 from pg_database where datname='flicker_preview'"
-if ($exists -ne '1') { Run $psql @('-h', 'localhost', '-p', $PgPort, '-U', 'postgres', '-qc', 'create database flicker_preview') }
-Write-Host "Database ready on localhost:$PgPort"
+if (-not $ready) { Fail "The preview database did not start on 127.0.0.1:$PgPort. See $PgLog (another program may be using port $PgPort: restart the PC and try again)." }
+$exists = & $psql -h 127.0.0.1 -p $PgPort -U postgres -tAc "select 1 from pg_database where datname='flicker_preview'"
+if ($exists -ne '1') { Run $psql @('-h', '127.0.0.1', '-p', $PgPort, '-U', 'postgres', '-qc', 'create database flicker_preview') }
+Write-Host "Database ready on 127.0.0.1:$PgPort"
 
 # Environment for every command below (inherited by the apps). Nothing is written to .env files.
-$env:DATABASE_URL = "postgresql://postgres@localhost:$PgPort/flicker_preview"
+$env:DATABASE_URL = "postgresql://postgres@127.0.0.1:$PgPort/flicker_preview"
 $env:UPLOAD_DIR = Join-Path $Work 'uploads'
 $env:NEXT_PUBLIC_SITE_URL = 'http://localhost:3000'
 $env:ADMIN_COOKIE_SECURE = 'false'   # plain http://localhost preview only
@@ -99,13 +108,13 @@ if (-not (Test-Path (Join-Path $Root 'node_modules\next'))) {
 Step 'Applying database migrations'
 Run $npm @('run', 'db:deploy')
 
-$products = & $psql -h localhost -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "Product"'
+$products = & $psql -h 127.0.0.1 -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "Product"'
 if ($products -eq '0') {
   Step 'Adding demo products so the shop has something to click (marked DEMO-, delete them any time in the Admin Portal)'
   Run $npm @('run', 'db:seed:demo')
 }
 
-$admins = & $psql -h localhost -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "AdminUser"'
+$admins = & $psql -h 127.0.0.1 -p $PgPort -U postgres -d flicker_preview -tAc 'select count(*) from "AdminUser"'
 if ($admins -eq '0') {
   Step 'Create your Admin Portal login (stored only in this preview database)'
   $email = Read-Host 'Your email'
