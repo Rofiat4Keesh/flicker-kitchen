@@ -141,7 +141,7 @@ describe('payments: MPGS Hosted Checkout (test mode) with server-side verificati
     assert.match((await sf(`/payments/mpgs/return?ref=${reference}`)).headers.get('location') ?? '', /payment=already_paid/);
     assert.equal((await notify(reference)).status, 200);
     assert.equal(await prisma.orderEvent.count({ where: { orderId: order.id, type: 'PAYMENT_CONFIRMED' } }), 1, 'confirmed once');
-    assert.match((await sf('/track?payment=paid')).body, /MPGS test mode/);
+    assert.match((await sf('/track?payment=paid')).body, /your payment is confirmed/);
     assert.match((await sf('/track?payment=cancelled')).body, /Nothing was charged/);
 
     const blocked = await call(`/api/orders/${order.id}/shipments/${sh.body.data.id}`, { cookie: admin, method: 'PATCH', json: { status: 'SHIPPED' } });

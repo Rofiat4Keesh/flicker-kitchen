@@ -47,8 +47,8 @@ export async function listPayments(q: { status?: string | null; page: number }) 
 export function gatewayStatus() {
   const pay = paymentConfig();
   return pay.enabled
-    ? { enabled: true as const, text: `Ready: TEST merchant ${pay.merchantId} on ${new URL(pay.gatewayUrl).host} (API version ${pay.apiVersion}).`, notifications: Boolean(pay.notificationSecret) }
-    : { enabled: false as const, text: `Not active. ${PAYMENT_DISABLED_TEXT[pay.reason]}${pay.detail ? ` ${pay.detail}` : ''}`, notifications: false };
+    ? { enabled: true as const, live: !pay.testMode, text: `Ready: ${pay.testMode ? 'TEST merchant' : 'LIVE merchant (real payments)'} ${pay.merchantId} on ${new URL(pay.gatewayUrl).host} (API version ${pay.apiVersion}).`, notifications: Boolean(pay.notificationSecret) }
+    : { enabled: false as const, live: false, text: `Not active. ${PAYMENT_DISABLED_TEXT[pay.reason]}${pay.detail ? ` ${pay.detail}` : ''}`, notifications: false };
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +125,7 @@ export async function getSystemHealth() {
     checks.push({ id: 'images', label: 'Product image files', ok: s.catalogue.missingFileCount === 0, detail: s.catalogue.missingFileCount === 0 ? `All ${s.catalogue.checkedImages} recent image files found.` : `${s.catalogue.missingFileCount} of ${s.catalogue.checkedImages} image files are missing from the upload volume.` });
   }
   const gw = gatewayStatus();
-  checks.push({ id: 'payments', label: 'MPGS payments (test mode)', ok: gw.enabled, detail: gw.text });
+  checks.push({ id: 'payments', label: gw.live ? 'MPGS payments (live)' : 'MPGS payments (test mode)', ok: gw.enabled, detail: gw.text });
   const mem = process.memoryUsage();
   return {
     checks,
@@ -176,7 +176,7 @@ export async function getIntegrations(): Promise<Integration[]> {
   const [setting, auto, cj, cjCount, lastRun] = await Promise.all([getCurrencySetting(), getAutoStatus(), getCjSettings(), cjLinkedCount(), lastAutomationRun()]);
   const cjOn = cjConfigured();
   return [
-    { name: 'Mastercard Payment Gateway Services (MPGS)', kind: 'Payments · Hosted Checkout', status: gw.enabled ? 'active' : 'not-configured', detail: `${gw.text} Live merchant profiles are refused until management approves live payments.` },
+    { name: 'Mastercard Payment Gateway Services (MPGS)', kind: 'Payments · Hosted Checkout', status: gw.enabled ? 'active' : 'not-configured', detail: `${gw.text} A TEST… merchant ID runs in test mode; any other merchant ID takes real payments.` },
     { name: 'MPGS webhook notifications', kind: 'Inbound webhook · /api/payments/mpgs/notification', status: gw.notifications ? 'active' : 'inactive', detail: gw.notifications ? 'On: requests must carry the shared secret header; each order is re-checked with MPGS before it is marked paid.' : 'Off (optional). Set MPGS_NOTIFICATION_SECRET on the Storefront to switch on.' },
     { name: 'Test-payment dispatch', kind: 'Safety switch', status: testDispatchAllowed() ? 'active' : 'inactive', detail: testDispatchAllowed() ? 'PAYMENTS_ALLOW_TEST_DISPATCH=true: test payments may be dispatched (staging only).' : 'Test-mode payments never unlock dispatch.' },
     { name: `Exchange rates: ${autoSourceLabel()}`, kind: 'Currency · outbound HTTPS', status: setting.autoEnabled ? 'active' : 'manual', detail: setting.autoEnabled ? `Automatic updates on.${auto.lastSuccessAt ? ` Last success ${new Date(auto.lastSuccessAt).toISOString().slice(0, 16).replace('T', ' ')} UTC.` : ''}${auto.lastError ? ` Last error: ${auto.lastError}` : ''}` : 'Automatic updates off: staff enter rates manually.', href: '/currency' },

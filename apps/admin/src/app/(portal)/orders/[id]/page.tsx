@@ -159,7 +159,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <section className="fk-card space-y-3" aria-labelledby="fulfil">
             <h2 id="fulfil" className="text-lg font-semibold text-flicker-indigo">Fulfilment</h2>
             {can(admin.role, 'orders:update') ? <OrderStatusForm orderId={o.id} allowed={allowed} /> : <p className="text-sm text-stone-600">You can view this order but not change it.</p>}
-            <Notice tone="warn">Orders are marked paid only when MPGS confirms the payment to our server (test mode). Manual "mark paid", refunds and live payments are not enabled.</Notice>
+            <Notice tone="warn">Orders are marked paid only when MPGS confirms the payment to our server. Manual "mark paid" and refunds are not available here: refunds are made in the MPGS Merchant Administration.</Notice>
           </section>
           {awaitingQuote && canEdit && (
             <section className="fk-card space-y-3" aria-labelledby="quote">

@@ -4,10 +4,15 @@ import { checkoutScriptUrl, dispatchBlockReason, initiateCheckout, mpgsOutcome, 
 
 const creds = { MPGS_MERCHANT_ID: 'TESTFLICKER01', MPGS_API_PASSWORD: 'not-a-real-password' };
 
-test('payments: MPGS only, TEST merchant profiles only; live merchants and foreign gateways refused', () => {
+test('payments: MPGS only; TEST merchants run in test mode, live merchants need the bank gateway; foreign gateways refused', () => {
   assert.deepEqual(paymentConfig({}), { enabled: false, reason: 'NOT_CONFIGURED' });
   assert.deepEqual(paymentConfig({ MPGS_MERCHANT_ID: 'TESTFLICKER01' }), { enabled: false, reason: 'NOT_CONFIGURED' });
-  assert.deepEqual(paymentConfig({ ...creds, MPGS_MERCHANT_ID: 'FLICKER01' }), { enabled: false, reason: 'LIVE_MERCHANT_REFUSED' });
+  // A live merchant without the bank's gateway address is refused (never sent to the test gateway).
+  assert.equal((paymentConfig({ ...creds, MPGS_MERCHANT_ID: 'FLICKER01' }) as { reason: string }).reason, 'INVALID_CONFIG');
+  const live = paymentConfig({ ...creds, MPGS_MERCHANT_ID: 'FLICKER01', MPGS_GATEWAY_URL: 'https://ap-gateway.mastercard.com' });
+  assert.ok(live.enabled);
+  assert.deepEqual([live.testMode, live.gatewayUrl, live.merchantId], [false, 'https://ap-gateway.mastercard.com', 'FLICKER01']);
+  assert.equal((paymentConfig({ ...creds, MPGS_MERCHANT_ID: 'FLICKER01', MPGS_GATEWAY_URL: 'https://evil.example' }) as { reason: string }).reason, 'INVALID_CONFIG');
   assert.equal((paymentConfig({ ...creds, MPGS_MERCHANT_ID: 'TEST FLICKER' }) as { reason: string }).reason, 'INVALID_CONFIG');
   for (const url of ['http://test-gateway.mastercard.com', 'https://evil.example', 'https://mastercard.com.evil.example', 'https://test-gateway.mastercard.com/api', 'https://u:p@test-gateway.mastercard.com']) {
     assert.equal((paymentConfig({ ...creds, MPGS_GATEWAY_URL: url }) as { reason: string }).reason, 'INVALID_CONFIG', url);

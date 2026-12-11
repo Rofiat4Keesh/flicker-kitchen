@@ -8,7 +8,7 @@ import { publicBaseUrl, startPayment } from '@/lib/payments';
 const limiter = new RateLimiter(20, 15 * 60_000);
 const input = z.object({ orderNumber: z.string().trim().toUpperCase().max(40), token: z.string().trim().max(200).optional(), email: z.string().trim().max(254).optional() });
 
-/** Creates an MPGS Hosted Checkout session (test mode) for an order the caller owns or holds the guest link for. */
+/** Creates an MPGS Hosted Checkout session for an order the caller owns or holds the guest link for. */
 export const POST = route(async (req) => {
   const ip = clientIp(req);
   if (limiter.blockedFor(ip)) throw new HttpError(429, 'Too many attempts. Please try again in a few minutes.');
