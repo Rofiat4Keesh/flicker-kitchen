@@ -12,7 +12,7 @@ project's `.preview\` folder.
 
 ## Steps
 1. Download the code as a ZIP:
-   https://github.com/Rofiat4Keesh/flicker-kitchen/archive/refs/heads/claude/admin-portal-v1.zip
+   https://github.com/Rofiat4Keesh/flicker-kitchen/archive/refs/heads/main.zip
 2. Right-click the ZIP → **Extract All**. Pick a short folder such as `C:\flicker`.
 3. Open the extracted folder and double-click **`start-preview.bat`**.
    - If Windows shows "Windows protected your PC", click **More info → Run anyway**.
@@ -26,6 +26,13 @@ project's `.preview\` folder.
    On an empty database the first run adds four demo products (SKU `DEMO-…`) so you can try
    Add to cart, the cart and the wishlist. Delete or archive them in the Admin Portal any time.
 6. To stop, go back to the black window and press **Enter**.
+
+### Testing CJdropshipping locally
+Create the file `apps\admin\.env.local` (in the extracted folder) containing one line:
+`CJ_API_KEY=your-CJ-API-key`, then run `start-preview.bat`. The key stays on your PC (`.env*` files are
+never committed). In the Admin Portal: **Currency** → record a USD rate; **CJdropshipping** → Test CJ
+connection; **Kitchen review (CJ)** → Find kitchen utensils → Approve. Approved products appear in the
+local shop at http://localhost:3000. This uses the local preview database, not the live shop.
 
 The next time, double-click `start-preview.bat` again: it starts in under a minute.
 After downloading a newer version of the code into a new folder, the first run builds again.
