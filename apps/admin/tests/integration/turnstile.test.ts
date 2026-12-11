@@ -80,3 +80,17 @@ test('System health lists which variables this container received (names only, n
   assert.match(html, /data-var="TURNSTILE_SECRET_KEY" data-set="true"/);
   for (const secret of [process.env.CJ_API_KEY!, process.env.TURNSTILE_SECRET_KEY!, process.env.DATABASE_URL!]) assert.ok(!html.includes(secret), 'no variable value in the page');
 });
+
+test('the sign-in page lets Cloudflare see the site origin (Turnstile hostname check); other Admin pages keep same-origin', async () => {
+  // Turnstile's challenge iframe URL carries no hostname: Cloudflare authorises the widget's hostname from the
+  // Referer. "same-origin" sends none to challenges.cloudflare.com, so a key limited to this site failed.
+  for (const base of [`${STOREFRONT_URL}/admin`, `http://127.0.0.1:${process.env.ADMIN_PORT ?? 3001}/admin`]) {
+    const login = await fetch(`${base}/login`, { redirect: 'manual' });
+    assert.equal(login.status, 200);
+    assert.equal(login.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', base);
+    assert.equal(login.headers.get('x-frame-options'), 'DENY');
+  }
+  const { cookie } = await loginAs('ADMIN');
+  const products = await call('/products', { cookie });
+  assert.equal(products.headers.get('referrer-policy'), 'same-origin');
+});

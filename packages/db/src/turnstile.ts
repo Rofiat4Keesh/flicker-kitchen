@@ -102,6 +102,8 @@ export async function verifyTurnstile(token: string | null, remoteIp?: string | 
       console.error(`[turnstile] Cloudflare rejected this service's TURNSTILE_SECRET_KEY (${codes.join(', ')}). Check the variable in Coolify.`);
       return { ok: false, reason: 'unavailable', codes };
     }
+    // Visible in the service log (no token or key), so a rejected check can be explained.
+    console.warn(`[turnstile] Siteverify refused a token: ${codes.join(', ') || 'no error code'}${typeof (body as { hostname?: string }).hostname === 'string' ? ` (hostname ${(body as { hostname?: string }).hostname})` : ''}.`);
     return { ok: false, reason: 'invalid', codes };
   } catch {
     return { ok: false, reason: 'unavailable' };
