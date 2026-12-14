@@ -89,21 +89,25 @@ describe('storefront: products, search and cart', () => {
   });
 });
 
-describe('storefront: header categories and footer policies', () => {
-  test('the category row lists every active category, marks the current one, and the footer lists every policy beside the copyright', async () => {
-    const shop = await (await storefront(`/shop?category=${categorySlug}`)).text();
-    const nav = shop.match(/<ul[^>]*data-testid="category-nav"[\s\S]*?<\/ul>/)?.[0] ?? '';
-    assert.ok(nav, 'category row rendered');
+describe('storefront: shipping strip, category grid and footer', () => {
+  test('worldwide shipping strip, Shop by Category grid with every active category, footer About us + policies in columns', async () => {
+    const home = await (await storefront('/')).text();
+    const strip = home.match(/data-testid="service-strip"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    for (const t of ['Worldwide Shipping', 'Secure Order Handling', 'Delivery Tracking']) assert.match(strip, new RegExp(t), t);
+    assert.match(strip, /href="\/track"/, 'Delivery Tracking opens order tracking');
+    assert.doesNotMatch(home, /Delivery across Nigeria · fee shown/);
+    assert.doesNotMatch(home, /data-testid="category-nav"/, 'no horizontal category row in the header');
+    const grid = home.match(/<ul[^>]*data-testid="category-grid"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    assert.match(home, /Shop by Category/);
     for (const c of await prisma.category.findMany({ where: { isActive: true, products: { some: { status: 'ACTIVE' } } }, select: { slug: true } })) {
-      assert.match(nav, new RegExp(`href="/shop\\?category=${c.slug}"`), c.slug);
+      assert.match(grid, new RegExp(`href="/shop\\?category=${c.slug}"`), c.slug);
     }
-    assert.match(nav, /class="scrollbar-none /);
-    const bar = shop.match(/<nav aria-label="Policies" data-testid="footer-policies">[\s\S]*?<\/nav>/)?.[0] ?? '';
-    const slugs = ['terms', 'privacy', 'cookies', 'billing', 'shipping', 'returns', 'order-processing', 'cancellation', 'warranty', 'complaints', 'acceptable-use'];
-    for (const s of slugs) {
-      assert.match(bar, new RegExp(`href="/policies/${s}"`), s);
-      assert.equal((await storefront(`/policies/${s}`)).status, 200, s);
+    const bar = home.match(/<nav aria-label="About and policies" data-testid="footer-policies"[\s\S]*?<\/nav>/)?.[0] ?? '';
+    for (const s of ['about', 'policies/terms', 'policies/privacy', 'policies/cookies', 'policies/billing', 'policies/shipping', 'policies/returns', 'policies/order-processing', 'policies/cancellation', 'policies/warranty', 'policies/complaints', 'policies/acceptable-use']) {
+      assert.match(bar, new RegExp(`href="/${s}"`), s);
+      assert.equal((await storefront(`/${s}`)).status, 200, s);
     }
+    assert.match(await (await storefront('/about')).text(), /About us/);
   });
 });
 
@@ -167,16 +171,21 @@ describe('storefront: publishing from the Admin Portal', () => {
     assert.doesNotMatch((await call('/', { cookie })).body, /data-testid="shop-empty-notice"/, 'no warning while products are Active');
   });
 
-  test('header category menu is live on every page (nothing frozen at build time)', async () => {
-    for (const path of ['/', '/cart', '/contact', '/faq', '/track', '/wishlist', '/account/login']) {
+  test('category links are live (nothing frozen at build time): homepage grid and shop filters', async () => {
+    // The header category bar was replaced by the homepage "Shop by Category" grid; the shop page
+    // filter chips and the mobile menu still list every active category.
+    for (const path of ['/', '/shop']) {
       const html = await (await storefront(path)).text();
-      assert.ok(html.includes(`href="/shop?category=${categorySlug}"`), `${path} header lists the active category`);
+      assert.ok(html.includes(`href="/shop?category=${categorySlug}"`), `${path} lists the active category`);
+    }
+    for (const path of ['/cart', '/contact', '/faq', '/track', '/wishlist', '/account/login']) {
+      assert.equal((await storefront(path)).status, 200, `${path} renders`);
     }
   });
 
   test('the home page shows real active categories from the database', async () => {
     const home = await (await storefront('/')).text();
-    assert.match(home, /Shop by category/);
+    assert.match(home, /Shop by Category/);
     assert.ok(home.includes(`/shop?category=${categorySlug}`));
     assert.doesNotMatch(home, /unsplash/i);
   });

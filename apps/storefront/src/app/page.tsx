@@ -29,7 +29,7 @@ export default async function HomePage() {
     getStoreProducts({ featuredOnly: true, limit: 8 }),
     getStoreProducts({ dealsOnly: true, limit: 8 }),
     getStoreProducts({ newOnly: true, sort: 'newest', limit: 8 }),
-    getHomeCategories(),
+    getHomeCategories(200), // every active category: this grid is the main way to browse categories
   ]);
   const shown = new Set([...featured.products, ...deals.products, ...fresh.products].map((p) => p.id));
   const more = await getStoreProducts({ sort: 'newest', limit: 8, excludeIds: [...shown] });
@@ -86,20 +86,20 @@ export default async function HomePage() {
 
       {categories.length > 0 && (
         <section id="categories" aria-labelledby="cat-title" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="mb-5 flex items-end justify-between"><h2 id="cat-title" className="text-2xl font-semibold tracking-tight text-flicker-indigo sm:text-3xl">Shop by category</h2><Link href="/shop" className="text-sm font-semibold text-flicker-indigo hover:underline">All products</Link></div>
-          <ul className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
+          <div className="mb-6 flex items-end justify-between gap-4"><h2 id="cat-title" className="text-2xl font-semibold tracking-tight text-flicker-indigo sm:text-3xl">Shop by Category</h2><Link href="/shop" className="shrink-0 text-sm font-semibold text-flicker-indigo hover:underline">All products</Link></div>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6" data-testid="category-grid">
             {categories.map((c) => (
-              <li key={c.id} className="w-28 shrink-0 sm:w-auto">
-                <Link href={`/shop?category=${c.slug}`} className="group block text-center">
-                  <span className="relative mx-auto block aspect-square w-full overflow-hidden rounded-3xl bg-flicker-indigo ring-1 ring-stone-200 transition group-hover:ring-2 group-hover:ring-flicker-orange">
-                    {c.image
-                      // Category images may be any https:// address set in the Admin Portal, so a plain img is used.
-                      // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={c.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />
-                      : <img src={placeholderImage(c.name)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105" />}
+              <li key={c.id}>
+                <Link href={`/shop?category=${c.slug}`} className="group flex h-full flex-col overflow-hidden rounded-3xl bg-white ring-1 ring-stone-200/80 transition duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:ring-flicker-orange/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                  <span className="relative block aspect-square w-full overflow-hidden bg-flicker-indigo">
+                    {/* Category images may be any https:// address set in the Admin Portal, so a plain img is used. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.image ?? placeholderImage(c.name)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" />
                   </span>
-                  <span className="mt-2 block text-sm font-semibold leading-tight text-flicker-indigo">{c.name}</span>
-                  <span className="block text-[11px] text-stone-500">{c.productCount} item{c.productCount === 1 ? '' : 's'}</span>
+                  <span className="flex flex-1 flex-col justify-between gap-1 px-3 py-3 sm:px-4">
+                    <span className="line-clamp-2 text-sm font-semibold leading-snug text-flicker-indigo [overflow-wrap:anywhere]" title={c.name}>{c.name}</span>
+                    <span className="flex items-center justify-between text-[11px] text-stone-500">{c.productCount} item{c.productCount === 1 ? '' : 's'}<Icon name="arrowRight" className="h-3.5 w-3.5 text-flicker-orange-deep transition group-hover:translate-x-0.5" /></span>
+                  </span>
                 </Link>
               </li>
             ))}
