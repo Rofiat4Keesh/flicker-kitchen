@@ -448,7 +448,7 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | Footer bottom bar: About us + the 11 policy links in neat columns (2 phone, 3 tablet, 4 desktop) beside the copyright on desktop, copyright below on smaller screens | Completed and verified | Every link returns 200 (integration test) |
 | New `/about` page (facts taken from existing site copy only), added to the sitemap | Completed and verified | 200, integration test |
 | Rejecting optional cookies now just closes the banner; the "Only strictly necessary cookies will be used" confirmation is no longer shown. Consent is still recorded | Completed and verified | Playwright: no toast after reject at all three sizes |
-| Homepage trust cards still mention delivery across Nigeria and international delivery (unchanged; not part of this request) | Not changed | |
+| Homepage trust card "Delivery across Nigeria" replaced by "Worldwide shipping: Across Nigeria and abroad. Fee shown at checkout or confirmed before you pay" (globe icon). Other three cards unchanged | Completed and verified | Integration 138 of 138 passed (`fk_test_c21`, Storefront rebuilt); Playwright desktop and iPhone 13, no overflow, no page errors |
 
 ## Testing commands and results (this environment)
 
