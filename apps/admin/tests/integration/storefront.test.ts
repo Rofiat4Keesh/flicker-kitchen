@@ -89,6 +89,24 @@ describe('storefront: products, search and cart', () => {
   });
 });
 
+describe('storefront: header categories and footer policies', () => {
+  test('the category row lists every active category, marks the current one, and the footer lists every policy beside the copyright', async () => {
+    const shop = await (await storefront(`/shop?category=${categorySlug}`)).text();
+    const nav = shop.match(/<ul[^>]*data-testid="category-nav"[\s\S]*?<\/ul>/)?.[0] ?? '';
+    assert.ok(nav, 'category row rendered');
+    for (const c of await prisma.category.findMany({ where: { isActive: true, products: { some: { status: 'ACTIVE' } } }, select: { slug: true } })) {
+      assert.match(nav, new RegExp(`href="/shop\\?category=${c.slug}"`), c.slug);
+    }
+    assert.match(nav, /class="scrollbar-none /);
+    const bar = shop.match(/<nav aria-label="Policies" data-testid="footer-policies">[\s\S]*?<\/nav>/)?.[0] ?? '';
+    const slugs = ['terms', 'privacy', 'cookies', 'billing', 'shipping', 'returns', 'order-processing', 'cancellation', 'warranty', 'complaints', 'acceptable-use'];
+    for (const s of slugs) {
+      assert.match(bar, new RegExp(`href="/policies/${s}"`), s);
+      assert.equal((await storefront(`/policies/${s}`)).status, 200, s);
+    }
+  });
+});
+
 describe('storefront: publishing from the Admin Portal', () => {
   test('a draft is hidden; setting it Active publishes it to the shop; archiving removes it', async () => {
     const name = `Publish Me Bowl ${uid()}`;

@@ -431,6 +431,14 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | Full sign-in with the real widget and real Siteverify (Cloudflare's official always-pass **test** key; your real keys are only in Coolify) | Completed and verified | Token issued, login API 200 |
 | Live site | Not verified | Needs a redeploy. If the widget still fails, it now shows the Cloudflare error code: 110200 means add the site's hostname under Cloudflare → Turnstile → Hostname management; 110100/400020 means a wrong `TURNSTILE_SITE_KEY` |
 
+### Step 31: footer policy links and category navigation
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| Footer: the 11 policy links (same pages as before: terms, privacy, cookies, billing, shipping, returns, order processing, cancellation, warranty, complaints, acceptable use) moved from their own column to the bottom bar, to the right of the copyright on desktop, centred and wrapped on tablets, two neat columns on phones. Other footer columns, colours and links unchanged (FAQs and "All policies" stay in their columns) | Completed and verified | Playwright at 1440, 768 and 390 px; every link opened its published policy page (200) |
+| Header category row redesigned (`CategoryNav`): no visible scrollbar (swipe, trackpad, keyboard or arrow buttons), faded edges and arrow buttons only when more is hidden, 13 px medium type with more spacing, hover underline that grows from the centre, current page marked in bold with an orange underline (`aria-current`), and scrolled into view. Long names stop at 15 rem with an ellipsis and the full name on hover. Shows **every** active category (it used to show only the first 8); also shown on phones now as a swipeable row. "Shop all", "New arrivals" and "Deals" kept | Completed and verified | Playwright: scrollbar hidden, overflow faded, 63-character name truncated with title, active item visible, no page errors |
+| The homepage "Shop by category" strip no longer shows a scrollbar on phones | Completed | Shared `scrollbar-none` utility |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -443,6 +451,7 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 27) | Unit 88 of 88 passed; integration 129 of 129 passed (fresh database `fk_test_c8`; build from the same code). Browser: Admin with no key (button enabled, exact reason, nothing saved); Storefront with a different key (warning shown) |
 | `npm run test:unit` + `npm run test:integration` (Step 28) | Unit 88 of 88 passed; integration 130 of 130 passed (fresh database `fk_test_c9`, both apps rebuilt) |
+| `npm run test:integration` (Step 31) | 138 of 138 passed twice in a row (fresh databases `fk_test_c17`, `fk_test_c18`), including a new header/footer test. The kitchen-review browser test timed out once (`fk_test_c16`) on a tab-navigation race in the test; it now waits for navigation to settle |
 | `npm run test:unit` + `npm run test:integration` (Step 30) | Unit 90 of 90 passed; integration 137 of 137 passed (fresh database `fk_test_c14`, both apps rebuilt). Real-browser Turnstile checks against Cloudflare as listed in Step 30 |
 | `npm run test:unit` + `npm run test:integration` (Step 29) | Unit 90 of 90 passed; integration 136 of 136 passed (fresh database `fk_test_c12`; apps built from this code in run `fk_test_c10`), including a Playwright run of the review page (reject, move back, cancelled and confirmed approve, product live on the Storefront, no page errors) |
 | Playwright Step 9 walkthrough (admin shipping zone, manual USD/GBP/EUR rates, automatic refresh from mock, product with weight + image; home rails, tooltip, currency popover, GBP prices, product delivery check; mobile drawer, register, wishlist, basket, checkout fee and total, Pending payment, estimate on order, tracking, account history; policies index 12 links, unpublished notice) | Passed after fixing defect 7, no page errors |
