@@ -87,7 +87,7 @@ export default async function HomePage() {
       {categories.length > 0 && (
         <section id="categories" aria-labelledby="cat-title" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="mb-5 flex items-end justify-between"><h2 id="cat-title" className="text-2xl font-semibold tracking-tight text-flicker-indigo sm:text-3xl">Shop by category</h2><Link href="/shop" className="text-sm font-semibold text-flicker-indigo hover:underline">All products</Link></div>
-          <ul className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
+          <ul className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:grid-cols-8">
             {categories.map((c) => (
               <li key={c.id} className="w-28 shrink-0 sm:w-auto">
                 <Link href={`/shop?category=${c.slug}`} className="group block text-center">

@@ -27,3 +27,9 @@ body { font-family: var(--font-inter), 'Inter', Arial, Helvetica, sans-serif; }
   @media (hover: none) { .fk-tip::after { display: none; } }
   @media (prefers-reduced-motion: reduce) { .fk-tip::after { transition: none; } }
 }
+
+/* Horizontal rows that scroll by swipe, trackpad or keyboard without showing a scrollbar. */
+@layer utilities {
+  .scrollbar-none { scrollbar-width: none; -ms-overflow-style: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
+}

@@ -646,11 +646,19 @@ describe('CJ kitchen utensils: only kitchen utensils, reviewed by an admin befor
       await page.getByTestId('review-outcomes').getByText('Rejected.').waitFor();
       await card.waitFor({ state: 'detached' });
       assert.equal((await candidate(KPID2)).status, 'REJECTED');
+      // Wait for each tab navigation (and the refresh after the previous action) to settle before acting.
       await page.getByTestId('tab-REJECTED').click();
+      await page.waitForURL(/status=REJECTED/);
+      await page.getByTestId('tab-REJECTED').and(page.locator('[aria-current="page"]')).waitFor();
+      await page.waitForLoadState('networkidle');
       await page.locator(`[data-candidate="${KPID2}"]`).getByLabel('Select').check();
       await page.getByRole('button', { name: /Move back to review \(1\)/ }).click();
-      await page.getByTestId('review-outcomes').getByText('Back in review.').waitFor();
+      await page.getByTestId('review-outcomes').getByText('Back in review.').waitFor().catch(async (e: Error) => {
+        throw new Error(`${e.message}\nPage says: ${(await page.locator('main').innerText()).slice(0, 600)}`);
+      });
       await page.getByTestId('tab-PENDING').click();
+      await page.waitForURL(/status=PENDING/);
+      await page.waitForLoadState('networkidle');
       // Cancelling the confirmation changes nothing.
       page.once('dialog', (d: any) => d.dismiss());
       await page.locator(`[data-candidate="${KPID2}"]`).getByTestId(`approve-${KPID2}`).click();

@@ -3,13 +3,14 @@ import { getActiveCategories } from '@/lib/products';
 import HeaderActions, { HeaderSearch } from './HeaderActions';
 import { Icon } from './Icons';
 import Logo from './Logo';
+import CategoryNav from './CategoryNav';
 
 /**
  * Site header: service bar, logo + search + actions, and a category row. Categories are the
- * active categories with products, managed in the Admin Portal.
+ * active categories with products (all of them; the row scrolls sideways), managed in the Admin Portal.
  */
 export default async function SiteHeader() {
-  const categories = (await getActiveCategories()).slice(0, 8);
+  const categories = await getActiveCategories();
   return (
     <>
       <a href="#main" className="sr-only focus-visible:not-sr-only focus-visible:fixed focus-visible:left-3 focus-visible:top-3 focus-visible:z-[70] focus-visible:rounded-full focus-visible:bg-white focus-visible:px-4 focus-visible:py-2 focus-visible:text-sm focus-visible:font-semibold focus-visible:text-flicker-indigo focus-visible:shadow">Skip to content</a>
@@ -29,17 +30,7 @@ export default async function SiteHeader() {
           <HeaderSearch className="hidden flex-1 md:flex" />
           <HeaderActions categories={categories} />
         </div>
-        <nav aria-label="Shop categories" className="hidden border-t border-stone-200/70 md:block">
-          <ul className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-1.5 text-sm font-medium text-stone-700 sm:px-6 lg:px-8">
-            <li><Link href="/shop" className="block whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-white hover:text-flicker-indigo">Shop all</Link></li>
-            <li><Link href="/shop?new=1" className="block whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-white hover:text-flicker-indigo">New arrivals</Link></li>
-            <li><Link href="/shop?deals=1" className="flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 font-semibold text-flicker-orange-deep hover:bg-white"><Icon name="tag" className="h-4 w-4" />Deals</Link></li>
-            {categories.length > 0 && <li aria-hidden className="mx-1 h-4 w-px bg-stone-300" />}
-            {categories.map((c) => (
-              <li key={c.id}><Link href={`/shop?category=${c.slug}`} className="block whitespace-nowrap rounded-full px-3 py-1.5 hover:bg-white hover:text-flicker-indigo">{c.name}</Link></li>
-            ))}
-          </ul>
-        </nav>
+        <CategoryNav categories={categories} />
       </header>
     </>
   );
