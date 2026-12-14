@@ -439,6 +439,17 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | Header category row redesigned (`CategoryNav`): no visible scrollbar (swipe, trackpad, keyboard or arrow buttons), faded edges and arrow buttons only when more is hidden, 13 px medium type with more spacing, hover underline that grows from the centre, current page marked in bold with an orange underline (`aria-current`), and scrolled into view. Long names stop at 15 rem with an ellipsis and the full name on hover. Shows **every** active category (it used to show only the first 8); also shown on phones now as a swipeable row. "Shop all", "New arrivals" and "Deals" kept | Completed and verified | Playwright: scrollbar hidden, overflow faded, 63-character name truncated with title, active item visible, no page errors |
 | The homepage "Shop by category" strip no longer shows a scrollbar on phones | Completed | Shared `scrollbar-none` utility |
 
+### Step 32: Shop by Category grid, worldwide shipping strip, footer columns, About us
+
+| Item | Status | Evidence / notes |
+|---|---|---|
+| Header category row (`CategoryNav`, Step 31) removed. The homepage "Shop by Category" section is now a responsive image grid of **every** active category (it used to show 8), each card with image (or branded placeholder), name (2 lines, full name on hover), item count and arrow; 2 columns on phones, 3 on small tablets, 4 on tablets, 6 on desktop; hover lift, reduced-motion respected. Categories remain in the mobile menu and the shop filter chips | Completed and verified | Playwright at 1440, 768 and iPhone 13: 11 categories in 6/4/2 columns, no sideways scroll, no page errors |
+| Top bar "Delivery across Nigeria · fee shown…" replaced by a branded strip: Worldwide Shipping, Secure Order Handling, Delivery Tracking (links to `/track`), orange icons on indigo; stacked on phones, inline from tablet; phone number kept on desktop | Completed and verified | Playwright screenshots; integration test |
+| Footer bottom bar: About us + the 11 policy links in neat columns (2 phone, 3 tablet, 4 desktop) beside the copyright on desktop, copyright below on smaller screens | Completed and verified | Every link returns 200 (integration test) |
+| New `/about` page (facts taken from existing site copy only), added to the sitemap | Completed and verified | 200, integration test |
+| Rejecting optional cookies now just closes the banner; the "Only strictly necessary cookies will be used" confirmation is no longer shown. Consent is still recorded | Completed and verified | Playwright: no toast after reject at all three sizes |
+| Homepage trust cards still mention delivery across Nigeria and international delivery (unchanged; not part of this request) | Not changed | |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |
@@ -451,6 +462,7 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | `npm run test:unit` + `npm run test:integration` (Step 26) | Unit 86 of 86 passed; integration 125 of 125 passed (fresh database `fk_test_c5`, both apps rebuilt). Browser check (Playwright, Admin): SMTP host field is a text input and shows the saved value in full, SMTP_SECURE is a drop-down, all new sections render, no page errors |
 | `npm run test:unit` + `npm run test:integration` (Step 27) | Unit 88 of 88 passed; integration 129 of 129 passed (fresh database `fk_test_c8`; build from the same code). Browser: Admin with no key (button enabled, exact reason, nothing saved); Storefront with a different key (warning shown) |
 | `npm run test:unit` + `npm run test:integration` (Step 28) | Unit 88 of 88 passed; integration 130 of 130 passed (fresh database `fk_test_c9`, both apps rebuilt) |
+| `npm run test:integration` (Step 32) | 138 of 138 passed (fresh database `fk_test_c20`, Storefront rebuilt). Two older header tests were updated for the removed category bar (now checks homepage grid and shop filters). First run `fk_test_c19` failed only those two |
 | `npm run test:integration` (Step 31) | 138 of 138 passed twice in a row (fresh databases `fk_test_c17`, `fk_test_c18`), including a new header/footer test. The kitchen-review browser test timed out once (`fk_test_c16`) on a tab-navigation race in the test; it now waits for navigation to settle |
 | `npm run test:unit` + `npm run test:integration` (Step 30) | Unit 90 of 90 passed; integration 137 of 137 passed (fresh database `fk_test_c14`, both apps rebuilt). Real-browser Turnstile checks against Cloudflare as listed in Step 30 |
 | `npm run test:unit` + `npm run test:integration` (Step 29) | Unit 90 of 90 passed; integration 136 of 136 passed (fresh database `fk_test_c12`; apps built from this code in run `fk_test_c10`), including a Playwright run of the review page (reject, move back, cancelled and confirmed approve, product live on the Storefront, no page errors) |

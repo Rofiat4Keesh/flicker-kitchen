@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 /** Public pages, active products and published policies only. Drafts and private pages are never listed. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const fixed: MetadataRoute.Sitemap = ['/', '/shop', '/contact', '/policies'].map((p) => ({ url: `${SITE_URL}${p === '/' ? '' : p}`, changeFrequency: 'weekly', priority: p === '/' ? 1 : 0.7 }));
+  const fixed: MetadataRoute.Sitemap = ['/', '/shop', '/about', '/contact', '/policies'].map((p) => ({ url: `${SITE_URL}${p === '/' ? '' : p}`, changeFrequency: 'weekly', priority: p === '/' ? 1 : 0.7 }));
   try {
     const [products, policies] = await Promise.all([
       prisma.product.findMany({ where: { status: 'ACTIVE' }, select: { slug: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, take: 5000 }),

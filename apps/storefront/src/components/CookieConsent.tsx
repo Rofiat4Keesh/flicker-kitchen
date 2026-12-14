@@ -59,8 +59,9 @@ export default function CookieConsent() {
       setChoices({ functional: c.functional, analytics: c.analytics, marketing: c.marketing });
       setShowBanner(false);
       window.dispatchEvent(new Event(CONSENT_CHANGED));
-      const text = action === 'ACCEPT_ALL' ? 'All cookies accepted.' : action === 'REJECT_NON_ESSENTIAL' ? 'Only strictly necessary cookies will be used.' : action === 'WITHDRAW' ? 'Consent withdrawn. Only strictly necessary cookies will be used.' : 'Your cookie preferences have been saved.';
-      setMessage({ ok: true, text });
+      // Rejecting optional cookies just closes the banner (no confirmation pop-up).
+      const text = action === 'ACCEPT_ALL' ? 'All cookies accepted.' : action === 'REJECT_NON_ESSENTIAL' ? null : action === 'WITHDRAW' ? 'Consent withdrawn.' : 'Your cookie preferences have been saved.';
+      setMessage(text ? { ok: true, text } : null);
       dialog.current?.close();
     } catch {
       setMessage({ ok: false, text: 'Network error. Your choice was not saved.' });
