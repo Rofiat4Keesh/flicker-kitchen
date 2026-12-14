@@ -96,6 +96,8 @@ describe('storefront: shipping strip, category grid and footer', () => {
     for (const t of ['Worldwide Shipping', 'Secure Order Handling', 'Delivery Tracking']) assert.match(strip, new RegExp(t), t);
     assert.match(strip, /href="\/track"/, 'Delivery Tracking opens order tracking');
     assert.doesNotMatch(home, /Delivery across Nigeria · fee shown/);
+    assert.match(home, />Worldwide shipping</, 'trust card reflects worldwide shipping');
+    assert.doesNotMatch(home, /Delivery across Nigeria/, 'no Nigeria-only wording on the homepage');
     assert.doesNotMatch(home, /data-testid="category-nav"/, 'no horizontal category row in the header');
     const grid = home.match(/<ul[^>]*data-testid="category-grid"[\s\S]*?<\/ul>/)?.[0] ?? '';
     assert.match(home, /Shop by Category/);

@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { alternates: { canonical: '/' } };
 
 const TRUST: [IconName, string, string][] = [
-  ['truck', 'Delivery across Nigeria', 'From ₦4,000 in Lagos, shown at checkout. International delivery too'],
+  ['globe', 'Worldwide shipping', 'Across Nigeria and abroad. Fee shown at checkout or confirmed before you pay'],
   ['shield', 'Nothing charged online', 'Your order is confirmed with you before you pay'],
   ['phone', 'Real people to help', '+234 907 129 1351 · contact@flickerkitchensyn.com'],
   ['tag', 'Clear naira prices', 'Other currencies shown as estimates'],
