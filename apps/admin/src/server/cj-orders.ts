@@ -51,14 +51,17 @@ export const SUPPLIER_ORDER_LABEL: Record<SupplierOrderStatus, string> = {
 // ---------------------------------------------------------------------------
 
 const orderInclude = {
-  items: { include: { product: { select: { id: true, supplierId: true, supplierSku: true, supplierVariantId: true, name: true } } } },
+  items: { include: { product: { select: { id: true, supplierId: true, supplierSku: true, supplierVariantId: true, name: true } }, variant: { select: { id: true, supplierSku: true, supplierVariantId: true } } } },
 } satisfies Prisma.OrderInclude;
 type OrderWithItems = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
+
+/** CJ mapping of an order line: the chosen variant's own, else the product's (products without variants). */
+const cjRef = (i: OrderWithItems['items'][number]) => (i.variantId ? i.variant ?? { supplierSku: null, supplierVariantId: null } : i.product);
 
 type Address = { fullName?: string; line1?: string; line2?: string | null; city?: string; state?: string; postalCode?: string | null; country?: string };
 
 function cjItems(order: OrderWithItems, supplierId: string) {
-  return order.items.filter((i) => i.product.supplierId === supplierId && i.product.supplierSku);
+  return order.items.filter((i) => i.product.supplierId === supplierId && cjRef(i).supplierSku);
 }
 
 /** Why this order cannot be approved now, or null. Checked again inside the approval transaction. */
@@ -88,7 +91,7 @@ export async function getCjOrderPanel(orderId: string) {
   if (!items.length) return null;
   const supplierOrder = await prisma.supplierOrder.findUnique({ where: { orderId_supplierId: { orderId, supplierId: supplier.id } } });
   return {
-    items: items.map((i) => ({ id: i.id, name: i.productName, quantity: i.quantity, sku: i.product.supplierSku })),
+    items: items.map((i) => ({ id: i.id, name: i.productName, quantity: i.quantity, sku: cjRef(i).supplierSku })),
     supplierOrder,
     block: supplierOrder ? null : approvalBlock(order, items.length),
     mode: cjOrderMode(),
@@ -216,11 +219,13 @@ async function findCjOrder(id: string): Promise<CjDetail | null> {
 }
 
 async function variantId(item: OrderWithItems['items'][number]): Promise<string> {
-  if (item.product.supplierVariantId) return item.product.supplierVariantId;
-  const p = await getCjProduct({ variantSku: item.product.supplierSku! });
-  const v = p.variants.find((x) => x.sku === item.product.supplierSku);
-  if (!v) throw new ServiceError(409, `"${item.productName}" is no longer offered by CJdropshipping (${item.product.supplierSku}).`);
-  await prisma.product.update({ where: { id: item.product.id }, data: { supplierVariantId: v.vid } });
+  const ref = cjRef(item);
+  if (ref.supplierVariantId) return ref.supplierVariantId;
+  const p = await getCjProduct({ variantSku: ref.supplierSku! });
+  const v = p.variants.find((x) => x.sku === ref.supplierSku);
+  if (!v) throw new ServiceError(409, `"${item.productName}" is no longer offered by CJdropshipping (${ref.supplierSku}).`);
+  if (item.variant) await prisma.productVariant.update({ where: { id: item.variant.id }, data: { supplierVariantId: v.vid } });
+  else await prisma.product.update({ where: { id: item.product.id }, data: { supplierVariantId: v.vid } });
   return v.vid;
 }
 

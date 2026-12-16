@@ -10,6 +10,6 @@ export const GET = withAdmin<P>('inventory:manage', async ({ params }) => NextRe
 
 /** Adjust stock: { mode: 'increment' | 'decrement' | 'set', quantity, note? } — recorded as a stock movement. */
 export const POST = withAdmin<P>('inventory:manage', async ({ req, params, admin }) => {
-  const { mode, quantity, note } = stockAdjustInput.parse(await readJson(req));
-  return NextResponse.json({ data: await adjustStock(params.productId, mode, quantity, admin, note) });
+  const { mode, quantity, note, variantId } = stockAdjustInput.parse(await readJson(req));
+  return NextResponse.json({ data: await adjustStock(params.productId, mode, quantity, admin, note, variantId) });
 });

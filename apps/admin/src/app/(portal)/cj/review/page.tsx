@@ -61,7 +61,7 @@ export default async function KitchenReviewPage({ searchParams }: { searchParams
       <div className="mb-6 space-y-3">
         {!configured && <Notice tone="warn"><span data-testid="kitchen-not-configured">CJdropshipping is not connected yet.</span> Once your DevOps engineer adds <code>CJ_API_KEY</code> to the Admin service in Coolify (or saves it in API &amp; Integrations) and redeploys, kitchen utensils can be found here, and the scheduled automation adds new ones to this list on every run.</Notice>}
         {!rate && <Notice tone="warn">No USD exchange rate is recorded: <Link className="fk-link" href="/currency">record one on the Currency page</Link> before approving (CJ prices are in US dollars).</Notice>}
-        <Notice>Only products in the CJ categories chosen below are listed, and each product is checked again against them before it is published. Approving imports up to {MAX_VARIANTS_PER_APPROVAL} variants (colours, sizes) of a product, each as its own shop product; open “Details and variants” to import single variants instead.</Notice>
+        <Notice>Only products in the CJ categories chosen below are listed, and each product is checked again against them before it is published. Approving imports up to {MAX_VARIANTS_PER_APPROVAL} variants (colours, sizes) of a product as one shop product, where customers choose the option; open “Details and variants” to import single variants instead.</Notice>
       </div>
 
       <details className="fk-card mb-6" open={selection.source !== 'saved'}>

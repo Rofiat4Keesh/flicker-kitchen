@@ -68,7 +68,7 @@ export const checkoutInput = z.object({
   saveAddress: z.boolean().optional(),
   note: optional(500),
   acceptTerms: z.literal(true, 'Please confirm you have read the terms.'),
-  items: z.array(z.object({ productId: z.string().trim().min(1).max(64), quantity: z.coerce.number().int().min(1).max(MAX_QTY_PER_LINE) })).min(1, 'Your cart is empty.').max(50),
+  items: z.array(z.object({ productId: z.string().trim().min(1).max(64), variantId: z.string().trim().min(1).max(64).nullable().optional(), quantity: z.coerce.number().int().min(1).max(MAX_QTY_PER_LINE) })).min(1, 'Your cart is empty.').max(50),
 });
 
 export const trackInput = z.object({ orderNumber: z.string().trim().toUpperCase().min(6).max(40), email });

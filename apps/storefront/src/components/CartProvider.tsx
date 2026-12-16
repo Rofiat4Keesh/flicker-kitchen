@@ -8,7 +8,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
  * can change what a customer pays. For signed-in customers the wishlist is also saved to their
  * account: on load the local and saved lists are merged, and every change is saved.
  */
-export type CartItem = { productId: string; quantity: number };
+export type CartItem = { productId: string; variantId?: string; quantity: number };
+
+/** One line per product and chosen variant: "productId" or "productId:variantId". */
+export const cartKey = (i: { productId: string; variantId?: string | null }) => (i.variantId ? `${i.productId}:${i.variantId}` : i.productId);
 
 const CART_KEY = 'fk_cart_v1';
 const WISH_KEY = 'fk_wishlist_v1';
@@ -18,9 +21,13 @@ type Ctx = {
   ready: boolean;
   items: CartItem[];
   count: number;
-  add: (productId: string, quantity?: number) => void;
-  setQuantity: (productId: string, quantity: number) => void;
-  remove: (productId: string) => void;
+  /** Adds a product, or one variant of it, to the cart. */
+  add: (productId: string, quantity?: number, variantId?: string | null) => void;
+  /** Quantity and removal take the line key (see cartKey); for products without variants that is the product id. */
+  setQuantity: (key: string, quantity: number) => void;
+  remove: (key: string) => void;
+  /** A line whose product was grouped into another product follows it to that variant. */
+  move: (fromKey: string, to: { productId: string; variantId: string }) => void;
   clear: () => void;
   wishlist: string[];
   toggleWish: (productId: string) => void;
@@ -41,7 +48,7 @@ function cleanItems(v: unknown): CartItem[] {
   if (!Array.isArray(v)) return [];
   return v
     .filter((i) => i && typeof i.productId === 'string' && Number.isInteger(i.quantity) && i.quantity > 0)
-    .map((i) => ({ productId: i.productId.slice(0, 64), quantity: Math.min(MAX_QTY, i.quantity) }))
+    .map((i) => ({ productId: i.productId.slice(0, 64), ...(typeof i.variantId === 'string' && i.variantId ? { variantId: i.variantId.slice(0, 64) } : {}), quantity: Math.min(MAX_QTY, i.quantity) }))
     .slice(0, 50);
 }
 
@@ -111,25 +118,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(t);
   }, [wishlist, signedIn]);
 
-  const add = useCallback((productId: string, quantity = 1) => {
+  const add = useCallback((productId: string, quantity = 1, variantId?: string | null) => {
+    const key = cartKey({ productId, variantId });
     setItems((prev) => {
-      const found = prev.find((i) => i.productId === productId);
-      if (found) return prev.map((i) => (i.productId === productId ? { ...i, quantity: Math.min(MAX_QTY, i.quantity + quantity) } : i));
-      return [...prev, { productId, quantity: Math.min(MAX_QTY, quantity) }];
+      const found = prev.find((i) => cartKey(i) === key);
+      if (found) return prev.map((i) => (cartKey(i) === key ? { ...i, quantity: Math.min(MAX_QTY, i.quantity + quantity) } : i));
+      return [...prev, { productId, ...(variantId ? { variantId } : {}), quantity: Math.min(MAX_QTY, quantity) }];
     });
   }, []);
-  const setQuantity = useCallback((productId: string, quantity: number) => {
-    setItems((prev) => (quantity <= 0 ? prev.filter((i) => i.productId !== productId) : prev.map((i) => (i.productId === productId ? { ...i, quantity: Math.min(MAX_QTY, quantity) } : i))));
+  const setQuantity = useCallback((key: string, quantity: number) => {
+    setItems((prev) => (quantity <= 0 ? prev.filter((i) => cartKey(i) !== key) : prev.map((i) => (cartKey(i) === key ? { ...i, quantity: Math.min(MAX_QTY, quantity) } : i))));
   }, []);
-  const remove = useCallback((productId: string) => setItems((prev) => prev.filter((i) => i.productId !== productId)), []);
+  const remove = useCallback((key: string) => setItems((prev) => prev.filter((i) => cartKey(i) !== key)), []);
+  const move = useCallback((fromKey: string, to: { productId: string; variantId: string }) => {
+    setItems((prev) => {
+      const from = prev.find((i) => cartKey(i) === fromKey);
+      if (!from) return prev;
+      const rest = prev.filter((i) => cartKey(i) !== fromKey);
+      const key = cartKey(to);
+      const found = rest.find((i) => cartKey(i) === key);
+      if (found) return rest.map((i) => (cartKey(i) === key ? { ...i, quantity: Math.min(MAX_QTY, i.quantity + from.quantity) } : i));
+      return [...rest, { ...to, quantity: from.quantity }];
+    });
+  }, []);
   const clear = useCallback(() => setItems([]), []);
   const toggleWish = useCallback((productId: string) => {
     setWishlist((prev) => (prev.includes(productId) ? prev.filter((x) => x !== productId) : [...prev, productId]));
   }, []);
 
   const value = useMemo<Ctx>(
-    () => ({ ready, items, count: items.reduce((n, i) => n + i.quantity, 0), add, setQuantity, remove, clear, wishlist, toggleWish }),
-    [ready, items, add, setQuantity, remove, clear, wishlist, toggleWish],
+    () => ({ ready, items, count: items.reduce((n, i) => n + i.quantity, 0), add, setQuantity, remove, move, clear, wishlist, toggleWish }),
+    [ready, items, add, setQuantity, remove, move, clear, wishlist, toggleWish],
   );
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

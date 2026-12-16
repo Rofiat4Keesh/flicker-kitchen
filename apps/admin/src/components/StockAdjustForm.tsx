@@ -3,9 +3,11 @@ import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from './api-client';
 
-export default function StockAdjustForm({ productId, productName }: { productId: string; productName: string }) {
+/** Stock adjustment for a product, or, for a product with options, for the chosen variant. */
+export default function StockAdjustForm({ productId, productName, variants }: { productId: string; productName: string; variants?: { id: string; label: string; stock: number }[] }) {
   const router = useRouter();
   const id = useId();
+  const [variantId, setVariantId] = useState(variants?.[0]?.id ?? '');
   const [mode, setMode] = useState<'increment' | 'decrement' | 'set'>('increment');
   const [qty, setQty] = useState('');
   const [note, setNote] = useState('');
@@ -16,7 +18,7 @@ export default function StockAdjustForm({ productId, productName }: { productId:
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const res = await api<{ stockQuantity: number }>(`/inventory/${productId}`, { json: { mode, quantity: Number(qty), note: note || undefined } });
+    const res = await api<{ stockQuantity: number }>(`/inventory/${productId}`, { json: { mode, quantity: Number(qty), note: note || undefined, ...(variants?.length ? { variantId } : {}) } });
     setBusy(false);
     if (!res.ok) return setMsg({ ok: false, text: res.fieldErrors?.quantity?.join(' ') ?? res.error });
     setQty('');
@@ -26,6 +28,14 @@ export default function StockAdjustForm({ productId, productName }: { productId:
 
   return (
     <form onSubmit={onSubmit} className="flex flex-wrap items-center gap-2" aria-label={`Adjust stock for ${productName}`}>
+      {variants?.length ? (
+        <>
+          <label htmlFor={`${id}-variant`} className="sr-only">Variant</label>
+          <select id={`${id}-variant`} className="fk-input w-auto py-1.5" value={variantId} onChange={(e) => setVariantId(e.target.value)} data-testid="stock-variant">
+            {variants.map((v) => <option key={v.id} value={v.id}>{v.label} (now {v.stock})</option>)}
+          </select>
+        </>
+      ) : null}
       <label htmlFor={`${id}-mode`} className="sr-only">Adjustment type</label>
       <select id={`${id}-mode`} className="fk-input w-auto py-1.5" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
         <option value="increment">Add</option>

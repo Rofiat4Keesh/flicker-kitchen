@@ -34,7 +34,9 @@ const CJ_SUPPLIER_NAME = 'CJdropshipping';
  * Asks the Admin service (which holds the CJ connection) for CJ's freight for these items. Any failure
  * is "UNAVAILABLE" for the given items, so staff confirm the fee; nothing is guessed.
  */
-export async function fetchCjFreight(items: { productId: string; quantity: number }[], country: string): Promise<CjFreight> {
+export type ShipRef = { productId: string; variantId?: string | null; quantity: number };
+
+export async function fetchCjFreight(items: ShipRef[], country: string): Promise<CjFreight> {
   const base = (process.env.ADMIN_INTERNAL_URL || 'http://127.0.0.1:3001').replace(/\/+$/, '');
   try {
     const res = await fetch(`${base}/admin/api/public/cj-freight`, {
@@ -48,11 +50,34 @@ export async function fetchCjFreight(items: { productId: string; quantity: numbe
   return { status: 'UNAVAILABLE', productIds: items.map((i) => i.productId) };
 }
 
+/** Weight, size and supplier mapping of each cart line: the chosen variant's own, else the product's. */
+async function shipData(items: ShipRef[], db: Db) {
+  const variantIds = items.map((i) => i.variantId).filter((v): v is string => !!v);
+  const products = await db.product.findMany({
+    where: { id: { in: items.map((i) => i.productId) }, status: 'ACTIVE' },
+    select: {
+      id: true, name: true, priceCurrency: true, weightKg: true, lengthCm: true, widthCm: true, heightCm: true, supplierName: true, supplierVariantId: true,
+      variants: { where: { id: { in: variantIds } }, select: { id: true, weightKg: true, lengthCm: true, widthCm: true, heightCm: true, supplierVariantId: true } },
+    },
+  });
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return items.map((i) => {
+    const p = byId.get(i.productId);
+    if (!p) return { item: i, p: null };
+    const v = i.variantId ? p.variants.find((x) => x.id === i.variantId) ?? null : null;
+    const dims = v && v.lengthCm && v.widthCm && v.heightCm ? v : p;
+    return {
+      item: i, p,
+      name: p.name,
+      weightKg: n(v?.weightKg ?? null) ?? n(p.weightKg), lengthCm: n(dims.lengthCm), widthCm: n(dims.widthCm), heightCm: n(dims.heightCm),
+      cj: p.supplierName === CJ_SUPPLIER_NAME && !!(v ? v.supplierVariantId : p.supplierVariantId),
+    };
+  });
+}
+
 /** Items of a cart that CJdropshipping ships straight to the customer. */
-export async function cjItemsOf(items: { productId: string; quantity: number }[], db: Db = prisma) {
-  const cj = await db.product.findMany({ where: { id: { in: items.map((i) => i.productId) }, supplierName: CJ_SUPPLIER_NAME, supplierVariantId: { not: null } }, select: { id: true } });
-  const ids = new Set(cj.map((p) => p.id));
-  return items.filter((i) => ids.has(i.productId));
+export async function cjItemsOf(items: ShipRef[], db: Db = prisma) {
+  return (await shipData(items, db)).filter((d) => d.p && d.cj).map((d) => d.item);
 }
 
 /** Active zones (all are read; there are few). */
@@ -79,28 +104,21 @@ export function internationalCouriers(db: Db = prisma) {
  * destinations use the zone listing the country, else the "all other countries" zone (the provisional
  * rate); with neither, staff send a quotation ("quotation requested").
  */
-export async function shippingForCart(items: { productId: string; quantity: number }[], dest: Destination, option: DeliveryOption = 'STANDARD', db: Db = prisma, pre: { cjFreight?: CjFreight } = {}): Promise<CartShipping> {
+export async function shippingForCart(items: ShipRef[], dest: Destination, option: DeliveryOption = 'STANDARD', db: Db = prisma, pre: { cjFreight?: CjFreight } = {}): Promise<CartShipping> {
   const country = dest.country || HOME_COUNTRY;
   const international = country !== HOME_COUNTRY;
-  const [zones, products, settings] = await Promise.all([
-    activeZones(db),
-    db.product.findMany({ where: { id: { in: items.map((i) => i.productId) }, status: 'ACTIVE' }, select: { id: true, name: true, priceCurrency: true, weightKg: true, lengthCm: true, widthCm: true, heightCm: true, supplierName: true, supplierVariantId: true } }),
-    shippingSettings(db),
-  ]);
+  const [zones, lines, settings] = await Promise.all([activeZones(db), shipData(items, db), shippingSettings(db)]);
   if (international && !destinationCountries(settings.international).some((c) => c.code === country)) {
     throw new HttpError(400, 'We do not deliver to this country.', { 'address.country': ['We do not deliver to this country.'] });
   }
-  const byId = new Map(products.map((p) => [p.id, p]));
   // CJ items (management decision, 10 Dec 2026): charged CJ's own freight to the customer's country;
-  // every other item keeps the shop's zone fee.
-  const cjItems = items.filter((i) => { const p = byId.get(i.productId); return p && p.supplierName === CJ_SUPPLIER_NAME && p.supplierVariantId; });
-  const cjIds = new Set(cjItems.map((i) => i.productId));
+  // every other item keeps the shop's zone fee. A variant uses its own weight, size and CJ mapping.
+  const cjItems = lines.filter((l) => l.p && l.cj).map((l) => l.item);
   const cj: CjFreight = cjItems.length ? pre.cjFreight ?? (await fetchCjFreight(cjItems, country)) : { status: 'NONE' };
   const shipItems: ShipItem[] = [];
-  for (const i of items) {
-    const p = byId.get(i.productId);
-    if (!p || cjIds.has(i.productId)) continue;
-    shipItems.push({ quantity: i.quantity, name: p.name, weightKg: n(p.weightKg), lengthCm: n(p.lengthCm), widthCm: n(p.widthCm), heightCm: n(p.heightCm) });
+  for (const l of lines) {
+    if (!l.p || l.cj) continue;
+    shipItems.push({ quantity: l.item.quantity, name: l.name!, weightKg: l.weightKg ?? null, lengthCm: l.lengthCm ?? null, widthCm: l.widthCm ?? null, heightCm: l.heightCm ?? null });
   }
   const zone = international ? zoneForCountry(zones, country) : zoneForState(zones, dest.state);
   const expressBase = zone && zone.expressEnabled && zone.expressBaseFee !== null ? n(zone.expressBaseFee) : null;

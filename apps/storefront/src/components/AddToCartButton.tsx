@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useCart } from './CartProvider';
 
-export default function AddToCartButton({ productId, productName, quantity = 1, large }: { productId: string; productName: string; quantity?: number; large?: boolean }) {
+export default function AddToCartButton({ productId, variantId, productName, quantity = 1, large }: { productId: string; variantId?: string | null; productName: string; quantity?: number; large?: boolean }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
   const size = large ? 'px-7 py-3.5 text-base' : 'px-5 py-2.5 text-sm';
@@ -12,7 +12,7 @@ export default function AddToCartButton({ productId, productName, quantity = 1, 
       <button
         type="button"
         onClick={() => {
-          add(productId, quantity);
+          add(productId, quantity, variantId);
           setAdded(true);
           window.setTimeout(() => setAdded(false), 2500);
         }}

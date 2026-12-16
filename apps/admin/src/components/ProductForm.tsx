@@ -21,7 +21,7 @@ export const emptyProduct: ProductFormValues = {
   supplierId: '', dispatchLocationId: '', hsCode: '', originCountry: '',
 };
 
-export default function ProductForm({ productId, initial, categories, supplierOptions = { suppliers: [], locations: [] } }: { productId?: string; initial: ProductFormValues; categories: { id: string; name: string; isActive: boolean }[]; supplierOptions?: SupplierOptions }) {
+export default function ProductForm({ productId, initial, categories, supplierOptions = { suppliers: [], locations: [] }, hasVariants = false }: { hasVariants?: boolean; productId?: string; initial: ProductFormValues; categories: { id: string; name: string; isActive: boolean }[]; supplierOptions?: SupplierOptions }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -84,22 +84,23 @@ export default function ProductForm({ productId, initial, categories, supplierOp
               <option key={c.id} value={c.id}>{c.name}{c.isActive ? '' : ' (inactive)'}</option>
             ))}
           </SelectField>
-          <TextField label="SKU" maxLength={64} {...text('sku')} />
+          {hasVariants ? <TextField label="SKU" readOnly value="" placeholder="Set per variant" hint="Each variant has its own SKU (Options and variants)." /> : <TextField label="SKU" maxLength={64} {...text('sku')} />}
         </div>
       </section>
 
       <section className="fk-card space-y-4" aria-labelledby="pf-pricing">
         <h2 id="pf-pricing" className="text-lg font-semibold text-flicker-indigo">Pricing &amp; stock</h2>
+        {hasVariants && <p className="rounded-xl bg-flicker-grey/60 px-3 py-2 text-sm text-flicker-indigo" data-testid="variant-pricing-note">This product has options. Price, compare-at price, stock, SKU and supplier mapping are set per variant under Options and variants; the values here follow them (lowest price, total stock).</p>}
         <div className="grid gap-4 sm:grid-cols-3">
-          <TextField label="Price" required inputMode="decimal" placeholder="e.g. 42500" {...text('priceAmount')} />
+          <TextField label="Price" required inputMode="decimal" placeholder="e.g. 42500" {...text('priceAmount')} readOnly={hasVariants} />
           <SelectField label="Currency" {...text('priceCurrency')}>
             <option value="NGN">NGN (₦)</option>
             <option value="USD">USD ($)</option>
           </SelectField>
-          <TextField label="Compare-at price" inputMode="decimal" hint="Optional original price, shown as a saving." {...text('compareAtAmount')} />
+          <TextField label="Compare-at price" inputMode="decimal" hint="Optional original price, shown as a saving." {...text('compareAtAmount')} readOnly={hasVariants} />
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
-          <TextField label="Stock quantity" type="number" min={0} max={1000000} step={1} {...text('stockQuantity')} />
+          <TextField label="Stock quantity" type="number" min={0} max={1000000} step={1} {...text('stockQuantity')} readOnly={hasVariants} />
         </div>
       </section>
 
@@ -122,6 +123,7 @@ export default function ProductForm({ productId, initial, categories, supplierOp
         <h2 id="pf-shipping" className="text-lg font-semibold text-flicker-indigo">Shipping</h2>
         <p className="text-sm text-stone-600">Packed weight and size, used with the delivery zones to calculate the delivery fee. Without a weight, the fee is confirmed with the customer by hand.</p>
         <div className="grid gap-4 sm:grid-cols-4">
+          {hasVariants && <p className="sm:col-span-4 text-xs text-stone-500">Variants with their own weight and size use those; these values are the fallback.</p>}
           <TextField label="Weight (kg)" inputMode="decimal" placeholder="e.g. 1.2" {...text('weightKg')} />
           <TextField label="Length (cm)" inputMode="decimal" {...text('lengthCm')} />
           <TextField label="Width (cm)" inputMode="decimal" {...text('widthCm')} />
@@ -142,7 +144,7 @@ export default function ProductForm({ productId, initial, categories, supplierOp
             {supplierOptions.locations.filter((l) => (l.isActive || l.id === v.dispatchLocationId) && (!v.supplierId || !l.supplierId || l.supplierId === v.supplierId)).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </SelectField>
           {!v.supplierId && <TextField label="Supplier name (free text)" maxLength={200} {...text('supplierName')} />}
-          <TextField label="Supplier SKU" maxLength={100} {...text('supplierSku')} />
+          {hasVariants ? <TextField label="Supplier SKU" readOnly value="" placeholder="Set per variant" /> : <TextField label="Supplier SKU" maxLength={100} {...text('supplierSku')} />}
           <TextField label="HS code (customs, optional)" maxLength={14} placeholder="e.g. 7323.93" {...text('hsCode')} />
           <TextField label="Country of origin (ISO code, optional)" maxLength={2} placeholder="e.g. CN" {...text('originCountry')} />
         </div>
