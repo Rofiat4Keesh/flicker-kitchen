@@ -287,14 +287,6 @@ describe('CJdropshipping integration (mock API)', () => {
 });
 
 describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mock API, CJ sandbox mode)', () => {
-  // These tests cover the approval gate, so automatic ordering (on by default) is switched off first;
-  // the last test switches it back on.
-  before(async () => {
-    const sa = await loginAs('SUPER_ADMIN');
-    const r = await call('/api/cj/settings', { cookie: sa.cookie, method: 'PUT', json: { autoOrder: false } });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.body.data.autoOrder, false);
-  });
   // Clearly-marked fixtures in the disposable test database. paymentTestMode=true is an MPGS TEST payment;
   // paymentTestMode=false stands in for a verified payment so the customer-facing steps can be checked.
   async function cjOrder(opts: { paid?: boolean; testPayment?: boolean; qty?: number } = {}) {
@@ -493,7 +485,7 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } });
     const body = await res.json();
     assert.equal(res.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ kitchen utensils', 'Automatic supplier ordering', 'CJ order status and tracking', 'Email retries']);
+    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ kitchen utensils', 'CJ order status and tracking', 'Email retries']);
     assert.equal(state.createCalls, c0, 'automation never creates CJ orders');
     assert.equal(await prisma.supplierOrder.count({ where: { orderId: waiting.id } }), 0, 'the unapproved order is still waiting');
     assert.equal((await prisma.shipment.findFirstOrThrow({ where: { orderId: shipped.id } })).trackingNumber, 'CJAUTOTRACK9');
@@ -503,31 +495,31 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     assert.doesNotMatch(integ.body, new RegExp(process.env.AUTOMATION_SECRET!));
   });
 
-  test('automatic supplier ordering: only Super Admin/Admin can switch it; when on, paid orders are sent once without an admin; test payments never become live orders', async () => {
-    const fin = await loginAs('FINANCE_MANAGER');
-    assert.equal((await call('/api/cj/settings', { cookie: fin.cookie, method: 'PUT', json: { autoOrder: true } })).status, 403);
+  test('no automatic supplier ordering: paid orders are never sent to CJ without an admin, and it cannot be switched on', async () => {
     const sa = await loginAs('SUPER_ADMIN');
-    assert.equal((await call('/api/cj/settings', { cookie: sa.cookie, method: 'PUT', json: { autoOrder: true } })).status, 200);
-    const o = await cjOrder({ testPayment: true });
-    const unpaid = await cjOrder({ paid: false });
+    const on = await call('/api/cj/settings', { cookie: sa.cookie, method: 'PUT', json: { autoOrder: true } });
+    assert.equal(on.status, 400, 'automatic ordering cannot be switched on');
+    assert.match(JSON.stringify(on.body), /needs an admin to approve/);
+    // Even an old stored "on" value is ignored.
+    const stored = await prisma.storeSetting.findUnique({ where: { key: 'cj.settings' } });
+    const value = { ...((stored?.value as object) ?? {}), autoOrder: true };
+    await prisma.storeSetting.upsert({ where: { key: 'cj.settings' }, create: { key: 'cj.settings', value, updatedByName: 'test' }, update: { value } });
+    const paid = await cjOrder({ testPayment: true });
     const c0 = state.createCalls;
-    const url = `${STOREFRONT_URL}/admin/api/automation/run`;
-    const run = () => fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } }).then((r) => r.json());
+    const run = () => fetch(`${STOREFRONT_URL}/admin/api/automation/run`, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } }).then((r) => r.json());
     const body = await run();
-    const step = body.data.steps.find((x: { name: string }) => x.name === 'Automatic supplier ordering');
-    assert.match(step.detail, /sent to CJ/);
-    const so = await prisma.supplierOrder.findFirstOrThrow({ where: { orderId: o.id } });
-    assert.equal(so.approvedByName, 'Automatic supplier ordering');
-    assert.equal(so.sandbox, true, 'sandbox mode: simulated CJ order');
-    assert.equal(await prisma.supplierOrder.count({ where: { orderId: unpaid.id } }), 0, 'unpaid orders are never sent');
-    const after1 = state.createCalls;
-    assert.ok(after1 > c0);
-    await run();
-    assert.equal(await prisma.supplierOrder.count({ where: { orderId: o.id } }), 1, 'never sent twice');
-    const audit = await prisma.adminAuditLog.findFirst({ where: { action: 'cj.order.approve', entityId: o.id } });
-    assert.match(audit?.summary ?? '', /approved for CJdropshipping/);
+    assert.ok(!body.data.steps.some((x: { name: string }) => /Automatic supplier ordering/.test(x.name)));
+    await new Promise((r) => setTimeout(r, 1500));
+    assert.equal(state.createCalls, c0, 'nothing sent to CJ');
+    assert.equal(await prisma.supplierOrder.count({ where: { orderId: paid.id } }), 0, 'the paid order waits for an admin');
     const page = await call('/cj', { cookie: sa.cookie });
-    assert.match(String(page.body), /cj-auto-on/);
+    assert.match(String(page.body), /cj-admin-approval/);
+    assert.doesNotMatch(String(page.body), /cj-auto-toggle|Turn on automatic ordering/);
+    // The admin approves: only now is the order sent.
+    const ok = await call(`/api/orders/${paid.id}/cj`, { cookie: sa.cookie, method: 'POST', json: { action: 'approve' } });
+    assert.ok(ok.status < 300, JSON.stringify(ok.body));
+    assert.equal((await prisma.supplierOrder.findFirstOrThrow({ where: { orderId: paid.id } })).approvedByName, sa.user.name);
+    assert.ok(state.createCalls > c0);
   });
 });
 

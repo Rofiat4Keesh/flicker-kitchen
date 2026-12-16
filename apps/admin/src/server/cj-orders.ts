@@ -2,10 +2,10 @@
  * CJdropshipping supplier orders: approval-gated, direct-to-customer.
  *
  * Safety rules (management decision):
- *  - Only PAID customer orders are ever sent to CJ. Either an admin with `supplierOrders:approve` approves
- *    them, or, while "Automatic supplier ordering" is on (owner instruction, 10 Dec 2026), the Admin server
- *    approves them itself within a few minutes of payment (autoApproveCjOrders). Every approval rule below
- *    (paid, address, live mode needs a real payment) applies to both paths.
+ *  - Only PAID customer orders are ever sent to CJ, and only after an admin with `supplierOrders:approve`
+ *    approves them (owner instruction, 16 Dec 2026: "the admin will approve before payment goes to the
+ *    reseller"). Nothing (no scheduled task, timer or setting) sends or pays a supplier order without that
+ *    approval. Automatic supplier ordering was removed.
  *  - One CJ order per customer order: a unique (order, supplier) record is created at approval inside
  *    a row lock, and every send first claims the record with a conditional update, so a double click,
  *    two admins or a retry can never create two CJ orders. The order number sent to CJ is fixed per
@@ -454,41 +454,5 @@ async function applyToShipment(
   if (tracking && tracking !== sh.trackingNumber) {
     await updateShipment(so.orderId, sh.id, { trackingNumber: tracking, carrierName }, actor);
     await prisma.orderEvent.create({ data: { orderId: so.orderId, type: 'TRACKING_UPDATED', message: `Tracking number for your parcel: ${tracking}${carrierName ? ` (${carrierName})` : ''}.`, actor: 'SYSTEM', actorName: actor.name } });
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Automatic supplier ordering
-// ---------------------------------------------------------------------------
-
-export const AUTO_ORDER_ACTOR: AuditActor = { id: null, name: 'Automatic supplier ordering' };
-const AUTO_BATCH = 10;
-let autoRunning = false;
-
-/**
- * Sends paid orders that are waiting for CJ, when automatic ordering is on. Uses the same approveCjOrder
- * path as an admin (row lock, one CJ order per order, approval rules), so it can run alongside manual
- * approvals and repeated runs never duplicate an order. Orders the rules refuse stay in the queue for staff.
- */
-export async function autoApproveCjOrders(): Promise<{ enabled: boolean; sent: number; skipped: { orderNumber: string; reason: string }[] }> {
-  const { autoOrder } = await getCjSettings();
-  if (!autoOrder || !cjConfigured()) return { enabled: autoOrder, sent: 0, skipped: [] };
-  if (autoRunning) return { enabled: true, sent: 0, skipped: [] };
-  autoRunning = true;
-  try {
-    const { awaiting } = await listCjOrderQueue();
-    let sent = 0;
-    const skipped: { orderNumber: string; reason: string }[] = [];
-    for (const o of awaiting.slice(0, AUTO_BATCH)) {
-      try {
-        await approveCjOrder(o.id, AUTO_ORDER_ACTOR);
-        sent++;
-      } catch (e) {
-        skipped.push({ orderNumber: o.orderNumber, reason: e instanceof Error ? e.message : 'failed' });
-      }
-    }
-    return { enabled: true, sent, skipped };
-  } finally {
-    autoRunning = false;
   }
 }
