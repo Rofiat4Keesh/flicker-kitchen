@@ -13,7 +13,7 @@ export const maxDuration = 30;
  */
 const schema = z.object({
   country: z.string().regex(/^[A-Za-z]{2}$/),
-  items: z.array(z.object({ productId: z.string().min(1).max(64), quantity: z.number().int().min(1).max(999) })).min(1).max(50),
+  items: z.array(z.object({ productId: z.string().min(1).max(64), variantId: z.string().min(1).max(64).nullable().optional(), quantity: z.number().int().min(1).max(999) })).min(1).max(50),
 });
 const limiter = new RateLimiter(60, 60_000);
 

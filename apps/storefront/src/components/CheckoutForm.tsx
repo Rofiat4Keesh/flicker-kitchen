@@ -77,7 +77,7 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
           idempotencyKey, displayCurrency: display, ...contact, note: note || undefined, saveAddress, acceptTerms: accept,
           address: { ...addr, fullName: addr.fullName.trim() || `${contact.firstName} ${contact.lastName}`.trim(), line2: addr.line2 || undefined, postalCode: addr.postalCode || undefined, country: addr.country || 'NG' },
           deliveryOption: ship?.option ?? 'STANDARD', preferredCourier: international && courier ? courier : undefined,
-          items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          items: items.map((i) => ({ productId: i.productId, ...(i.variantId ? { variantId: i.variantId } : {}), quantity: i.quantity })),
           turnstileToken: ts.token,
         },
       });
@@ -163,9 +163,9 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
         <h2 id="sum" className="text-lg font-bold text-flicker-indigo">Order summary</h2>
         <ul className="divide-y divide-stone-100">
           {lines.map((l) => (
-            <li key={l.productId} className="flex gap-3 py-3 text-sm">
+            <li key={l.key} className="flex gap-3 py-3 text-sm">
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-flicker-grey">{l.image && <Image src={l.image} alt={l.imageAlt} fill sizes="56px" className="object-cover" />}</div>
-              <div className="flex-1"><p className="font-medium text-stone-900">{l.name}</p><p className="text-stone-500">Qty {l.quantity}{!l.available && <span className="ml-2 font-semibold text-[#9a4528]">Not enough stock</span>}</p></div>
+              <div className="flex-1"><p className="font-medium text-stone-900">{l.name}</p>{l.variantLabel && <p className="text-stone-500">{l.variantLabel}</p>}<p className="text-stone-500">Qty {l.quantity}{!l.available && <span className="ml-2 font-semibold text-[#9a4528]">{l.needsOption ? 'Choose an option' : 'Not enough stock'}</span>}</p></div>
               <p className="font-semibold">{formatPrice(l.lineTotal, l.currency)}</p>
             </li>
           ))}
@@ -183,7 +183,7 @@ export default function CheckoutForm({ me, addresses, countries, couriers, custo
         <FormMessage error={error} />
         {ts.widget}
         <button className={`${btnPrimary} w-full`} disabled={busy || unavailable.length > 0 || !ts.ready}>{busy ? 'Placing order…' : 'Place order'}</button>
-        {unavailable.length > 0 && <p className="text-xs text-[#9a4528]">Reduce the quantity of items marked “Not enough stock” in your <Link href="/cart" className="underline">cart</Link>.</p>}
+        {unavailable.length > 0 && <p className="text-xs text-[#9a4528]">Choose an option for, or reduce the quantity of, the marked items in your <Link href="/cart" className="underline">cart</Link>.</p>}
       </aside>
     </form>
   );

@@ -27,9 +27,12 @@ export default function ProductCard({ product, priority = false }: { product: St
         <p className="text-[11px] uppercase tracking-[.12em] text-stone-500">{product.category}</p>
         <h3 className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-stone-900 sm:text-[15px]"><Link href={href} className="hover:text-flicker-indigo hover:underline underline-offset-2">{product.name}</Link></h3>
         {product.rating && <Stars average={product.rating.average} count={product.rating.count} />}
-        <p className="mt-auto pt-1 font-bold text-flicker-indigo"><Price amount={product.price} currency={product.currency} />{saving > 0 && <Price className="ml-2 text-xs font-normal text-stone-400 line-through" amount={product.compareAt!} currency={product.currency} />}</p>
+        <p className="mt-auto pt-1 font-bold text-flicker-indigo">{product.priceFrom && <span className="text-xs font-semibold text-stone-500">From </span>}<Price amount={product.price} currency={product.currency} />{saving > 0 && <Price className="ml-2 text-xs font-normal text-stone-400 line-through" amount={product.compareAt!} currency={product.currency} />}</p>
         {soldOut ? (
           <p className="rounded-full bg-stone-100 px-4 py-2.5 text-center text-sm font-semibold text-stone-500">Out of stock</p>
+        ) : product.hasOptions ? (
+          // Products with options (colour, size…) are added from their page, where the option is chosen.
+          <Link href={href} className="inline-flex w-fit rounded-full bg-flicker-orange px-5 py-2.5 text-sm font-semibold text-flicker-indigo transition hover:bg-[#FF8F26] focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-indigo focus-visible:ring-offset-2" aria-label={`Choose options for ${product.name}`} data-testid="choose-options">Choose options</Link>
         ) : (
           <AddToCartButton productId={product.id} productName={product.name} />
         )}

@@ -12,7 +12,7 @@
  */
 import { prisma, type CjCandidateStatus, type Prisma } from '@flicker/db';
 import { recordAudit, type AuditActor } from './audit';
-import { CJ_SUPPLIER_NAME, cjCall, cjConfigured, cjSellingPriceNgn, getCjProduct, getCjSettings, importCjVariant, searchCj, usdRate, type CjProduct } from './cj';
+import { cjCall, cjConfigured, cjSellingPriceNgn, getCjProduct, getCjSettings, importCjProduct, searchCj, usdRate, type CjProduct } from './cj';
 import { notFound, ServiceError } from './errors';
 
 export const KITCHEN_SETTING = 'cj.kitchen';
@@ -184,20 +184,15 @@ async function approveOne(id: string, shopCategoryId: string | null, actor: Audi
   try {
     const p = await getCjProduct({ pid: c.pid });
     await assertKitchenProduct(p);
-    const supplier = await prisma.supplier.findUnique({ where: { name: CJ_SUPPLIER_NAME }, select: { id: true } });
-    const ids: string[] = [];
-    for (const v of p.variants.slice(0, MAX_VARIANTS_PER_APPROVAL)) {
-      const existing = supplier ? await prisma.product.findFirst({ where: { supplierId: supplier.id, supplierSku: v.sku }, select: { id: true } }) : null;
-      if (existing) { ids.push(existing.id); continue; }
-      const made = await importCjVariant({ pid: p.pid, vid: v.vid, categoryId: shopCategoryId, product: p, reason: 'after kitchen-utensil review' }, actor);
-      ids.push(made.id);
-    }
-    if (!ids.length) return { id, name: c.name, ok: false, message: 'CJdropshipping has no variants for this product any more.' };
+    if (!p.variants.length) return { id, name: c.name, ok: false, message: 'CJdropshipping has no variants for this product any more.' };
+    // One shop product for the CJ product: its variants become options (nothing already listed is added twice).
+    const made = await importCjProduct({ pid: p.pid, categoryId: shopCategoryId, product: p, reason: 'after kitchen-utensil review', maxVariants: MAX_VARIANTS_PER_APPROVAL }, actor);
+    const ids = [made.id];
     await prisma.$transaction(async (tx) => {
       await tx.cjCandidate.update({ where: { id }, data: { status: 'APPROVED', productIds: ids, reviewedByName: actor.name, reviewedAt: new Date(), reviewNote: null } });
-      await recordAudit(tx, actor, { action: 'cj.review.approve', entityType: 'CjCandidate', entityId: id, summary: `Approved kitchen utensil “${c.name}” (CJ ${c.pid}): ${ids.length} product(s) published.` });
+      await recordAudit(tx, actor, { action: 'cj.review.approve', entityType: 'CjCandidate', entityId: id, summary: `Approved kitchen utensil “${c.name}” (CJ ${c.pid}): published as one product${made.variantIds.length ? ` with ${made.variantIds.length} variant(s)` : ''}.` });
     });
-    return { id, name: c.name, ok: true, message: `Published ${ids.length} product(s).`, productIds: ids };
+    return { id, name: c.name, ok: true, message: made.added ? `Published “${made.name}”${made.variantIds.length ? ` with ${made.variantIds.length} option(s)` : ''}.` : `Already in the shop as “${made.name}”.`, productIds: ids };
   } catch (e) {
     return { id, name: c.name, ok: false, message: e instanceof Error ? e.message : 'Could not import from CJdropshipping.' };
   }

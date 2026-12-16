@@ -4,6 +4,7 @@ import { getMaxUploadBytes } from '@flicker/db/storage';
 import DeleteButton from '@/components/DeleteButton';
 import ImageManager from '@/components/ImageManager';
 import ProductForm from '@/components/ProductForm';
+import VariantManager from '@/components/VariantManager';
 import { Badge, Notice, PageHeader } from '@/components/ui';
 import { requireAdmin } from '@/lib/auth/current';
 import { formatDate } from '@/lib/format';
@@ -11,6 +12,7 @@ import { listCategories } from '@/server/categories';
 import { productSupplierOptions } from '@/server/suppliers';
 import { ServiceError } from '@/server/errors';
 import { getProduct, MAX_IMAGES_PER_PRODUCT } from '@/server/products';
+import { listVariants } from '@/server/variants';
 
 export const metadata = { title: 'Edit product' };
 
@@ -22,7 +24,8 @@ export default async function EditProductPage({ params, searchParams }: { params
     if (e instanceof ServiceError && e.status === 404) notFound();
     throw e;
   });
-  const [categories, supplierOptions] = await Promise.all([listCategories(), productSupplierOptions()]);
+  const [categories, supplierOptions, pv] = await Promise.all([listCategories(), productSupplierOptions(), listVariants(product.id)]);
+  const str = (d: { toString(): string } | null) => (d == null ? '' : d.toString());
   return (
     <>
       <p className="mb-2 text-sm"><Link href="/products" className="fk-link">← Products</Link></p>
@@ -44,6 +47,7 @@ export default async function EditProductPage({ params, searchParams }: { params
           productId={product.id}
           categories={categories}
           supplierOptions={supplierOptions}
+          hasVariants={pv.variants.length > 0}
           initial={{
             supplierId: product.supplierId ?? '',
             dispatchLocationId: product.dispatchLocationId ?? '',
@@ -89,6 +93,20 @@ export default async function EditProductPage({ params, searchParams }: { params
             )}
           </section>
         </div>
+      </div>
+      <div className="mt-6">
+      <VariantManager
+        key={pv.variants.map((v) => `${v.id}:${v.updatedAt.getTime()}`).join(',') + pv.optionNames.join('|')}
+        productId={product.id}
+        currency={product.priceCurrency}
+        optionNames={pv.optionNames}
+        images={product.images.map(({ id, url }) => ({ id, url }))}
+        variants={pv.variants.map((v) => ({
+          id: v.id, options: v.options, sku: v.sku ?? '', priceAmount: str(v.priceAmount), compareAtAmount: str(v.compareAtAmount), stockQuantity: String(v.stockQuantity),
+          weightKg: str(v.weightKg), lengthCm: str(v.lengthCm), widthCm: str(v.widthCm), heightCm: str(v.heightCm), imageId: v.imageId ?? '',
+          supplierSku: v.supplierSku ?? '', supplierVariantId: v.supplierVariantId ?? '', isActive: v.isActive, orderCount: v._count.orderItems,
+        }))}
+      />
       </div>
     </>
   );

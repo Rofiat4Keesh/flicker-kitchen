@@ -96,6 +96,47 @@ export const productInput = z
   });
 export type ProductInput = z.infer<typeof productInput>;
 
+// ---------------------------------------------------------------------------
+// Product variants
+// ---------------------------------------------------------------------------
+
+const optionName = z.string().trim().min(1, 'Enter an option name.').max(40, 'At most 40 characters.');
+const optionValues = z.record(z.string().trim().max(40), z.string().trim().min(1, 'Enter a value.').max(60, 'At most 60 characters.'));
+
+/** One variant: its option values plus its own SKU, supplier mapping, price, stock, weight, size and photo. */
+export const variantInput = z
+  .object({
+    options: optionValues,
+    sku: optionalText(64),
+    priceAmount: money,
+    compareAtAmount: optionalMoney,
+    stockQuantity: z.coerce.number().int('Whole numbers only.').min(0).max(1_000_000).default(0),
+    weightKg: measure('weight', 1000, 3),
+    lengthCm: measure('length', 1000, 1),
+    widthCm: measure('width', 1000, 1),
+    heightCm: measure('height', 1000, 1),
+    imageId: z.preprocess(emptyToNull, id.nullable().optional()),
+    supplierSku: optionalText(100),
+    supplierVariantId: optionalText(64),
+    isActive: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (v.compareAtAmount != null && Number(v.compareAtAmount) <= Number(v.priceAmount)) ctx.addIssue({ code: 'custom', path: ['compareAtAmount'], message: 'Compare-at price must be higher than the price.' });
+    const dims = [v.lengthCm, v.widthCm, v.heightCm];
+    if (dims.some((d) => d != null) && dims.some((d) => d == null)) ctx.addIssue({ code: 'custom', path: ['lengthCm'], message: 'Enter all three dimensions, or none.' });
+  });
+export type VariantInput = z.infer<typeof variantInput>;
+
+/**
+ * Option names of a product (1–3, e.g. Colour, Size). For a product without variants, `options` are the
+ * values of the product as it is now: it becomes the first variant, keeping its SKU, CJ mapping, price,
+ * stock, weight and photo.
+ */
+export const variantOptionsInput = z.object({
+  optionNames: z.array(optionName).min(1, 'Add at least one option, for example Colour or Size.').max(3, 'At most 3 options.'),
+  options: optionValues.optional(),
+});
+
 export const productListQuery = z.object({
   q: optionalText(200),
   status: z.preprocess(emptyToNull, z.enum(['DRAFT', 'ACTIVE', 'ARCHIVED']).nullable().optional()),
@@ -124,6 +165,8 @@ export const stockAdjustInput = z.object({
   mode: z.enum(['increment', 'decrement', 'set']),
   quantity: z.coerce.number().int('Whole numbers only.').min(0).max(1_000_000),
   note: z.string().trim().max(300).optional(),
+  /** Required for a product with variants: which variant's stock to change. */
+  variantId: z.preprocess(emptyToNull, z.string().trim().min(1).max(64).nullable().optional()),
 });
 
 export const orderStatusInput = z.object({

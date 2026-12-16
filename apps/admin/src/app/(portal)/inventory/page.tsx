@@ -39,7 +39,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   {p.stockQuantity}
                   {p.stockQuantity <= r.threshold && <span className="sr-only"> (low stock)</span>}
                 </td>
-                <td><StockAdjustForm productId={p.id} productName={p.name} /></td>
+                <td>{p._count.variants > 0
+                  ? <Link className="fk-btn-secondary py-1.5" href={`/inventory/${p.id}`}>Adjust {p._count.variants} variant(s)</Link>
+                  : <StockAdjustForm productId={p.id} productName={p.name} />}</td>
               </tr>
             ))}
           </tbody>

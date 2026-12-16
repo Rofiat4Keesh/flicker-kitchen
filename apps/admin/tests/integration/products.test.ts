@@ -22,7 +22,7 @@ const baseProduct = (name: string, categoryId?: string) => ({
   isNewArrival: true,
   stockQuantity: 12,
   supplierName: 'Secret Supplier Ltd',
-  supplierSku: 'SUP-999',
+  supplierSku: `SUP-${uid()}`,
   categoryId: categoryId ?? '',
 });
 
@@ -110,6 +110,12 @@ describe('products CRUD and storefront visibility', () => {
     assert.equal(dup.status, 409);
     const dupSku = await call('/api/products', { cookie, json: { ...baseProduct(`Other ${uid()}`), sku: a.body.data.sku } });
     assert.equal(dupSku.status, 409);
+    // The same supplier item cannot be listed twice; another supplier may use the same code.
+    const dupSupplier = await call('/api/products', { cookie, json: { ...baseProduct(`Other ${uid()}`), supplierSku: a.body.data.supplierSku } });
+    assert.equal(dupSupplier.status, 409);
+    assert.ok(dupSupplier.body.fieldErrors.supplierSku);
+    const otherSupplier = await call('/api/products', { cookie, json: { ...baseProduct(`Other ${uid()}`), supplierName: 'Another Supplier', supplierSku: a.body.data.supplierSku } });
+    assert.equal(otherSupplier.status, 201, JSON.stringify(otherSupplier.body));
     assert.equal((await call('/api/products', { cookie, method: 'POST', origin: undefined, form: new FormData() })).status, 415);
   });
 

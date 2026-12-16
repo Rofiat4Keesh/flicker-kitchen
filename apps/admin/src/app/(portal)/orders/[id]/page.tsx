@@ -82,7 +82,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             <tbody className="divide-y divide-stone-100">
               {o.items.map((it) => (
                 <tr key={it.id}>
-                  <td><Link className="fk-link" href={`/products/${it.productId}`}>{it.productName}</Link>{it.product.sku && <div className="text-xs text-stone-500">SKU {it.product.sku}</div>}{(it.product.supplierName || it.product.supplierSku) && <div className="text-xs text-stone-500">Supplier: {[it.product.supplierName, it.product.supplierSku].filter(Boolean).join(' · ')}</div>}</td>
+                  <td><Link className="fk-link" href={`/products/${it.productId}`}>{it.productName}</Link>{(it.sku ?? it.variant?.sku ?? it.product.sku) && <div className="text-xs text-stone-500">SKU {it.sku ?? it.variant?.sku ?? it.product.sku}</div>}{(it.product.supplierName || it.variant?.supplierSku || it.product.supplierSku) && <div className="text-xs text-stone-500">Supplier: {[it.product.supplierName, it.variant ? it.variant.supplierSku : it.product.supplierSku].filter(Boolean).join(' · ')}</div>}</td>
                   <td className="text-right tabular-nums">{formatMoney(it.unitPrice, o.currency)}</td>
                   <td className="text-right tabular-nums">{it.quantity}</td>
                   <td className="text-right tabular-nums">{formatMoney(it.lineTotal, o.currency)}</td>

@@ -6,8 +6,8 @@ import { Icon } from './Icons';
 
 type Ship = { status: 'QUOTED' | 'TO_BE_CONFIRMED'; fee?: number; zoneName: string | null; estimate: string | null; message: string | null };
 
-/** Delivery fee and estimate for one unit of this product to a chosen state (server-calculated). */
-export default function DeliveryCheck({ productId }: { productId: string }) {
+/** Delivery fee and estimate for one unit of this product (or chosen variant) to a chosen state (server-calculated). */
+export default function DeliveryCheck({ productId, variantId }: { productId: string; variantId?: string | null }) {
   const [state, setState] = useState('');
   const [ship, setShip] = useState<Ship | null>(null);
   const [loading, setLoading] = useState(false);
@@ -15,13 +15,13 @@ export default function DeliveryCheck({ productId }: { productId: string }) {
     if (!state) { setShip(null); return; }
     let cancelled = false;
     setLoading(true);
-    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: 'NG', state, items: [{ productId, quantity: 1 }] }) })
+    fetch('/api/shipping/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ country: 'NG', state, items: [{ productId, ...(variantId ? { variantId } : {}), quantity: 1 }] }) })
       .then((r) => (r.ok ? r.json() : null))
       .then((b) => !cancelled && setShip(b?.data ?? null))
       .catch(() => !cancelled && setShip(null))
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
-  }, [state, productId]);
+  }, [state, productId, variantId]);
   return (
     <section aria-labelledby="dc-title" className="rounded-2xl border border-stone-200 bg-white p-4 text-sm">
       <h2 id="dc-title" className="flex items-center gap-2 font-semibold text-flicker-indigo"><Icon name="truck" className="h-5 w-5 text-flicker-orange-deep" />Delivery</h2>

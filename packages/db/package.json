@@ -23,7 +23,8 @@
     "./email": "./src/email.ts",
     "./credentials": "./src/credentials.ts",
     "./credential-runtime": "./src/credential-runtime.ts",
-    "./credential-store": "./src/credential-store.ts"
+    "./credential-store": "./src/credential-store.ts",
+    "./variants": "./src/variants.ts"
   },
   "engines": {
     "node": ">=20.9.0"

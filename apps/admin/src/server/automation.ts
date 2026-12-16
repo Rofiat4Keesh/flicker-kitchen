@@ -3,7 +3,8 @@
  * `Authorization: Bearer $AUTOMATION_SECRET`). It only READS from suppliers and updates the shop:
  *  - CJ product prices and stock (one batch per run),
  *  - CJ supplier-order status and tracking (customers see shipped/delivered/tracking on their order page),
- *  - new kitchen utensils from the chosen CJ categories, added to Kitchen utensils review (never published by automation).
+ *  - new kitchen utensils from the chosen CJ categories, added to Kitchen utensils review (never published by automation),
+ *  - listings that look like options of one product, added to Variant suggestions (never grouped by automation).
  * It never approves, rejects, submits or pays a supplier order: those stay admin-only actions.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -12,6 +13,7 @@ import { prisma } from '@flicker/db';
 import { cjConfigured, cjLinkedCount, syncCjProducts } from './cj';
 import { syncCjOrders } from './cj-orders';
 import { getKitchenSelection, refreshKitchenCandidates } from './cj-kitchen';
+import { scanVariantSuggestions } from './variant-suggestions';
 
 export const AUTOMATION_KEY = 'automation.lastRun';
 const ACTOR = { id: null, name: 'Automation (scheduled)' };
@@ -60,6 +62,12 @@ export async function runAutomation() {
     } catch (e) {
       steps.push({ name: 'CJ order status and tracking', ok: false, detail: e instanceof Error ? e.message : 'failed' });
     }
+  }
+  try {
+    const r = await scanVariantSuggestions();
+    steps.push({ name: 'Variant suggestions', ok: true, detail: `${r.added} new group(s) found; ${r.pending} waiting for review. Nothing is grouped until an admin approves.` });
+  } catch (e) {
+    steps.push({ name: 'Variant suggestions', ok: false, detail: e instanceof Error ? e.message.slice(0, 200) : 'failed' });
   }
   try {
     const r = await deliverPendingEmails();

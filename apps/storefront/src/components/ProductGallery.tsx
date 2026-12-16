@@ -1,11 +1,20 @@
 'use client';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PhotoComingSoon } from './ProductImage';
 
 export default function ProductGallery({ images, name, category }: { images: { id: string; url: string; alt: string }[]; name: string; category?: string | null }) {
   const [active, setActive] = useState(0);
   const main = images[active];
+  // Choosing a product option shows that option's own photo.
+  useEffect(() => {
+    const onVariant = (e: Event) => {
+      const i = images.findIndex((img) => img.id === (e as CustomEvent<string>).detail);
+      if (i >= 0) setActive(i);
+    };
+    window.addEventListener('fk:variant-image', onVariant);
+    return () => window.removeEventListener('fk:variant-image', onVariant);
+  }, [images]);
   return (
     <div>
       <div className="relative aspect-square overflow-hidden rounded-3xl bg-[#eeeae1]">

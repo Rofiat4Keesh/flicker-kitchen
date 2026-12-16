@@ -6,8 +6,9 @@
  *
  * Everything happens in one database transaction:
  *  - prices come from the database (never from the browser),
- *  - stock is deducted with a conditional update, so it can never go below zero or be sold twice,
- *  - a StockMovement row is written per product and an OrderEvent records the placement,
+ *  - stock is deducted with a conditional update, so it can never go below zero or be sold twice
+ *    (a chosen variant's own stock; the product's total then follows its variants),
+ *  - a StockMovement row is written per line and an OrderEvent records the placement,
  *  - the idempotency key makes retries / double clicks return the same order.
  */
 import { ratesSnapshot } from '@flicker/db/rates';
@@ -17,6 +18,7 @@ import { countryCodeByName } from '@flicker/db/countries';
 import { cjItemsOf, fetchCjFreight, shippingForCart, type CjFreight } from './shipping';
 import { randomBytes } from 'node:crypto';
 import { Prisma } from '@flicker/db';
+import { parseOptions, syncProductFromVariants, variantLabel } from '@flicker/db/variants';
 import type { z } from 'zod';
 import { HttpError } from './http';
 import { prisma } from './prisma';
@@ -47,26 +49,44 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
     return { orderNumber: previous.orderNumber, guestToken: null, duplicate: true };
   }
 
-  const merged = new Map<string, number>();
-  for (const i of input.items) merged.set(i.productId, (merged.get(i.productId) ?? 0) + i.quantity);
+  // One line per product and chosen variant.
+  const merged = new Map<string, { productId: string; variantId: string | null; quantity: number }>();
+  for (const i of input.items) {
+    const key = i.variantId ? `${i.productId}:${i.variantId}` : i.productId;
+    const prev = merged.get(key);
+    merged.set(key, { productId: i.productId, variantId: i.variantId ?? null, quantity: (prev?.quantity ?? 0) + i.quantity });
+  }
+  const refs = [...merged.values()];
 
   const guestToken = newToken();
   const contactName = `${input.firstName} ${input.lastName}`;
 
   // CJ freight is fetched before the transaction (a network call must not hold database locks).
-  const cjLines = await cjItemsOf([...merged].map(([productId, quantity]) => ({ productId, quantity })));
+  const cjLines = await cjItemsOf(refs);
   const destCountry = countryCodeByName(input.address.country);
   const cjFreight: CjFreight | undefined = cjLines.length && destCountry ? await fetchCjFreight(cjLines, destCountry) : undefined;
 
   try {
     const order = await prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
-        where: { id: { in: [...merged.keys()] }, status: 'ACTIVE' },
-        select: { id: true, name: true, priceAmount: true, priceCurrency: true },
+        where: { id: { in: [...new Set(refs.map((r) => r.productId))] }, status: 'ACTIVE' },
+        select: {
+          id: true, name: true, sku: true, priceAmount: true, priceCurrency: true, optionNames: true,
+          variants: { select: { id: true, options: true, sku: true, priceAmount: true, isActive: true } },
+        },
       });
       const byId = new Map(products.map((p) => [p.id, p]));
-      const missing = [...merged.keys()].filter((id) => !byId.has(id));
-      if (missing.length) throw new HttpError(409, 'Some items in your cart are no longer available. Your cart has been updated; please review it.', { items: missing });
+      const missing: string[] = [];
+      for (const r of refs) {
+        const p = byId.get(r.productId);
+        // A product with options must be bought as one of its active variants; a product without, as itself.
+        const ok = p && (p.variants.length ? !!r.variantId && p.variants.some((v) => v.id === r.variantId && v.isActive) : !r.variantId);
+        if (!ok) missing.push(r.variantId ? `${r.productId}:${r.variantId}` : r.productId);
+      }
+      if (missing.length) {
+        const needOption = refs.some((r) => !r.variantId && byId.get(r.productId)?.variants.length);
+        throw new HttpError(409, needOption ? 'Please choose an option (for example colour or size) for every item in your cart.' : 'Some items in your cart are no longer available. Your cart has been updated; please review it.', { items: missing });
+      }
       const currencies = new Set(products.map((p) => p.priceCurrency));
       if (currencies.size > 1) throw new HttpError(409, 'Items priced in different currencies must be ordered separately.');
       const currency = products[0].priceCurrency;
@@ -85,24 +105,31 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
       }
 
       let subtotal = new Prisma.Decimal(0);
-      const items = [...merged].map(([productId, quantity]) => {
+      const items = refs.map(({ productId, variantId, quantity }) => {
         const p = byId.get(productId)!;
-        const lineTotal = p.priceAmount.mul(quantity);
+        const v = variantId ? p.variants.find((x) => x.id === variantId)! : null;
+        const label = v ? variantLabel(p.optionNames, parseOptions(v.options, p.optionNames)) : '';
+        const unitPrice = v ? v.priceAmount : p.priceAmount;
+        const lineTotal = unitPrice.mul(quantity);
         subtotal = subtotal.add(lineTotal);
-        return { productId, productName: p.name, unitPrice: p.priceAmount, quantity, lineTotal };
+        // The product name includes the chosen options, so every order view, email and supplier panel shows them.
+        return { productId, variantId: v?.id ?? null, variantLabel: label || null, sku: v ? v.sku : p.sku, productName: label ? `${p.name} (${label})` : p.name, unitPrice, quantity, lineTotal };
       });
 
-      // Deduct stock atomically; fail the whole order if any product cannot be supplied.
+      // Deduct stock atomically; fail the whole order if any line cannot be supplied.
       const short: string[] = [];
       for (const it of items) {
-        const r = await tx.product.updateMany({ where: { id: it.productId, stockQuantity: { gte: it.quantity } }, data: { stockQuantity: { decrement: it.quantity } } });
+        const r = it.variantId
+          ? await tx.productVariant.updateMany({ where: { id: it.variantId, stockQuantity: { gte: it.quantity } }, data: { stockQuantity: { decrement: it.quantity } } })
+          : await tx.product.updateMany({ where: { id: it.productId, stockQuantity: { gte: it.quantity } }, data: { stockQuantity: { decrement: it.quantity } } });
         if (r.count === 0) short.push(it.productName);
       }
       if (short.length) throw new HttpError(409, `Sorry, there is not enough stock for: ${short.join(', ')}. Please reduce the quantity or remove the item.`);
+      for (const pid of new Set(items.filter((i) => i.variantId).map((i) => i.productId))) await syncProductFromVariants(tx, pid);
 
       // Delivery fee: recalculated here from the database, never taken from the browser.
       const countryCode = countryCodeByName(input.address.country)!;
-      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, quantity: i.quantity })), { country: countryCode, state: input.address.state }, input.deliveryOption, tx, { cjFreight });
+      const shipping = await shippingForCart(items.map((i) => ({ productId: i.productId, variantId: i.variantId, quantity: i.quantity })), { country: countryCode, state: input.address.state }, input.deliveryOption, tx, { cjFreight });
       // A preferred courier is kept only if it is one of the active international couriers.
       const preferredCourier = shipping.international && input.preferredCourier
         ? (await tx.courier.findFirst({ where: { name: input.preferredCourier, isActive: true, scope: { in: ['INTERNATIONAL', 'BOTH'] } }, select: { name: true } }))?.name ?? null
@@ -159,8 +186,10 @@ export async function placeOrder(input: CheckoutInput, customer: SessionCustomer
       }
 
       for (const it of items) {
-        const after = await tx.product.findUniqueOrThrow({ where: { id: it.productId }, select: { stockQuantity: true } });
-        await tx.stockMovement.create({ data: { productId: it.productId, change: -it.quantity, quantityAfter: after.stockQuantity, reason: 'ORDER_PLACED', orderId: created.id } });
+        const after = it.variantId
+          ? await tx.productVariant.findUniqueOrThrow({ where: { id: it.variantId }, select: { stockQuantity: true } })
+          : await tx.product.findUniqueOrThrow({ where: { id: it.productId }, select: { stockQuantity: true } });
+        await tx.stockMovement.create({ data: { productId: it.productId, variantId: it.variantId, change: -it.quantity, quantityAfter: after.stockQuantity, reason: 'ORDER_PLACED', orderId: created.id } });
       }
       await tx.orderEvent.create({
         data: { orderId: created.id, type: 'ORDER_PLACED', message: `Order placed on the website. Payment: not yet requested. ${shipping.status === 'QUOTED' ? `${shipping.option === 'EXPRESS' ? 'Express delivery' : 'Delivery'} fee ₦${shipping.fee.toLocaleString('en-NG')} (${shipping.zoneName}${shipping.estimate ? `, estimated ${shipping.estimate}` : ''}).` : shipping.reason === 'INTERNATIONAL' ? `International delivery to ${shipping.countryName}: shipping quotation requested.` : shipping.reason === 'OVERSIZE' ? 'Above 20 kg chargeable weight: delivery quotation requested.' : DELIVERY_NOTE}`, actor: 'CUSTOMER', actorId: customerId, actorName: contactName },

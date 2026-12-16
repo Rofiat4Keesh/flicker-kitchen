@@ -1,7 +1,9 @@
 import { prisma, type Prisma } from '@flicker/db';
 import { deleteUpload, saveImage, StorageError } from '@flicker/db/storage';
 import { slugify, type ProductInput } from '../lib/validation';
+import { syncProductFromVariants } from '@flicker/db/variants';
 import { notFound, ServiceError } from './errors';
+import { assertUniqueListing } from './variants';
 
 export const PAGE_SIZE = 20;
 export const MAX_IMAGES_PER_PRODUCT = 12;
@@ -61,14 +63,14 @@ export async function listProducts(q: { q?: string | null; status?: 'DRAFT' | 'A
     ...(q.status ? { status: q.status } : {}),
     ...(q.categoryId ? { categoryId: q.categoryId } : {}),
     ...(q.q
-      ? { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { sku: { contains: q.q, mode: 'insensitive' } }, { slug: { contains: q.q, mode: 'insensitive' } }] }
+      ? { OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { sku: { contains: q.q, mode: 'insensitive' } }, { slug: { contains: q.q, mode: 'insensitive' } }, { variants: { some: { OR: [{ sku: { contains: q.q, mode: 'insensitive' } }, { supplierSku: { contains: q.q, mode: 'insensitive' } }] } } }] }
       : {}),
   };
   const [total, items] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
-      include: { category: { select: { id: true, name: true } }, images: { orderBy: { position: 'asc' }, take: 1 } },
+      include: { category: { select: { id: true, name: true } }, images: { orderBy: { position: 'asc' }, take: 1 }, _count: { select: { variants: true } } },
       orderBy: { updatedAt: 'desc' },
       skip: (q.page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -80,7 +82,7 @@ export async function listProducts(q: { q?: string | null; status?: 'DRAFT' | 'A
 export async function getProduct(id: string) {
   const product = await prisma.product.findUnique({
     where: { id },
-    include: { category: true, images: { orderBy: { position: 'asc' } }, _count: { select: { orderItems: true } } },
+    include: { category: true, images: { orderBy: { position: 'asc' } }, _count: { select: { orderItems: true, variants: true } } },
   });
   if (!product) throw notFound('Product');
   return product;
@@ -88,14 +90,28 @@ export async function getProduct(id: string) {
 
 export async function createProduct(input: ProductInput) {
   await assertCategory(input.categoryId);
+  await assertUniqueListing(prisma, { sku: input.sku, supplierSku: input.supplierSku }, {}, { supplierId: input.supplierId, supplierName: input.supplierName });
   return prisma.product.create({ data: toData(await withSupplier(input)) });
 }
 
+/**
+ * Saves the product form. For a product with variants, SKU, supplier SKU, price and stock belong to the
+ * variants: those fields are left as they are and the price and stock are recalculated from the variants.
+ */
 export async function updateProduct(id: string, input: ProductInput) {
   await assertCategory(input.categoryId);
-  const existing = await prisma.product.findUnique({ where: { id }, select: { id: true } });
+  const existing = await prisma.product.findUnique({ where: { id }, select: { id: true, _count: { select: { variants: true } } } });
   if (!existing) throw notFound('Product');
-  return prisma.product.update({ where: { id }, data: toData(await withSupplier(input)) });
+  const hasVariants = existing._count.variants > 0;
+  if (!hasVariants) await assertUniqueListing(prisma, { sku: input.sku, supplierSku: input.supplierSku }, { productId: id }, { supplierId: input.supplierId, supplierName: input.supplierName });
+  const data = toData(await withSupplier(input));
+  if (!hasVariants) return prisma.product.update({ where: { id }, data });
+  const { sku: _s, supplierSku: _ss, priceAmount: _p, compareAtAmount: _c, stockQuantity: _q, ...rest } = data;
+  return prisma.$transaction(async (tx) => {
+    await tx.product.update({ where: { id }, data: rest });
+    await syncProductFromVariants(tx, id);
+    return tx.product.findUniqueOrThrow({ where: { id } });
+  });
 }
 
 /** Deletes a product that has never been ordered. Ordered products must be archived to keep order history intact. */

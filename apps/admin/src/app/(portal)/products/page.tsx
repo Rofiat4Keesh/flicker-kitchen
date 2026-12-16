@@ -19,7 +19,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const [result, categories] = await Promise.all([listProducts(q), listCategories()]);
   return (
     <>
-      <PageHeader title="Products" description={`${result.total} product(s). Only Active products are visible in the shop: use Publish to show a product.`} actions={<Link href="/products/new" className="fk-btn-primary">Add product</Link>} />
+      <PageHeader title="Products" description={`${result.total} product(s). Only Active products are visible in the shop: use Publish to show a product.`} actions={<><Link href="/products/variant-suggestions" className="fk-btn-secondary" data-testid="variant-suggestions-link">Variant suggestions</Link><Link href="/products/new" className="fk-btn-primary">Add product</Link></>} />
       <form className="mb-4 grid gap-3 rounded-2xl bg-white p-4 shadow-soft sm:grid-cols-4" role="search" aria-label="Filter products">
         <div className="sm:col-span-2">
           <label htmlFor="q" className="fk-label">Search</label>
@@ -61,7 +61,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     <img src={placeholderImage(p.category?.name, '/admin')} alt="" title="Placeholder: no product photo yet" className="h-12 w-12 rounded-lg object-cover opacity-80 ring-1 ring-dashed ring-stone-300" data-testid="admin-placeholder-thumb" />
                   )}
                 </td>
-                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}</td>
+                <td><Link className="fk-link" href={`/products/${p.id}`}>{p.name}</Link>{p.sku && <div className="text-xs text-stone-500">SKU {p.sku}</div>}{p._count.variants > 0 && <div className="text-xs font-medium text-flicker-indigo" data-testid="variant-count">{p._count.variants} variant{p._count.variants === 1 ? '' : 's'}</div>}</td>
                 <td className="text-stone-600">{p.category?.name ?? '—'}</td>
                 <td><Badge value={p.status} /></td>
                 <td className="text-xs">

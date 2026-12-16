@@ -152,6 +152,9 @@ after(async () => {
   await prisma.$disconnect();
 });
 
+/** The pan's Black option (CJ variant VID-A) and its product. */
+const panBlack = () => prisma.productVariant.findFirstOrThrow({ where: { supplierSku: SKU_A }, include: { product: true } });
+
 describe('CJdropshipping integration (mock API)', () => {
   test('search uses the API key once for a token, then the CJ-Access-Token header; product managers can use it, support staff cannot', async () => {
     const { cookie } = await loginAs('PRODUCT_MANAGER');
@@ -209,18 +212,28 @@ describe('CJdropshipping integration (mock API)', () => {
     const { cookie } = await loginAs('PRODUCT_MANAGER');
     const res = await call('/api/cj/import', { cookie, json: { pid: PID, vid: 'VID-A' } });
     assert.equal(res.status, 201, JSON.stringify(res.body));
-    const p = await prisma.product.findUniqueOrThrow({ where: { id: res.body.data.id }, include: { images: true, supplier: true } });
+    const p = await prisma.product.findUniqueOrThrow({ where: { id: res.body.data.id }, include: { images: true, supplier: true, variants: true } });
     assert.equal(p.status, 'ACTIVE');
-    assert.equal(p.supplierVariantId, 'VID-A');
+    // One shop product per CJ product: the CJ variant is an option of it, with its own CJ mapping.
+    assert.equal(p.supplierProductId, PID);
+    assert.equal(p.supplierVariantId, null);
+    assert.deepEqual(p.optionNames, ['Colour']);
+    assert.equal(p.variants.length, 1);
+    const va = p.variants[0];
+    assert.equal(va.supplierVariantId, 'VID-A');
+    assert.equal(va.supplierSku, SKU_A);
+    assert.deepEqual(va.options, { Colour: 'Black' });
+    assert.equal(va.stockQuantity, 120);
+    assert.equal(String(va.weightKg), '0.95');
+    assert.equal(String(va.lengthCm), '30');
+    assert.ok(va.imageId && p.images.some((i) => i.id === va.imageId), 'the variant keeps its own CJ photo');
     assert.equal(Number(p.priceAmount), cjSellingPriceNgn(10, 10, rate!.ngnPer));
     if (rate!.ngnPer === 1500) assert.equal(Number(p.priceAmount), 16500);
     assert.equal(p.priceCurrency, 'NGN');
-    assert.equal(p.name, 'Mock Non-stick Frying Pan – Black');
+    assert.equal(p.name, 'Mock Non-stick Frying Pan');
     assert.equal(p.supplier?.name, 'CJdropshipping');
-    assert.equal(p.supplierSku, SKU_A);
-    assert.equal(p.stockQuantity, 120);
-    assert.equal(String(p.weightKg), '0.95');
-    assert.equal(String(p.lengthCm), '30');
+    assert.equal(p.supplierSku, null);
+    assert.equal(p.stockQuantity, 120, 'product stock = total of its variants');
     assert.equal(p.hsCode, '7323930000');
     assert.equal(p.description, 'Durable non-stick pan.\n28 cm');
     assert.equal(p.images.length, 3, 'variant + 2 product images; the private-network URL is skipped');
@@ -234,12 +247,28 @@ describe('CJdropshipping integration (mock API)', () => {
     assert.equal(again.status, 409);
     assert.equal(again.body.fieldErrors.productId[0], p.id);
     assert.equal((await call('/api/cj/import', { cookie, json: { pid: PID, vid: 'NOPE' } })).status, 404);
+    // The other colour joins the same product as a second option: no second listing.
+    const red = await call('/api/cj/import', { cookie, json: { pid: PID, vid: 'VID-B' } });
+    assert.equal(red.status, 201, JSON.stringify(red.body));
+    assert.equal(red.body.data.id, p.id);
+    const both = await prisma.product.findUniqueOrThrow({ where: { id: p.id }, include: { variants: { orderBy: { position: 'asc' } } } });
+    assert.deepEqual(both.variants.map((v) => [v.supplierVariantId, v.supplierSku, (v.options as Record<string, string>).Colour, v.stockQuantity]), [['VID-A', SKU_A, 'Black', 120], ['VID-B', SKU_B, 'Red', 5]]);
+    assert.equal(both.stockQuantity, 125);
+    assert.equal(Number(both.priceAmount), cjSellingPriceNgn(10, 10, rate!.ngnPer), 'product price = lowest option price');
+    assert.equal(await prisma.product.count({ where: { supplierProductId: PID } }), 1);
+    assert.equal((await call('/api/cj/import', { cookie, json: { pid: PID, vid: 'VID-B' } })).status, 409, 'no duplicate option');
+    // The shop page offers both colours, each with its own price.
+    const html = (await (await fetch(`${STOREFRONT_URL}/products/${p.slug}`)).text()).replace(/<!-- -->/g, '');
+    assert.match(html, /data-testid="option-Colour"/);
+    assert.match(html, />Black</);
+    assert.match(html, />Red</);
   });
 
   test('delivery fee for CJ items = CJ cheapest freight to the customer\'s country in naira (cached); and checkout charges the same', async () => {
-    const p = await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } });
+    const v = await panBlack();
+    const p = v.product;
     const rate = (await usdRate())!;
-    const quote = (country: string, state = '') => fetch(`${STOREFRONT_URL}/api/shipping/quote`, { method: 'POST', headers: { 'content-type': 'application/json', origin: STOREFRONT_URL }, body: JSON.stringify({ country, state, items: [{ productId: p.id, quantity: 2 }] }) }).then((r) => r.json());
+    const quote = (country: string, state = '') => fetch(`${STOREFRONT_URL}/api/shipping/quote`, { method: 'POST', headers: { 'content-type': 'application/json', origin: STOREFRONT_URL }, body: JSON.stringify({ country, state, items: [{ productId: p.id, variantId: v.id, quantity: 2 }] }) }).then((r) => r.json());
     const before = state.freightCalls;
     const ng = (await quote('NG', 'Lagos')).data;
     assert.equal(ng.status, 'QUOTED');
@@ -254,14 +283,20 @@ describe('CJdropshipping integration (mock API)', () => {
     // Checkout charges the same fee.
     const order = await fetch(`${STOREFRONT_URL}/api/checkout`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin: STOREFRONT_URL, 'x-turnstile-token': TURNSTILE_TEST_TOKEN, 'x-forwarded-for': `10.6.${Math.floor(Math.random() * 250)}.2` },
-      body: JSON.stringify({ idempotencyKey: `cj-freight-${uid()}`, email: `cj-freight-${uid()}@flicker.test`, firstName: 'Ada', lastName: 'Obi', phone: '+2348012345678', acceptTerms: true, items: [{ productId: p.id, quantity: 2 }], address: { fullName: 'Ada Obi', phone: '+2348012345678', line1: '1 Marina', city: 'Lagos', state: 'Lagos', country: 'Nigeria' } }),
+      body: JSON.stringify({ idempotencyKey: `cj-freight-${uid()}`, email: `cj-freight-${uid()}@flicker.test`, firstName: 'Ada', lastName: 'Obi', phone: '+2348012345678', acceptTerms: true, items: [{ productId: p.id, variantId: v.id, quantity: 2 }], address: { fullName: 'Ada Obi', phone: '+2348012345678', line1: '1 Marina', city: 'Lagos', state: 'Lagos', country: 'Nigeria' } }),
     });
     const ob = await order.json();
     assert.equal(order.status, 201, JSON.stringify(ob));
-    const saved = await prisma.order.findUniqueOrThrow({ where: { orderNumber: ob.data.orderNumber } });
+    const saved = await prisma.order.findUniqueOrThrow({ where: { orderNumber: ob.data.orderNumber }, include: { items: true } });
     assert.equal(Number(saved.shippingAmount), ng.fee);
-    assert.equal(Number(saved.total), Number(p.priceAmount) * 2 + ng.fee);
+    assert.equal(Number(saved.total), Number(v.priceAmount) * 2 + ng.fee);
+    assert.equal(saved.items[0].variantId, v.id);
+    assert.equal(saved.items[0].variantLabel, 'Black');
+    assert.equal(saved.items[0].sku, v.sku);
+    assert.equal(saved.items[0].productName, 'Mock Non-stick Frying Pan (Black)');
+    assert.equal((await panBlack()).stockQuantity, 118, 'the option\'s own stock is reduced');
     // Fixture clean-up: put the 2 units back so the next test's stock figures are unchanged.
+    await prisma.productVariant.update({ where: { id: v.id }, data: { stockQuantity: { increment: 2 } } });
     await prisma.product.update({ where: { id: p.id }, data: { stockQuantity: { increment: 2 } } });
   });
 
@@ -273,10 +308,12 @@ describe('CJdropshipping integration (mock API)', () => {
     const res = await call('/api/cj/sync', { cookie, method: 'POST' });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.ok(res.body.data.priceChanged >= 1);
-    const p = await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } });
-    assert.equal(Number(p.priceAmount), cjSellingPriceNgn(12, 10, rate.ngnPer));
-    assert.equal(p.stockQuantity, 80);
-    const mv = await prisma.stockMovement.findFirst({ where: { productId: p.id, note: 'CJdropshipping stock sync' } });
+    const v = await panBlack();
+    assert.equal(Number(v.priceAmount), cjSellingPriceNgn(12, 10, rate.ngnPer));
+    assert.equal(v.stockQuantity, 80);
+    assert.equal(v.product.stockQuantity, 85, 'product stock = Black 80 + Red 5');
+    assert.equal(Number(v.product.priceAmount), cjSellingPriceNgn(11, 10, rate.ngnPer), 'product price follows the now-cheapest option (Red)');
+    const mv = await prisma.stockMovement.findFirst({ where: { variantId: v.id, note: 'CJdropshipping stock sync' } });
     assert.equal(mv?.change, -40);
     // The integrations page reports the connection without exposing the key.
     const sa = await loginAs('SUPER_ADMIN');
@@ -290,7 +327,8 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
   // Clearly-marked fixtures in the disposable test database. paymentTestMode=true is an MPGS TEST payment;
   // paymentTestMode=false stands in for a verified payment so the customer-facing steps can be checked.
   async function cjOrder(opts: { paid?: boolean; testPayment?: boolean; qty?: number } = {}) {
-    const p = await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } });
+    const v = await panBlack();
+    const p = { ...v.product, priceAmount: v.priceAmount };
     const email = `cj-customer-${uid()}@flicker.test`;
     const qty = opts.qty ?? 2;
     return prisma.order.create({
@@ -302,7 +340,7 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
         subtotal: String(Number(p.priceAmount) * qty), total: String(Number(p.priceAmount) * qty), currency: 'NGN',
         contactEmail: email, contactName: 'Grace Hopper', contactPhone: '+44 7700 900123', shippingCountry: 'GB',
         shippingAddress: { fullName: 'Grace Hopper', line1: '10 Downing Street', line2: 'Flat 2', city: 'London', state: 'Greater London', postalCode: 'SW1A 2AA', country: 'GB' },
-        items: { create: { productId: p.id, productName: p.name, unitPrice: p.priceAmount, quantity: qty, lineTotal: String(Number(p.priceAmount) * qty) } },
+        items: { create: { productId: p.id, variantId: v.id, variantLabel: 'Black', sku: v.sku, productName: `${p.name} (Black)`, unitPrice: p.priceAmount, quantity: qty, lineTotal: String(Number(p.priceAmount) * qty) } },
       },
     });
   }
@@ -485,11 +523,11 @@ describe('CJdropshipping supplier orders: admin approval, direct-to-customer (mo
     const res = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${process.env.AUTOMATION_SECRET}` } });
     const body = await res.json();
     assert.equal(res.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ kitchen utensils', 'CJ order status and tracking', 'Email retries']);
+    assert.deepEqual(body.data.steps.map((s: { name: string }) => s.name), ['CJ prices and stock', 'CJ kitchen utensils', 'CJ order status and tracking', 'Variant suggestions', 'Email retries']);
     assert.equal(state.createCalls, c0, 'automation never creates CJ orders');
     assert.equal(await prisma.supplierOrder.count({ where: { orderId: waiting.id } }), 0, 'the unapproved order is still waiting');
     assert.equal((await prisma.shipment.findFirstOrThrow({ where: { orderId: shipped.id } })).trackingNumber, 'CJAUTOTRACK9');
-    assert.equal((await prisma.product.findFirstOrThrow({ where: { supplierSku: SKU_A } })).stockQuantity, 64);
+    assert.equal((await panBlack()).stockQuantity, 64);
     const integ = await call('/integrations', { cookie: (await loginAs('SUPER_ADMIN')).cookie });
     assert.match(integ.body, /Scheduled automation/);
     assert.doesNotMatch(integ.body, new RegExp(process.env.AUTOMATION_SECRET!));
@@ -658,7 +696,7 @@ describe('CJ kitchen utensils: only kitchen utensils, reviewed by an admin befor
       assert.equal((await candidate(KPID2)).status, 'PENDING');
       page.once('dialog', (d: any) => d.accept());
       await page.locator(`[data-candidate="${KPID2}"]`).getByTestId(`approve-${KPID2}`).click();
-      await page.getByTestId('review-outcomes').getByText(/Published 1 product/).waitFor({ timeout: 20_000 });
+      await page.getByTestId('review-outcomes').getByText(/Published “Mock Balloon Whisk”/).waitFor({ timeout: 20_000 });
       const c = await candidate(KPID2);
       assert.equal(c.status, 'APPROVED');
       const p = await prisma.product.findUniqueOrThrow({ where: { id: c.productIds[0] } });

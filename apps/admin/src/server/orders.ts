@@ -1,6 +1,7 @@
 import { prisma, type OrderStatus, type PaymentStatus, type Prisma } from '@flicker/db';
 import { notifyOrderStatus } from '@flicker/db/email';
 import { STATUS_LABEL } from '../lib/format';
+import { syncProductFromVariants } from '@flicker/db/variants';
 import { notFound, ServiceError } from './errors';
 import { checkTransition } from './order-rules';
 
@@ -46,7 +47,7 @@ export async function getOrder(id: string) {
     where: { id },
     include: {
       customer: { select: { id: true, email: true, firstName: true, lastName: true, phone: true, passwordHash: true } },
-      items: { include: { product: { select: { id: true, slug: true, sku: true, supplierName: true, supplierSku: true } } } },
+      items: { include: { product: { select: { id: true, slug: true, sku: true, supplierName: true, supplierSku: true } }, variant: { select: { id: true, sku: true, supplierSku: true } } } },
       events: { orderBy: { createdAt: 'asc' } },
       stockMovements: { orderBy: { createdAt: 'asc' }, include: { product: { select: { name: true } } } },
     },
@@ -83,11 +84,15 @@ export async function updateOrderStatus(id: string, to: OrderStatus, actor: Acto
     if (to === 'CANCELLED') {
       const restock = await tx.order.updateMany({ where: { id, stockDeducted: true }, data: { stockDeducted: false } });
       if (restock.count === 1) {
-        const items = await tx.orderItem.findMany({ where: { orderId: id }, select: { productId: true, quantity: true } });
+        const items = await tx.orderItem.findMany({ where: { orderId: id }, select: { productId: true, variantId: true, quantity: true } });
         for (const it of items) {
-          const p = await tx.product.update({ where: { id: it.productId }, data: { stockQuantity: { increment: it.quantity } }, select: { stockQuantity: true } });
-          await tx.stockMovement.create({ data: { productId: it.productId, change: it.quantity, quantityAfter: p.stockQuantity, reason: 'ORDER_CANCELLED', orderId: id, adminUserId: actor.id } });
+          // A variant's stock goes back to that variant (the product's total follows); else to the product.
+          const p = it.variantId
+            ? await tx.productVariant.update({ where: { id: it.variantId }, data: { stockQuantity: { increment: it.quantity } }, select: { stockQuantity: true } })
+            : await tx.product.update({ where: { id: it.productId }, data: { stockQuantity: { increment: it.quantity } }, select: { stockQuantity: true } });
+          await tx.stockMovement.create({ data: { productId: it.productId, variantId: it.variantId, change: it.quantity, quantityAfter: p.stockQuantity, reason: 'ORDER_CANCELLED', orderId: id, adminUserId: actor.id } });
         }
+        for (const pid of new Set(items.filter((i) => i.variantId).map((i) => i.productId))) await syncProductFromVariants(tx, pid);
         message += ' Stock returned to inventory.';
       }
     }
