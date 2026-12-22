@@ -26,7 +26,14 @@ export default async function SiteHeader() {
       </div>
       <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-flicker-cream/95 backdrop-blur supports-[backdrop-filter]:bg-flicker-cream/85">
         <div className="relative mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6 sm:px-6 lg:px-8">
-          <Link href="/" aria-label="Flicker Kitchen, home" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange"><Logo /></Link>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <Link href="/" aria-label="Flicker Kitchen, home" className="shrink-0 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-flicker-orange"><Logo /></Link>
+            {/* Company registration number (CAC), shown on every page at every screen width. */}
+            <p data-testid="company-rc" className="flex flex-col border-l border-stone-300 pl-2 leading-none text-flicker-indigo sm:pl-3" title="Flicker Kitchen Synergy Ltd., company registration number RC 9414504">
+              <span className="text-[9px] font-semibold uppercase tracking-[0.12em] text-stone-500 sm:text-[10px]">Reg. no.</span>
+              <span className="mt-1 whitespace-nowrap text-[11px] font-bold tracking-[0.04em] sm:text-xs">RC 9414504</span>
+            </p>
+          </div>
           <HeaderSearch className="hidden flex-1 md:flex" />
           <HeaderActions categories={categories} />
         </div>
