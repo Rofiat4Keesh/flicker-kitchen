@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { Suspense } from 'react';
 import { getActiveCategories } from '@/lib/products';
 import HeaderActions, { HeaderSearch } from './HeaderActions';
 import { Icon } from './Icons';
@@ -34,7 +33,7 @@ export default async function SiteHeader() {
           <HeaderActions categories={categories} />
         </div>
         {/* Main menu (desktop). On phones the same links are in the menu drawer. */}
-        <Suspense fallback={null}><MainNav /></Suspense>
+        <MainNav />
       </header>
     </>
   );
