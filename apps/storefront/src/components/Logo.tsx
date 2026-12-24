@@ -1,7 +1,7 @@
 /**
  * Flicker Kitchen logo: the existing Flicker Kitchen icon only (the orange flame "F" mark from the approved
- * brand moodboard, also used for the favicon and the apron). No wordmark, company name or tagline is shown,
- * on management instruction (10 December 2026). The artwork, colour (#FF7A00) and proportions are unchanged;
+ * brand moodboard, also used for the favicon and the apron). The mark itself carries no wordmark or tagline
+ * (management instruction, 10 December 2026); the footer shows the company name beside it (24 December 2026). The artwork, colour (#FF7A00) and proportions are unchanged;
  * screen readers hear "Flicker Kitchen" through the accessible label only.
  */
 export function FlameMark({ className = 'h-8 w-8' }: { className?: string }) {
