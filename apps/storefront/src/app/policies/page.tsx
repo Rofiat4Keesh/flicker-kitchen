@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import PageShell from '@/components/PageShell';
+import LegalEntity from '@/components/LegalEntity';
 import { listPolicies } from '@/lib/policies';
 
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,7 @@ export default async function PoliciesIndex() {
           </li>
         ))}
       </ul>
+      <LegalEntity />
     </PageShell>
   );
 }

@@ -1,5 +1,5 @@
 /** Small, original line icons (24×24, stroke = currentColor). Decorative: always aria-hidden. */
-export type IconName = 'search' | 'heart' | 'heartFilled' | 'user' | 'bag' | 'menu' | 'close' | 'chevron' | 'check' | 'truck' | 'shield' | 'phone' | 'tag' | 'sparkle' | 'box' | 'arrowRight' | 'home' | 'globe';
+export type IconName = 'search' | 'heart' | 'heartFilled' | 'user' | 'bag' | 'menu' | 'close' | 'chevron' | 'check' | 'truck' | 'shield' | 'phone' | 'tag' | 'sparkle' | 'box' | 'arrowRight' | 'home' | 'globe' | 'info' | 'mail';
 
 const PATHS: Record<IconName, React.ReactNode> = {
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
@@ -20,6 +20,8 @@ const PATHS: Record<IconName, React.ReactNode> = {
   arrowRight: <path d="M5 12h14m-5-5 5 5-5 5" />,
   home: <><path d="M4 11 12 4.5l8 6.5" /><path d="M6.5 9.5V19.5h11V9.5" /></>,
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z" /></>,
+  info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.8v.2" /></>,
+  mail: <><path d="M3.5 6.5h17v11h-17z" /><path d="m4 7 8 6 8-6" /></>,
 };
 
 export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: string }) {

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import PageShell from '@/components/PageShell';
+import LegalEntity from '@/components/LegalEntity';
 import PolicyContent from '@/components/PolicyContent';
 import { getPolicyPage } from '@/lib/policies';
 
@@ -28,6 +29,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
           <p>If you have a question about it, please <Link href="/contact" className="font-semibold text-flicker-indigo underline">contact us</Link> at <a className="font-semibold text-flicker-indigo underline" href="mailto:contact@flickerkitchensyn.com">contact@flickerkitchensyn.com</a> or <a className="font-semibold text-flicker-indigo underline" href="tel:+2349071291351">+234 907 129 1351</a>.</p>
         </div>
       )}
+      <LegalEntity />
       <p className="mt-6 text-sm"><Link href="/policies" className="font-semibold text-flicker-indigo underline">All policies</Link></p>
     </PageShell>
   );

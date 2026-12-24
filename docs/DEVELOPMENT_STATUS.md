@@ -464,6 +464,18 @@ The shop sources only kitchen utensils from CJdropshipping, and an admin approve
 | Variant suggestions (Products → Variant suggestions). Related listings are found automatically: same CJ product, the same CJ review, or CJ listings named "Name – option". Each scheduled automation run also scans. Nothing changes until an admin approves or rejects; the name, options, values and main listing can be edited before approving. Approving makes one product: each listing becomes an option, keeping its SKU, CJ mapping, price, stock, weight and photo. The other listings are archived and their pages redirect (308) to the matching option. Saved carts follow, and wishlists and reviews move. Rejected groups are not suggested again | API: completed and verified. Review screen: implemented but not verified | Integration tests: a scan changes nothing; approval; redirect; saved carts follow; rejection; permissions |
 | Known limits: up to 3 options and 100 variants per product. A product that already has options is left out of suggestions; add variants to it directly. Grouping cannot be undone from the screen; the old listings and their records are kept, archived | Not applicable | |
 
+## Storefront main menu, company identity in footer and legal pages (24 December 2026)
+
+Management instruction: a main menu on top of every page; the registration number in the footer and on legal pages (not in the header); the company name beside the icon in the footer.
+
+| Area | Status | Evidence / notes |
+| --- | --- | --- |
+| Desktop main menu under the logo/search row: Home, Shop, New arrivals, Deals, About us, Contact, Track order, with the current page underlined (`components/MainNav.tsx`) | Implemented but not verified | Type-checked. Not rendered in a browser in this environment |
+| Phone menu drawer also lists About us and Contact | Implemented but not verified | Type-checked |
+| Registration number removed from the header; shown in the footer under "FLICKER KITCHEN SYNERGY LTD" beside the icon, and in the copyright line | Implemented but not verified | Type-checked |
+| Legal identity line ("issued by FLICKER KITCHEN SYNERGY LTD … RC 9414504") on `/policies` and every `/policies/[slug]` page (`components/LegalEntity.tsx`) | Implemented but not verified | Type-checked |
+| Company name and RC kept in one place (`lib/company.ts`) | Completed | |
+
 ## Testing commands and results (this environment)
 
 | Command | Result |

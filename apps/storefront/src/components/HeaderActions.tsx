@@ -100,6 +100,7 @@ export default function HeaderActions({ categories = [] }: { categories?: Cat[] 
             <nav aria-label="Main" className="flex-1 px-3 py-3 text-[15px]">
               {([
                 ['/', 'home', 'Home'], ['/shop', 'box', 'Shop all'], ['/shop?new=1', 'sparkle', 'New arrivals'], ['/shop?deals=1', 'tag', 'Deals'],
+                ['/about', 'info', 'About us'], ['/contact', 'mail', 'Contact'],
                 ['/account', 'user', 'Account'], ['/wishlist', 'heart', `Wishlist${saved ? ` (${saved})` : ''}`], ['/cart', 'bag', `Basket (${items})`], ['/track', 'truck', 'Track order'],
               ] as [string, IconName, string][]).map(([href, icon, label]) => (
                 <Link key={href} href={href} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-stone-800 hover:bg-white">
